@@ -23,7 +23,7 @@ function expectConflicts(d, expected, label) {
 
 function openExtra(u, via, slot) {
     if (via === "row") {
-        u.last.FindChild("AMKSlot" + slot).handlers.onactivate();
+        u.row.FindChildTraverse("AMKKey" + slot).handlers.onactivate();
         u.tick();
         return u.rowEditor;
     }

@@ -250,49 +250,56 @@
         var first = row.FindChildTraverse("LabelFXContainer");
         var layer = find("AMKRowEditor");
         var groups = slots.map(function (slot) { return find("AMKSlot" + slot); });
-        // Each native glyph loads its own styles. Leave customBinding intact
-        // so the game still highlights customized keys across the whole row.
-        var owner = null;
-        var highlighted = false;
-        var tinted = [];
-        function paintNative(hover) {
-            highlighted = hover;
-            if (!owner || !row.IsValid()) return;
-            // The native control can replace its snippet after an edit.
-            var next = [];
-            ["keyboardMainGlyph", "keyboardSecondaryGlyph"].forEach(function (id) {
-                if (hover) return;
-                var glyph = row.FindChildTraverse(id);
-                if (!glyph || !glyph.BHasClass("customBinding")) return;
-                next = next.concat(glyph.FindChildrenWithClassTraverse("KeyboardKeyGlyphContainer"),
-                    glyph.FindChildrenWithClassTraverse("MouseGlyphBackground"));
+        // The native glyphs load their own row-hover rules. Paint the faces
+        // directly, leaving the game's customBinding flags and clicks intact.
+        var buttons = [];
+        var hovered = null;
+        function paintKey(button, index) {
+            if (!button || !button.IsValid() || !row.IsValid()) return;
+            if (index < 2 && !row.BHasClass(index ? "hasSecondaryBinding" : "hasPrimaryBinding")) return;
+            var glyph = index < 2 ? button.FindChildTraverse(index ? "keyboardSecondaryGlyph" : "keyboardMainGlyph") : button;
+            if (!glyph) return;
+            // brandGreen, keybindHousingBGColor and offBlack in citadel_base_styles.
+            var fill = button === hovered ? "#5FE69E" : "#ACA395";
+            glyph.FindChildrenWithClassTraverse("KeyboardKeyGlyphContainer").concat(
+                glyph.FindChildrenWithClassTraverse("MouseGlyphBackground")
+            ).forEach(function (face) {
+                if (!face.style) return;
+                // Cancel the stock row fade so two keys never light up together.
+                face.style.transitionDuration = "0s";
+                face.style.backgroundColor = fill;
+                if (face.BHasClass("MouseGlyphBackground")) face.style.washColor = "none";
+                var letter = face.FindChildTraverse("KeyboardLetter");
+                if (letter && letter.style) letter.style.color = "#10130D";
             });
-            tinted.forEach(function (face) {
-                if (face.IsValid() && next.indexOf(face) < 0) face.ClearPropertyFromCode("background-color");
-            });
-            tinted = next.filter(function (face) {
-                if (!face.style || typeof face.ClearPropertyFromCode !== "function") return false;
-                // keybindHousingBGColor from citadel_base_styles.
-                if (tinted.indexOf(face) < 0) face.style.backgroundColor = "#ACA395";
-                return true;
+            glyph.FindChildrenWithClassTraverse("MouseButtonGlyph").concat(
+                glyph.FindChildrenWithClassTraverse("KeyboardButtonGlyph")
+            ).forEach(function (icon) {
+                if (icon.style && !icon.BHasClass("UnboundKeyboardGlyph")) icon.style.washColor = "#10130D";
             });
         }
         function syncHighlight() {
-            // Settings can build the wrapper after the binder itself.
-            var wrapper = settingsRow(row);
-            if (wrapper !== owner) {
-                owner = wrapper;
-                highlighted = false;
-                if (wrapper) {
-                    wrapper.SetPanelEvent("onmouseover", function () {
-                        if (wrapper === owner) paintNative(true);
+            // Bind to the key itself. The surrounding flow also contains OR,
+            // the other keys and the add button. Snippets may change on edit.
+            ["BindingLabelContainer", "BindingLabelContainer2", "AMKKey3", "AMKKey4"].forEach(function (id, i) {
+                var button = row.FindChildTraverse(id);
+                if (buttons[i] !== button) {
+                    if (hovered === buttons[i]) hovered = null;
+                    buttons[i] = button;
+                    if (!button) return;
+                    button.SetPanelEvent("onmouseover", function () {
+                        if (button !== buttons[i]) return;
+                        hovered = button;
+                        buttons.forEach(paintKey);
                     });
-                    wrapper.SetPanelEvent("onmouseout", function () {
-                        if (wrapper === owner) paintNative(false);
+                    button.SetPanelEvent("onmouseout", function () {
+                        if (button !== hovered) return;
+                        hovered = null;
+                        paintKey(button, i);
                     });
                 }
-            }
-            paintNative(highlighted);
+                paintKey(button, i);
+            });
         }
         function place() {
             var host = row.BHasClass("hasSecondaryBinding") ? second : first;
@@ -326,7 +333,7 @@
         }
         listen(add, plus);
         groups.forEach(function (group, i) {
-            listen(group, function () { open(i); });
+            listen(group.FindChild("AMKKey" + slots[i]), function () { open(i); });
         });
 
         function sync(report) {
@@ -1105,7 +1112,10 @@
         while (root.GetParent()) root = root.GetParent();
         var row = find("MantleBinder");
         var second = row && row.FindChildTraverse("LabelFXContainer2");
-        if (second && find("AMKRowEditor") && find("AMKAdd") && find("AMKSlot3") && find("AMKSlot4")) {
+        if (second && find("AMKRowEditor") && find("AMKAdd") && slots.every(function (slot) {
+            var group = find("AMKSlot" + slot);
+            return group && group.FindChild("AMKKey" + slot);
+        })) {
             extendRow(row, second, find("AMKAdd"));
         } else if (find("AMKField3") && isJump()) {
             var jump = root.FindChildTraverse("MantleBinder");

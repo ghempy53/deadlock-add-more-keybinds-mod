@@ -92,7 +92,7 @@ test("experimental build can bind Backspace and cancel both original and extra J
     assert.equal(d.find("SecondaryDisplayGlyph").FindChildTraverse("KeyboardLetter").text, "BACKSPACE");
     assert.deepEqual(c.clearedDrafts, []);
     d.click("CancelBinding");
-    c.last.FindChild("AMKSlot3").handlers.onactivate();
+    c.row.FindChildTraverse("AMKKey3").handlers.onactivate();
     c.tick();
     assert.equal(c.rowEditor.face(3), "I");
     c.rowEditor.type("Backspace");
@@ -127,7 +127,7 @@ test("visible Settings automatically queries once and shows verified extras in t
         assert.deepEqual([d.face(3), d.face(4)], ["I","L"]);
         d.click("CancelBinding");
     }
-    c.last.FindChild("AMKSlot4").handlers.onactivate();
+    c.row.FindChildTraverse("AMKKey4").handlers.onactivate();
     assert.deepEqual([c.rowEditor.face(3), c.rowEditor.face(4)], ["I","L"]);
     c.rowEditor.click("AMKCancel");
     c.hover(); c.tick(2);
@@ -254,7 +254,7 @@ test("removing a previously detected key rechecks ownership before any edits", (
         }});
         c.hover(); c.tick(1);
         assert.equal(c.check(), "i|l");
-        c.last.FindChild("AMKSlot3").handlers.onactivate();
+        c.row.FindChildTraverse("AMKKey3").handlers.onactivate();
         const d = c.rowEditor;
         d.click("AMKClear3");
         d.click("AMKConfirm");
@@ -393,7 +393,7 @@ test("a rejected change to a detected key blocks Confirm before any removal quer
     const c = client({output: batch(observed, queued)});
     c.hover(); c.tick(1);
     assert.equal(c.check(), "i|l");
-    c.last.FindChild("AMKSlot3").handlers.onactivate();
+    c.row.FindChildTraverse("AMKKey3").handlers.onactivate();
     c.tick();
     const d = c.rowEditor;
     d.type(";");
@@ -466,6 +466,7 @@ test("J24 separates console-only, user-confirmed, and reopened cached keys witho
 
     const reopened = client({cached:"i|l"});
     reopened.row.FindChildTraverse("keyboardSecondaryGlyph").AddClass("customBinding");
+    reopened.secondary.FindChildTraverse("KeyboardKey").id = "";
     reopened.row.actualuiscale_x = 4 / 3;
     for (const [id, width] of [["BindingLabelContainer",111], ["BindingLabelContainer2",52], ["AMKKey3",5], ["AMKKey4",11]]) {
         reopened.row.FindChildTraverse(id).actuallayoutwidth = width;
@@ -481,6 +482,23 @@ test("J24 separates console-only, user-confirmed, and reopened cached keys witho
     found.hover(); found.tick(1);
     assert.ok(found.messages.includes("[Jump] J24 lookup promptExtras=- session=i,l priorLookup=i,l shown=i,l"));
     assert.equal(found.check(), "i|l");
+});
+
+test("J24 sends formatter diagnostics after the console listeners disconnect", () => {
+    const counts = [];
+    let c;
+    c = client({api: {
+        ...hints(() => undefined),
+        Msg(line) {
+            if (!line.includes("J24 format=")) return;
+            counts.push(c.listeners.size);
+            for (const stream of c.listeners) if (stream.name === "JSConsoleOutput") stream.cb(line);
+        }
+    }});
+    c.hover();
+    c.tick(1);
+    assert.deepEqual(counts, [0, 0, 0]);
+    assert.equal(c.check(), "");
 });
 
 test("J24 compares the positive and negative controls without trusting new label routes", () => {
@@ -581,7 +599,7 @@ test("independent double reads seed both editors even if all console notificatio
         assert.match(c.messages.join("\n"), /J17 done=found-2 passes=2/);
         assert.doesNotMatch(c.messages.join("\n"), /private/);
         noHints(c);
-        c.last.FindChild("AMKSlot4").handlers.onactivate();
+        c.row.FindChildTraverse("AMKKey4").handlers.onactivate();
         assert.deepEqual([c.rowEditor.face(3), c.rowEditor.face(4)], ["I","L"]);
         c.rowEditor.click("AMKCancel");
         const d = c.primary.handlers.onactivate();
@@ -634,7 +652,7 @@ test("a saved or rendered key cannot authorize an unbind on its own", () => {
     const c = client({api: hints(text => text === "[%+in_mantle%]" ? "7 / P" : undefined)});
     c.hover(); c.tick(1);
     assert.equal(c.check(), "7|p");
-    c.last.FindChild("AMKSlot3").handlers.onactivate();
+    c.row.FindChildTraverse("AMKKey3").handlers.onactivate();
     c.rowEditor.click("AMKClear3");
     c.rowEditor.click("AMKConfirm");
     c.tick(1);
@@ -679,7 +697,7 @@ test("a shared saved map cannot join two different live readers to approve remov
     });
     c.hover(); c.tick(1);
     assert.equal(c.check(), "i|l");
-    c.last.FindChild("AMKSlot3").handlers.onactivate();
+    c.row.FindChildTraverse("AMKKey3").handlers.onactivate();
     c.rowEditor.click("AMKClear3");
     c.rowEditor.click("AMKConfirm");
     c.tick(1);
@@ -693,7 +711,7 @@ test("correcting a conflict in the experiment leaves the detected pair intact on
     const c = client({output: notifications, result: () => observed.join("\n")});
     c.hover(); c.tick(1);
     assert.equal(c.check(), "i|l");
-    c.last.FindChild("AMKSlot4").handlers.onactivate();
+    c.row.FindChildTraverse("AMKKey4").handlers.onactivate();
     c.tick();
     const d = c.rowEditor;
     d.type("I");

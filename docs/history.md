@@ -148,6 +148,14 @@ Confirm sent the I and L binding requests, which Deadlock interpreted as scancod
 
 At 2560 × 1440, the idle row showed J in green and I and L as thin letters with no keycap background. Hovering showed narrow borders around the extra letters. Check the next build against this row at rest and on hover.
 
+## Windows test after PR #24
+
+J appeared gray at rest. After Confirm, the player saw four consistently spaced keycaps. F7 measured Space, J, I and L at 111, 52, 49 and 56 pixels. Hovering anywhere on the row turned the custom labels green and left the default Space key unhighlighted. The player wants a green fill on the individual key under the pointer, including Space.
+
+Before editing, F7 listed I and L for `+in_mantle`. The localized and XML probes each rendered Space and J for the native Mantle action. Both returned empty results for the console command and the unassigned control. Direct label assignment left the tokens literal. The lookup reported `no-reply`. Only after Confirm did the session cache and displayed extras contain I and L.
+
+A simulation that echoed script messages through `JSConsoleOutput` reproduced the three callbacks in this log. Their source in the Windows client remains unconfirmed.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

@@ -1,6 +1,6 @@
-<Panel id="AMKSlot$slot" class="AMKSlot LeftRightFlow" hittestchildren="false">
-    <Label class="AMKOr" text="#citadel_settings_keybind_conjunction_or" />
-    <Panel id="AMKKey$slot" class="AMKCap light">
+<Panel id="AMKSlot$slot" class="AMKSlot LeftRightFlow" hittest="false" hittestchildren="true">
+    <Label class="AMKOr" hittest="false" text="#citadel_settings_keybind_conjunction_or" />
+    <Panel id="AMKKey$slot" class="AMKCap light" hittestchildren="false">
         <Panel class="InputField"><Panel class="Background" /><Panel class="Border" /></Panel>
         <Panel id="AMKText" class="KeyboardKeyGlyphContainer">
             <Label id="KeyboardLetter" text="" />

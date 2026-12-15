@@ -61,7 +61,9 @@ function glyph(parent, id, value) {
         if (key.startsWith("Mouse")) {
             const mouse = new Panel("MouseButton", main);
             new Panel("MouseButtonBG", mouse).AddClass("MouseGlyphBackground");
-            new Panel("MouseButtonImage", mouse).AddClass(key);
+            const image = new Panel("MouseButtonImage", mouse);
+            image.AddClass(key);
+            image.AddClass("MouseButtonGlyph");
         } else if (key) {
             const text = new Panel("KeyboardKey", main);
             text.AddClass("KeyboardKeyGlyphContainer");
@@ -139,7 +141,15 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
     for (const id of ["AMKReset", "AMKCancel", "AMKConfirm"]) new Panel(id, buttons);
     new Panel("AMKEntry", layer);
     for (const slot of [3, 4]) {
-        const cap = new Panel("AMKKey" + slot, new Panel("AMKSlot" + slot, content));
+        const group = new Panel("AMKSlot" + slot, content);
+        group.hittest = false;
+        group.hittestchildren = true;
+        const or = new Panel("", group);
+        or.AddClass("AMKOr");
+        or.hittest = false;
+        const cap = new Panel("AMKKey" + slot, group);
+        cap.hittestchildren = false;
+        cap.AddClass("AMKCap");
         cap.AddClass("light");
         const text = new Panel("AMKText", cap);
         text.AddClass("KeyboardKeyGlyphContainer");
