@@ -9,7 +9,7 @@ node --test tests/jump.test.js
 python3 tools/build.py
 ```
 
-The build downloads one [pinned settings layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings.xml#L390-L410) into `build/reference/` and checks its SHA-256. Only the first build needs network access. The compiled package is `dist/add-more-keybinds-jump.vpk`.
+The build downloads one [pinned settings layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings.xml#L390-L410) into `build/reference/` and checks its SHA-256. Only the first build needs network access. The build writes `add-more-keybinds-jump.vpk` to the repository root.
 
 ## How the editor works
 

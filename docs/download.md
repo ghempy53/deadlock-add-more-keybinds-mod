@@ -1,6 +1,6 @@
 # Download
 
-[**Download the Jump prototype VPK**](../dist/add-more-keybinds-jump.vpk?raw=true)
+[**Download the Jump prototype VPK**](../add-more-keybinds-jump.vpk?raw=true)
 
 This development build adds slots 3 and 4 to **Jump** in **Settings → Keybinds → Movement**. It targets Deadlock client 6913, dated December 11, 2026. Other actions retain their original settings.
 

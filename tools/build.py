@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src"
 BUILD = ROOT / "build"
-DEST = ROOT / "dist" / "add-more-keybinds-jump.vpk"
+DEST = ROOT / "add-more-keybinds-jump.vpk"
 REV = "f01138fa6ce761352d3e3cc76661d6b9731602ad"
 DIGEST = "d5cbaa1120a7dd5e7f58849c4521b185a772835f4f55e81329c47a9a8078b4ee"
 LAYOUT = "panorama/layout/popups/popup_settings.xml"
@@ -111,7 +111,6 @@ def main():
         archive = Path(tmp) / DEST.name
         run("panorama", "compile", "-o", archive, stage)
         verify(archive, xml)
-        DEST.parent.mkdir(exist_ok=True)
         archive.replace(DEST)
         print(hashlib.sha256(DEST.read_bytes()).hexdigest(), DEST.name)
 
