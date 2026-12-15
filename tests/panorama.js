@@ -127,7 +127,6 @@ function ui(keys = "", second = "J", globals = {}) {
             CreatePanel: (type, parent, id) => new Panel(id || type, parent),
             DispatchEvent(event, target, index) {
                 if (event === "CitadelConCommand") commands.push(target);
-                else if (event === "ClientUI_FireOutput") globals.output?.(target);
                 else if (event === "UIPopupButtonClicked") panel.close();
                 else if (event === "CitadelCaptureBinding") {
                     assert.equal(target.id, ["PrimaryBinding", "SecondaryBinding"][index]);

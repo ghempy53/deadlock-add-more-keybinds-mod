@@ -474,22 +474,3 @@ test("failed focus and blur clear the cursor, and closing Settings discards the 
     assert.equal(u.clickPlus().face(3), undefined);
     assert.deepEqual(u.commands, []);
 });
-
-test("mouse bindings are scoped to the focused extra field and cannot edit another draft", () => {
-    const handlers = {};
-    const u = ui("", "J", {$: {RegisterKeyBind(input, name, callback) {
-        assert.equal(input.id, "AMKEntry");
-        assert.ok(!handlers[name]);
-        handlers[name] = callback;
-    }}});
-    const d = u.clickPlus();
-    handlers.mouse_4();
-    assert.ok(d.find("AMKDisplay3").FindChildTraverse("MouseButtonImage").BHasClass("MouseButton4"));
-    handlers.mouse_5();
-    d.click("AMKConfirm");
-    handlers.mouse_middle();
-    u.clickPlus();
-    handlers.mouse_5();
-    d.click("AMKCancel");
-    assert.deepEqual(u.commands, ['bind "mouse4" "+in_mantle"']);
-});

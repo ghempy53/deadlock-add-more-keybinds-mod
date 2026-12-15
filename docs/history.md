@@ -46,6 +46,12 @@ Reset moved to the right edge of the row. The log recorded eight requests for sl
 
 The next build removes the second binder, opens a four-field editor directly inside Settings and listens for the query results inside the console layout. Both changes need a Windows test.
 
+## Windows test after PR #8
+
+Deadlock failed to launch with a fatal V8 error, `v8::ToLocalChecked - Empty MaybeLocal`. Disabling only the PR #8 Jump package restored the main menu on Windows. This build introduced a script in the engine console layout. The error dialog did not identify the failing call.
+
+The launch hotfix removes the console layout override, the script that listened to console output, and the experimental mouse button registrations. It keeps the four-field editor. Extra bindings can still work after a restart even though their labels only last for the current session. The next check is a cold launch to the main menu with the replacement package enabled.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

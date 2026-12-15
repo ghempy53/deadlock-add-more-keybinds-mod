@@ -5,9 +5,7 @@
     var panel = $.GetContextPanel();
     var root = panel;
     var cache = "amk_jump_keys";
-    var lookup = "amk_jump_lookup";
     var slots = [3, 4];
-    var entryMouse = null;
     var mouse = {
         MouseButton3: "mouse3", MouseButton4: "mouse4", MouseButton5: "mouse5",
         MouseWheelUp: "mwheelup", MouseWheelDown: "mwheeldown"
@@ -94,59 +92,6 @@
         });
     }
 
-    // F7 is a separate layout. Only issue the read-only query if the
-    // console has acknowledged this request and installed its listeners.
-    function syncRow(row, layer) {
-        var event = "ClientUI_FireOutput";
-        var id = "AMK_" + Date.now() + "_" + Math.floor(Math.random() * 1000000);
-        var prefix = "amk.jump.keys:" + id + ":";
-        var handle;
-        var ready = false;
-        var finished = false;
-        function finish(keys) {
-            if (finished) return;
-            finished = true;
-            try { $.UnregisterForUnhandledEvent(event, handle); } catch (_) {}
-            if (!root.IsValid() || root.GetAttributeString(lookup, "") !== id) return;
-            root.SetAttributeString(lookup, "");
-            if (!row.IsValid() || layer.BHasClass("AMKEditing") || root.FindChildTraverse("BindingCommandName")) return;
-            if (!keys) {
-                $.Msg("[Jump] " + (ready ? "No matching keys returned." : "Console reader unavailable.") +
-                    " Keeping session keys.");
-                return;
-            }
-            var primary = read(row.FindChildTraverse("keyboardMainGlyph"));
-            var secondary = row.BHasClass("hasSecondaryBinding") && read(row.FindChildTraverse("keyboardSecondaryGlyph"));
-            var extras = keys.filter(function (key) { return key !== primary && key !== secondary; });
-            var ordered = saved().filter(function (key) { return extras.indexOf(key) >= 0; });
-            var values = compact(ordered.concat(extras));
-            root.SetAttributeString(cache, values.join("|"));
-            refreshRow(values);
-            $.Msg("[Jump] Found " + values.filter(Boolean).length + " extra Jump keys.");
-        }
-        function receive(message) {
-            if (finished || typeof message !== "string" || !root.IsValid() ||
-                    root.GetAttributeString(lookup, "") !== id) return;
-            if (!ready && message === "amk.jump.ready:" + id) {
-                ready = true;
-                try {
-                    $.DispatchEvent("CitadelConCommand", "echo " + id + "_BEGIN");
-                    $.DispatchEvent("CitadelConCommand", "key_findbinding +in_mantle");
-                    $.DispatchEvent("CitadelConCommand", "echo " + id + "_END");
-                } catch (_) { finish(null); }
-            } else if (ready && message.indexOf(prefix) === 0) {
-                var keys = message.slice(prefix.length).split("|");
-                if (keys.length <= 4 && keys.every(allowed)) finish(keys);
-            }
-        }
-        root.SetAttributeString(lookup, id);
-        try {
-            handle = $.RegisterForUnhandledEvent(event, receive);
-            $.DispatchEvent(event, "amk.jump.ask:" + id);
-            $.Schedule(0.65, function () { finish(null); });
-        } catch (_) { finish(null); }
-    }
-
     function extendRow(row, second, add) {
         // Keep the original binder and Reset together in the stock row.
         var first = row.FindChildTraverse("LabelFXContainer");
@@ -165,7 +110,6 @@
         function open(index) {
             if (index < 0 || layer.BHasClass("AMKEditing") || !row.enabled ||
                     row.FindChildTraverse("KeybindContainer").BHasClass("CannotEdit")) return;
-            root.SetAttributeString(lookup, "");
             extendPopup(row, layer, index);
         }
         function plus() {
@@ -185,28 +129,9 @@
             listen(group, function () { if (saved()[i]) open(i); });
         });
 
-        // Install only on this editor's input namespace, once per layout.
-        var input = layer.FindChildTraverse("AMKEntry");
-        if (typeof $.RegisterKeyBind === "function") {
-            ["mouse_middle", "mouse_4", "mouse_5"].forEach(function (name, i) {
-                try {
-                    $.RegisterKeyBind(input, name, function () {
-                        if (entryMouse && input.BHasKeyFocus && input.BHasKeyFocus()) entryMouse("mouse" + (3 + i));
-                    });
-                } catch (_) {} // Native capture remains available through the original keys.
-            });
-        }
-        var lastCheck = Date.now();
-        row.SetPanelEvent("onmouseover", function () {
-            place();
-            if (!layer.BHasClass("AMKEditing") && Date.now() - lastCheck > 5000) {
-                lastCheck = Date.now();
-                syncRow(row, layer);
-            }
-        });
+        row.SetPanelEvent("onmouseover", place);
         refreshRow(saved());
         $.Msg("[Jump] Four-field editor attached to Jump / mantle.");
-        syncRow(row, layer);
     }
 
     function isJump() {
@@ -242,8 +167,6 @@
             $.Msg("[Jump] Binding request failed. " + error);
             return false;
         }
-        // A late lookup from before Confirm must not undo this edit.
-        root.SetAttributeString(lookup, "");
         var values = compact(draft);
         root.SetAttributeString(cache, values.join("|"));
         refreshRow(values);
@@ -314,10 +237,7 @@
 
         function stop() {
             capture = null;
-            if (entry) {
-                entryMouse = null;
-                entry.visible = false;
-            }
+            if (entry) entry.visible = false;
             slots.forEach(function (slot) {
                 find("AMKBinding" + slot).RemoveClass("Active");
                 find("AMKField" + slot).RemoveClass("ShowCursor");
@@ -358,7 +278,6 @@
                 if (capture !== current || !panel.IsValid() || !activeDialog()) return;
                 var focused = entry.SetFocus();
                 if (entry.BHasKeyFocus ? entry.BHasKeyFocus() : focused !== false) {
-                    entryMouse = takeKey;
                     find("AMKBinding" + slots[i]).AddClass("Active");
                     find("AMKField" + slots[i]).AddClass("ShowCursor");
                 } else if (attempt < 8) {
