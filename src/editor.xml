@@ -3,9 +3,7 @@
         <Panel id="AMKField$slot" class="InputField" hittestchildren="false">
             <Panel class="Background" />
             <Panel class="Border" />
-            <Panel id="AMKDisplay$slot" class="AMKCap">
-                <Label id="AMKPlus$slot" class="ExpandSecondary" text="+" />
-            </Panel>
+            <Panel id="AMKDisplay$slot" class="AMKCap" />
             <Panel class="KeybinderCursor" />
         </Panel>
         <Panel class="ButtonWrapper">

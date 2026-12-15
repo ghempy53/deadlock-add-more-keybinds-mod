@@ -20,7 +20,9 @@ The build downloads the pinned [settings layout](https://github.com/SteamTrackin
 
 ## Startup and package checks
 
-The mod only loads its script in the two settings layouts. Opening Settings or hovering over Jump must leave the engine console and input registrations alone. The extra slots use session labels. Only confirming a changed extra binding sends a command to the game.
+The mod only loads its script in the two settings layouts. Opening Settings or hovering over Jump leaves the engine console and input registrations alone. A collapsed `CitadelBinding` for Mantle sits outside the row. The script checks its keyboard glyphs when Settings loads, on hover and when opening the editor. Both named glyphs must match the native pair before any additional keys can be displayed. With only two glyphs the editor relies on keys confirmed during the current session. The [Windows history](history.md#windows-test-after-pr-9) explains the limit of this check.
+
+Only confirming a changed extra binding sends a command to the game. The script compares the observed keys again before saving and stops if they changed. It cannot check changes that the game never exposes to Settings.
 
 [Modlock](https://paralin.github.io/modlock/reference/cli#game-files) compiles four resources into a single VPK. The build checks an independent list of allowed paths, the script includes, the structure of both decompiled layouts, the JavaScript and the expected CSS selectors. The [launch regression](history.md#windows-test-after-pr-8) shows why package checks also need a Windows launch test.
 

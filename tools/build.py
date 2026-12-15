@@ -66,7 +66,11 @@ def patch(name):
                            '<Label class="ExpandSecondary" text="+" /></Button>')
         # Share the same field markup, but keep this dialog out of the row.
         editor = string.Template((SOURCE / "row-editor.xml").read_text(encoding="utf-8"))
-        xml = xml.replace("</PopupSettings>", editor.substitute(fields=gap.join(fields)) + "</PopupSettings>")
+        # Ask the same action display used by gameplay prompts for its keyboard
+        # glyphs. It must never participate in the row's layout or take input.
+        source = ('<CitadelBinding id="AMKMantleKeys" action="Mantle" hittest="false" '
+                  'hittestchildren="false" style="visibility: collapse; ignore-parent-flow: true;" />')
+        xml = xml.replace("</PopupSettings>", source + editor.substitute(fields=gap.join(fields)) + "</PopupSettings>")
     else:
         # Append two fields to BindingsContainer, before the existing footer.
         marker = '\n\t\t\t</Panel>\n\t\t\t<Panel class="HR1px"'
@@ -116,6 +120,12 @@ def verify(archive, expected):
             raise ValueError(f"Unexpected script includes in {name}")
         if structure(layout) != structure(ET.fromstring(xml)):
             raise ValueError(f"Compiled {name} does not match patched layout")
+        if any(item.get("id", "").startswith("AMKDisplay") and len(item) for item in layout.iter()):
+            raise ValueError(f"Extra binding fields must start empty in {name}")
+        if name == "popup_settings":
+            labels = layout.findall(".//Button[@id='AMKAdd']/Label")
+            if len(labels) != 1 or labels[0].get("class") != "ExpandSecondary" or labels[0].get("text") != "+":
+                raise ValueError("Expected one stock plus label on the Jump add button")
     code = (SOURCE / "extra_jump.js").read_bytes()
     if decompile(SCRIPT + ".vjs_c").rstrip(b"\n") != code.rstrip(b"\n"):
         raise ValueError("JavaScript changed during compilation")

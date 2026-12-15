@@ -5,6 +5,7 @@
     var panel = $.GetContextPanel();
     var root = panel;
     var cache = "amk_jump_keys";
+    var beforeSave = "amk_jump_before_save";
     var slots = [3, 4];
     var mouse = {
         MouseButton3: "mouse3", MouseButton4: "mouse4", MouseButton5: "mouse5",
@@ -19,9 +20,6 @@
     function compact(keys) {
         var values = keys.filter(function (key, i) { return allowed(key) && keys.indexOf(key) === i; });
         return [values[0] || "", values[1] || ""];
-    }
-    function saved() {
-        return compact(root.GetAttributeString(cache, "").split("|"));
     }
 
     // Read only the main key, never the modifier or a previous, hidden label.
@@ -41,6 +39,57 @@
         }
         var key = letter.text.trim().toLowerCase();
         return key === "spacebar" ? "space" : key;
+    }
+
+    // Inspect the display inside the prompt, stopping before its deliberately
+    // collapsed parent. Never use a leftover label from a hidden snippet.
+    function promptKey(glyph, keyboard) {
+        var main = glyph && glyph.FindChildTraverse("MainGlyph");
+        if (!main) return "";
+        var child = main.FindChildTraverse("MouseButtonImage") || main.FindChildTraverse("KeyboardLetter");
+        while (child && child !== keyboard) {
+            if (!child.visible || child.BHasClass("Hide")) return "";
+            child = child.GetParent();
+        }
+        return child === keyboard ? read(glyph) : "";
+    }
+
+    // The stock prompt declares just two keys. Only accept extra glyphs
+    // if the game actually supplies them alongside the exact native pair.
+    function bindings(row) {
+        var confirmed = compact(root.GetAttributeString(cache, "").split("|"));
+        var state = { keys: confirmed, observed: "" };
+        var source = root.FindChildTraverse("AMKMantleKeys");
+        var keyboard = source && source.FindChildTraverse("KeyboardBindingComponent");
+        if (!keyboard || !row || !row.BHasClass("hasPrimaryBinding") ||
+                !row.BHasClass("hasSecondaryBinding")) return state;
+        var first = read(row.FindChildTraverse("keyboardMainGlyph"));
+        var second = read(row.FindChildTraverse("keyboardSecondaryGlyph"));
+        if (!allowed(first) || !allowed(second) || first === second) return state;
+        if (promptKey(keyboard.FindChildTraverse("MainBind"), keyboard) !== first ||
+                promptKey(keyboard.FindChildTraverse("SecondaryBind"), keyboard) !== second) return state;
+        var keys = keyboard.FindChildrenWithClassTraverse("KeyboardGlyph").map(function (g) {
+            return promptKey(g, keyboard);
+        });
+        var extra = keys.filter(function (key, i) {
+            return allowed(key) && key !== first && key !== second && keys.indexOf(key) === i;
+        });
+        if (!extra.length || extra.length > slots.length) return state;
+        state.observed = extra.slice().sort().join("|");
+        // Ignore an old or partly refreshed prompt after a confirmed change.
+        var prior = root.GetAttributeString(beforeSave, "");
+        if (prior) {
+            var previous = prior.split("|");
+            var old = extra.filter(function (key) { return previous.indexOf(key) >= 0; });
+            if (state.observed === confirmed.filter(Boolean).sort().join("|")) {
+                root.SetAttributeString(beforeSave, "");
+            } else if (old.length === extra.length || old.some(function (key) {
+                return confirmed.indexOf(key) < 0;
+            })) return state;
+        }
+        var kept = confirmed.filter(function (key) { return extra.indexOf(key) >= 0; });
+        state.keys = compact(kept.concat(extra));
+        return state;
     }
 
     // Match the game's KeyboardLabelSnippet and MouseGlyphSnippet. Set the
@@ -106,15 +155,18 @@
             });
         }
         add.SetParent(second);
-        place();
         function open(index) {
-            if (index < 0 || layer.BHasClass("AMKEditing") || !row.enabled ||
+            if (layer.BHasClass("AMKEditing") || !row.enabled ||
                     row.FindChildTraverse("KeybindContainer").BHasClass("CannotEdit")) return;
-            extendPopup(row, layer, index);
+            var state = bindings(row);
+            if (index === undefined) index = state.keys.indexOf("");
+            else if (!state.keys[index]) return refreshRow(state.keys);
+            if (index < 0) return refreshRow(state.keys);
+            extendPopup(row, layer, index, state);
         }
         function plus() {
             if (row.BHasClass("hasPrimaryBinding") && row.BHasClass("hasSecondaryBinding")) {
-                open(saved().indexOf(""));
+                open();
             }
         }
         // The row can send a physical press without an activation. The layer
@@ -126,11 +178,19 @@
         }
         listen(add, plus);
         groups.forEach(function (group, i) {
-            listen(group, function () { if (saved()[i]) open(i); });
+            listen(group, function () { open(i); });
         });
 
-        row.SetPanelEvent("onmouseover", place);
-        refreshRow(saved());
+        function sync() {
+            if (!row.IsValid() || !layer.IsValid() || layer.BHasClass("AMKEditing")) return;
+            place();
+            refreshRow(bindings(row).keys);
+        }
+        row.SetPanelEvent("onmouseover", sync);
+        sync();
+        // Native glyphs can populate after the Settings layout is created.
+        $.Schedule(0.1, sync);
+        $.Schedule(0.5, sync);
         $.Msg("[Jump] Four-field editor attached to Jump / mantle.");
     }
 
@@ -154,7 +214,13 @@
         return used;
     }
 
-    function save(initial, draft) {
+    function save(row, opening, draft) {
+        var initial = opening.keys;
+        var current = bindings(row);
+        if (current.observed !== opening.observed || current.keys.join("|") !== initial.join("|")) {
+            refreshRow(current.keys);
+            return false;
+        }
         // Compare sets so swapping the two extra slots never removes a key.
         try {
             draft.forEach(function (key) {
@@ -168,20 +234,22 @@
             return false;
         }
         var values = compact(draft);
+        root.SetAttributeString(beforeSave, current.observed);
         root.SetAttributeString(cache, values.join("|"));
         refreshRow(values);
         return true;
     }
 
-    function extendPopup(row, layer, requested) {
+    function extendPopup(row, layer, requested, opening) {
         var dialog = layer || panel;
         var closed = false;
         function find(id) { return dialog.FindChildTraverse(id); }
         function activeDialog() {
             return layer ? !closed && layer.BHasClass("AMKEditing") && !panel.BHasClass("Hidden") : isJump();
         }
-        var initial = saved();
-        var draft = initial.slice();
+        opening = opening || bindings(row);
+        refreshRow(opening.keys);
+        var draft = opening.keys.slice();
         var primary = layer ? row.FindChildTraverse("keyboardMainGlyph") : find("PrimaryDisplayGlyph");
         var secondary = layer ? row.FindChildTraverse("keyboardSecondaryGlyph") : find("SecondaryDisplayGlyph");
         var original = row ? [
@@ -197,17 +265,15 @@
             var used = nativeKeys();
             used[original[0]] = used[original[1]] = true;
             var valid = true;
-            var empty = !layer && find("SecondaryBindingContainer").BHasClass("Hide") ? -1 : draft.indexOf("");
             slots.forEach(function (slot, i) {
                 var key = draft[i];
                 var conflict = !!key && (key === draft[1 - i] || !!used[key]);
                 if (conflict) valid = false;
                 find("AMKBinding" + slot).SetHasClass("AlreadyBound", conflict);
                 find("AMKClear" + slot).enabled = !!key;
-                find("AMKPlus" + slot).visible = i === empty;
                 show(find("AMKDisplay" + slot), key);
             });
-            confirm.enabled = valid && !capture && draft.join("|") !== initial.join("|");
+            confirm.enabled = valid && !capture && draft.join("|") !== opening.keys.join("|");
         }
 
         // Only the first two indices exist in the game. Disable the stock save
@@ -386,9 +452,10 @@
         confirm.SetPanelEvent("onactivate", function () {
             if (!recording || capture || !activeDialog()) return;
             draw();
-            if (!confirm.enabled || !save(initial, draft)) return;
+            if (!confirm.enabled) return;
             confirm.enabled = false;
-            initial = draft.slice();
+            if (!save(row, opening, draft)) return;
+            opening.keys = draft.slice();
             if (layer) return dismiss();
             // Same dismissal as Cancel. Never commit the native recording.
             $.DispatchEvent("UIPopupButtonClicked", "");
@@ -398,7 +465,6 @@
         if (layer) {
             [primary, secondary].forEach(function (glyph, i) {
                 var slot = i + 1;
-                find("AMKPlus" + slot).visible = false;
                 find("AMKClear" + slot).enabled = false;
                 find("AMKField" + slot).hittest = false;
                 show(find("AMKDisplay" + slot), original[i], glyph);
