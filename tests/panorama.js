@@ -110,6 +110,9 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
         const f = new Panel("AMKField" + slot, binding);
         new Panel("AMKDisplay" + slot, f);
         new Panel("AMKClear" + slot, binding);
+        const warning = new Panel("", binding);
+        warning.AddClass("AMKConflict");
+        warning.text = "Binding conflict:";
     }
     const layer = new Panel("AMKRowEditor", settings);
     new Panel("AMKBackdrop", layer);
@@ -143,7 +146,7 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
                 queue.push({when: now + delay, fn});
                 queue.sort((a, b) => a.when - b.when);
             },
-            Localize: () => "Saut",
+            Localize: token => token === "#Citadel_KeybindConflict" ? "Binding conflict:" : "Saut",
             CreatePanel: (type, parent, id) => new Panel(id || type, parent),
             DispatchEvent(event, target, index) {
                 if (event === "CitadelConCommand") commands.push(target);

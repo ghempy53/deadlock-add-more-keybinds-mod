@@ -216,7 +216,7 @@ test("partial, oversized and empty replies cannot be combined with a successful 
 });
 
 test("removing a previously detected key rechecks ownership before any edits", () => {
-    for (const mode of ["changed", "cancelled", "edited", "missing", "unchanged"]) {
+    for (const mode of ["changed", "cancelled", "edited", "reset", "unsupported", "missing", "unchanged"]) {
         const c = client({output(args) {
             if (args.requests <= 2) return batch()(args);
             if (mode === "missing") return;
@@ -231,9 +231,119 @@ test("removing a previously detected key rechecks ownership before any edits", (
         c.tick(0.42);
         if (mode === "cancelled") d.click("AMKCancel");
         if (mode === "edited") d.click("AMKClear4");
+        if (mode === "reset") d.click("AMKReset");
+        if (mode === "unsupported") { d.select(4); d.type(";"); }
         c.tick(0.5);
         assert.equal(c.listeners.size, 0);
         const writes = c.sent.filter(([,command]) => /^(un)?bind /.test(command));
         assert.deepEqual(writes, mode === "unchanged" ? [["CitadelConCommand", 'unbind "i"']] : []);
     }
+});
+
+const queued = "AddQueuedConsoleText";
+function lookupReport(c) {
+    const logs = c.messages.filter(m => m.startsWith("[Jump] Lookup "));
+    assert.equal(logs.length, 1);
+    return logs[0];
+}
+
+test("four queue notifications alone never imply a key or trigger a second query", () => {
+    let reads = 0;
+    const opaque = {
+        get text() { reads++; throw Error("private getter"); },
+        get message() { reads++; return "private"; },
+        toString() { reads++; throw Error("private string"); },
+        privateField: "private"
+    };
+    for (const [args, shape, texts] of [
+        [[], "none", 0], [[17], "number", 0], [[opaque], "object", 0],
+        [["private", null, true], "string+null+boolean", 4], [[""], "string", 0]
+    ]) {
+        const c = client({output({fire}) {
+            for (let n = 0; n < 4; n++) fire(queued, ...args);
+        }});
+        c.hover(); c.tick(2);
+        assert.equal(c.check(), "");
+        assert.equal(c.sent.length, 3);
+        const log = lookupReport(c);
+        assert.ok(log.includes("no-reply panels=- js,post,queue=1/0,1/0,1/4"));
+        assert.ok(log.includes("queueArgs=" + shape + " queueText=" + texts + " queueHits=0/0/0 queueParsed=0/0/0"));
+        assert.doesNotMatch(log, /private|17|LayoutFile/);
+        assert.equal(reads, 0);
+    }
+});
+
+test("four individual queued lines per read can seed both fields after two complete reads", () => {
+    for (const wrap of [line => line, line => ({text: line}), line => ({message: line})]) {
+        const c = client({output({fire,start,end,requests}) {
+            for (const line of [start, ...(requests === 1 ? observed : observed.slice().reverse()), end]) {
+                fire(queued, 0, wrap("\x01" + line.replace("[Console] ", "[Console] \x03") + "\0\n"));
+            }
+        }});
+        c.hover(); c.tick(0.41);
+        assert.equal(c.root.GetAttributeString("amk_jump_keys"), "");
+        c.tick(1);
+        assert.equal(c.check(), "i|l");
+        assert.match(lookupReport(c), /found-2 .*1\/8 queueArgs=number\+(object|string) queueText=8 queueHits=2\/4\/2 queueParsed=2\/4\/2/);
+        const d = c.secondary.handlers.onactivate();
+        assert.deepEqual([d.face(3), d.face(4)], ["I", "L"]);
+    }
+});
+
+test("a batch with color codes and carriage returns works with a different pair of keys", () => {
+    const c = client({output({fire,start,end}) {
+        const lines = [start, response("R"), response("scancode35"), end];
+        fire(queued, {message: lines.map(line =>
+            "\x1b[33m" + line.replace("[Console] ", "[Console] \x1b[1;32m") + "\x1b[0m").join("\r")});
+    }});
+    c.hover(); c.tick(1);
+    assert.equal(c.check(), "6|r");
+});
+
+test("the queue summary distinguishes wrapped marker text from an exact frame without printing it", () => {
+    const c = client({output({fire,start,end}) {
+        for (const line of [start, ...observed, end]) fire(queued, "private chat " + line);
+    }});
+    c.hover(); c.tick(1);
+    assert.equal(c.check(), "");
+    assert.match(lookupReport(c), /no-reply .*queueText=4 queueHits=1\/2\/1 queueParsed=0\/0\/0/);
+    assert.doesNotMatch(lookupReport(c), /private|AMK_|in_mantle|Player 0/);
+});
+
+test("do not assemble replies from mixed argument positions, fields, damaged rows or other players", () => {
+    for (const output of [
+        ({fire,start,end}) => { fire(queued, start); fire(queued, 0, observed[0]); fire(queued, end); },
+        ({fire,start,end}) => { fire(queued, {text:start}); fire(queued, {message:observed[0]}); fire(queued, {text:end}); },
+        ({fire,start,end}) => { fire(queued, start); fire(queued, observed[0]); fire(queued, 0, end); },
+        ({fire,start,end}) => fire(queued, Object.create({text: [start,...observed,end].join("\n")})),
+        ({fire,start,end}) => fire(queued, {text: {message: [start,...observed,end].join("\n")}}),
+        batch([observed[0], observed[1].replace("Player 0", "Player 1")], queued),
+        batch([observed[0], observed[1].replace("_mantle", "_man\0tle")], queued),
+        batch([observed[0], observed[1].replace('"l"', '"l\x01"')], queued),
+        batch([observed[0], 'unrecognized "l" = "+in_mantle"'], queued),
+        batch([observed[0], "x".repeat(8193)], queued)
+    ]) {
+        const c = client({output});
+        c.hover(); c.tick(1);
+        assert.equal(c.check(), "");
+        assert.equal(c.sent.length, 3);
+    }
+});
+
+test("a rejected change to a detected key blocks Confirm before any removal query or writes", () => {
+    const c = client({output: batch(observed, queued)});
+    c.hover(); c.tick(1);
+    assert.equal(c.check(), "i|l");
+    c.last.FindChild("AMKSlot3").handlers.onactivate();
+    c.tick();
+    const d = c.rowEditor;
+    d.type(";");
+    d.select(4);
+    d.type("7");
+    assert.equal(d.confirm.enabled, false);
+    d.confirm.handlers.onactivate();
+    c.tick(1);
+    assert.equal(c.sent.length, 6);
+    assert.equal(c.check(), "i|l");
+    d.click("AMKCancel");
 });

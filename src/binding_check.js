@@ -42,8 +42,11 @@ function checkExistingJumpKeys(row, layer, state, report) {
 
 // A console key can change externally. Never remove a discovered key using
 // only its cached label. Recheck the mapping and original draft on Confirm.
-function checkJumpRemoval(row, opening, draft, confirm, activeDialog, commit) {
+function checkJumpRemoval(row, opening, getDraft, confirm, activeDialog, commit) {
     if (!confirm.enabled || !activeDialog()) return;
+    // Reset replaces the array. A delayed check must still refer to the
+    // exact draft the player confirmed, even after a reset and a new edit.
+    var draft = getDraft();
     var detected = root.GetAttributeString("amk_jump_detected", "").split("|");
     var removing = opening.keys.filter(function (key) {
         return key && detected.indexOf(key) >= 0 && draft.indexOf(key) < 0;
@@ -57,7 +60,8 @@ function checkJumpRemoval(row, opening, draft, confirm, activeDialog, commit) {
     function unchanged() {
         return panel.IsValid() && row.IsValid() && confirm.IsValid() && !panel.BHasClass("Hidden") &&
             confirm.GetAttributeString("amk_check", "") === id && activeDialog() && confirm.enabled &&
-            draft.join("|") === original && main === read(row.FindChildTraverse("keyboardMainGlyph")) &&
+            getDraft() === draft && draft.join("|") === original &&
+            main === read(row.FindChildTraverse("keyboardMainGlyph")) &&
             alt === read(row.FindChildTraverse("keyboardSecondaryGlyph"));
     }
     queryJump(row, main + "|" + alt, unchanged, function (reason, keys) {
@@ -77,6 +81,7 @@ function queryJump(row, initial, valid, done) {
             try {
                 for (var i = 0; i < 3 && obj && obj !== Object.prototype && obj !== Function.prototype; i++) {
                     Object.getOwnPropertyNames(obj).forEach(function (key) {
+                        if (key === "FindChildInLayoutFile" || key === "FindPanelInThisOrParentLayoutFile") return;
                         if (/^(Get|Read|Load|Lookup|Find|List|Query|Enumerate)\w*(Bind|Key|Config|ConVar|Console|Command|CVar|File)\w*$/i.test(key) &&
                                 key.length <= 56 && found.indexOf(name + "." + key) < 0) found.push(name + "." + key);
                     });
@@ -119,6 +124,40 @@ function queryJump(row, initial, valid, done) {
     var phase = 0;
     var previous = "";
     var events = ["JSConsoleOutput", "PostConsoleText", "AddQueuedConsoleText"];
+    // PR 14 saw four queue callbacks but no recognizable reply. Report only
+    // argument types and counters, never payloads or arbitrary object fields.
+    var shapes = [];
+    var queueText = 0;
+    var hits = [0, 0, 0];
+    var parsed = [0, 0, 0];
+
+    function describe(args) {
+        if (shapes.length >= 4) return;
+        var types = [];
+        for (var i = 0; i < Math.min(args.length, 6); i++) {
+            var arg = args[i];
+            types.push(arg === null ? "null" : typeof arg);
+        }
+        if (args.length > 6) types.push("more");
+        var shape = types.join("+") || "none";
+        if (shapes.indexOf(shape) < 0) shapes.push(shape);
+    }
+
+    function messageField(obj, name) {
+        try {
+            var d = Object.getOwnPropertyDescriptor(obj, name);
+            if (d && Object.prototype.hasOwnProperty.call(d, "value") && typeof d.value === "string") return d.value;
+        } catch (_) {}
+        return "";
+    }
+
+    // Some console transports decorate the edges with control bytes or ANSI
+    // color codes. Never strip anything inside the key or command.
+    function consoleLine(text) {
+        var leading = /^(?:\x1b\[[0-9;]*m|[\s\x00-\x1f])+/;
+        return text.replace(leading, "").replace(/^\[Console\]/, "").replace(leading, "")
+            .replace(/(?:\x1b\[[0-9;]*m|[\s\x00-\x1f])+$/, "");
+    }
 
     function finish(reason, keys) {
         if (closed) return;
@@ -130,6 +169,8 @@ function queryJump(row, initial, valid, done) {
             return group.length + "/" + group.reduce(function (n, s) { return n + s.count; }, 0);
         });
         $.Msg("[Jump] Lookup " + reason + " panels=" + paths + " js,post,queue=" + counts.join(",") +
+            " queueArgs=" + (shapes.join(",") || "-") + " queueText=" + queueText +
+            " queueHits=" + hits.join("/") + " queueParsed=" + parsed.join("/") +
             " readers=" + (root.IsValid() && panel.IsValid() && row.IsValid() ? readers() : "-"));
     }
 
@@ -137,40 +178,62 @@ function queryJump(row, initial, valid, done) {
     // Never splice rows from different events, players or query windows.
     function listen(name, target) {
         var s = { name: name, count: 0, collecting: false, result: null, keys: [] };
+        var queued = name === "AddQueuedConsoleText";
+        function accept(raw, source) {
+            if (!raw || malformed) return;
+            if (raw.length > 8192) { malformed = true; return; }
+            if (queued) queueText++;
+            raw.split(/[\r\n]+/).forEach(function (text) {
+                if (malformed) return;
+                var line = consoleLine(text);
+                var begin = line.indexOf(token + "_BEGIN") >= 0;
+                var end = line.indexOf(token + "_END") >= 0;
+                var binding = /\+in_mantle/i.test(line);
+                if (queued) {
+                    if (begin) hits[0]++;
+                    if (binding) hits[1]++;
+                    if (end) hits[2]++;
+                }
+                if (line === token + "_BEGIN") {
+                    if (s.collecting || s.result !== null) { malformed = true; return; }
+                    s.collecting = true;
+                    s.source = source;
+                    s.keys = [];
+                    if (queued) parsed[0]++;
+                } else if (s.collecting && line === token + "_END") {
+                    if (s.source !== source) { malformed = true; return; }
+                    s.collecting = false;
+                    s.result = s.keys.sort().join("|");
+                    if (queued) parsed[2]++;
+                } else if (s.collecting) {
+                    var match = /^\[Player 0\]\s*:\s*"([a-z0-9]+)"\s*=\s*"\+in_mantle"$/i.exec(line);
+                    if (!match) {
+                        if ((binding || /\[Player 0\]|key_findbinding/i.test(line)) &&
+                                !/^>\s*key_findbinding \+in_mantle$/.test(line)) malformed = true;
+                        return;
+                    }
+                    var key = keyName(match[1]);
+                    if (s.source !== source || !key) { malformed = true; return; }
+                    if (queued) parsed[1]++;
+                    if (initial.split("|").indexOf(key) < 0 && s.keys.indexOf(key) < 0) {
+                        s.keys.push(key);
+                        if (s.keys.length > slots.length) malformed = true;
+                    }
+                }
+            });
+        }
         function receive() {
             if (closed) return;
             s.count++;
+            if (queued) describe(arguments);
+            if (s.count > 128 || arguments.length > 16) { malformed = true; return; }
             for (var i = 0; i < arguments.length; i++) {
                 var raw = arguments[i];
-                if (typeof raw !== "string") continue;
-                if (raw.length > 8192) {
-                    if (s.collecting || raw.indexOf(token) >= 0) malformed = true;
-                    continue;
+                if (typeof raw === "string") accept(raw, i);
+                else if (queued && raw && typeof raw === "object") {
+                    accept(messageField(raw, "text"), i + ".text");
+                    accept(messageField(raw, "message"), i + ".message");
                 }
-                raw.split(/\r?\n/).forEach(function (text) {
-                    var line = text.trim().replace(/^\[Console\]\s*/, "");
-                    if (line === token + "_BEGIN") {
-                        if (s.collecting || s.result !== null) malformed = true;
-                        s.collecting = true;
-                        s.keys = [];
-                    } else if (s.collecting && line === token + "_END") {
-                        s.collecting = false;
-                        s.result = s.keys.sort().join("|");
-                    } else if (s.collecting) {
-                        var match = /^\[Player 0\]\s*:\s*"([a-z0-9]+)"\s*=\s*"\+in_mantle"$/i.exec(line);
-                        if (!match) {
-                            if (/\[Player 0\]|key_findbinding/i.test(line) &&
-                                    !/^>\s*key_findbinding \+in_mantle$/.test(line)) malformed = true;
-                            return;
-                        }
-                        var key = keyName(match[1]);
-                        if (!key) malformed = true;
-                        else if (initial.split("|").indexOf(key) < 0 && s.keys.indexOf(key) < 0) {
-                            s.keys.push(key);
-                            if (s.keys.length > slots.length) { malformed = true; s.collecting = false; }
-                        }
-                    }
-                });
             }
         }
         try {

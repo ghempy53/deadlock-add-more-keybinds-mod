@@ -141,7 +141,8 @@ def script_source(binding_check=False):
         end = code.index("\n        });", start)
         body = code[start + len(click):end]
         code = (code[:start] + "        function commitJump() {" + body + "\n        }\n" + click +
-                "\n            checkJumpRemoval(row, opening, draft, confirm, activeDialog, commitJump);" +
+                "\n            checkJumpRemoval(row, opening, function () { return draft; }, " +
+                "confirm, activeDialog, commitJump);" +
                 code[end:])
     return code.encode()
 
