@@ -157,7 +157,8 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
                 queue.push({when: now + delay, fn});
                 queue.sort((a, b) => a.when - b.when);
             },
-            Localize: token => token === "#Citadel_KeybindConflict" ? "Binding conflict:" : "Saut",
+            Localize: token => token === "#Citadel_KeybindConflict" ? "Binding conflict:" :
+                token === "#UI_Backspace" ? "BACKSPACE" : "Saut",
             CreatePanel: (type, parent, id) => new Panel(id || type, parent),
             DispatchEvent(event, target, index) {
                 if (event === "CitadelConCommand") commands.push(target);
@@ -169,10 +170,14 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
                 } else if (event === "CitadelClearSingleKeybinding") {
                     assert.equal(target.id, "ClearBinding" + (index + 1));
                     assert.equal(target.GetParent(), panel);
-                    assert.ok(panel.BHasClass("AMKRecording"));
-                    assert.equal(panel.FindChild("ConfirmBinding").visible, false);
+                    assert.equal(panel.FindChild("ConfirmBinding").visible, !panel.BHasClass("AMKRecording"));
                     clearedDrafts.push(index);
                     panel.clearDraft(index);
+                } else if (event === "CitadelShowSecondaryBinding") {
+                    assert.equal(target.id, "AddSecondaryBindingPanel");
+                    panel.FindChild("SecondaryBindingContainer").RemoveClass("Hide");
+                    requests.push([event]);
+                    if (panel.captureOnExpand) panel.record(1);
                 } else if (event === "Activated") {
                     assert.equal(index, "mouse");
                     requests.push([event, target.id]);
@@ -197,8 +202,12 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
         const secondField = new Panel("SecondaryBinding", secondary);
         const setSecondary = glyph(secondField, "SecondaryDisplayGlyph", second);
         new Panel("AMKSecondary", secondField);
-        if (listening) find(listening + "BindingContainer").AddClass("Active");
+        if (listening) {
+            find(listening + "BindingContainer").AddClass("Active");
+            find(listening + "Binding").AddClass("ShowCursor");
+        }
         const fields = [field, secondField];
+        for (const f of fields) new Panel("", f).AddClass("KeybinderCursor");
         const groups = [primary, secondary];
         for (const id of ["ResetBinding", "AddSecondaryBindingPanel", "AMKConfirm", "ClearBinding1", "ClearBinding2"]) new Panel(id, dialog);
         const values = () => ["Primary", "Secondary"].map(prefix => {
@@ -213,6 +222,7 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
                     setPrimary(values()[1]);
                     setSecondary("");
                 } else [setPrimary, setSecondary][index]("");
+                if (!values()[1] && dialog.collapseSecondary) secondary.AddClass("Hide");
                 groups[index].RemoveClass("AlreadyBound");
                 fields[index].RemoveClass("AlreadyBound");
                 fields[index].RemoveClass("InvalidBinding");
@@ -227,7 +237,7 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
         native.SetPanelEvent("onactivate", () => { nativeSaves.push(name); dialog.close(); });
         new Panel("CancelBinding", dialog).SetPanelEvent("onactivate", dialog.close);
         dialog.record = index => {
-            assert.equal(native.visible, false, "disarm native Confirm before recording");
+            assert.equal(native.visible, !dialog.BHasClass("AMKRecording"), "native Confirm belongs only to original edits");
             assert.ok(!groups.some(g => g.BHasClass("Active")), "do not restart a live recorder");
             groups[index].AddClass("Active");
             fields[index].AddClass("ShowCursor");
