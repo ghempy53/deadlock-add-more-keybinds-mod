@@ -24,6 +24,10 @@ The console reported scancode 15 for L and 12 for I.
 
 The Jump row had the expected spacing and hover behavior. Clicking an extra plus reached the script, which logged that it could not open Bind Hotkey for either slot. Clicking Space opened the four-field dialog. Clicking the third field moved the green outline there, but pressing L did not display a key. The test used Cancel.
 
+## Windows test after PR #4
+
+Clicking either original key opened the four-field Bind Hotkey dialog. The third field still did not display L. The two new plus buttons started inline editing on the Movement row. The next build removes inline editing and reuses the original plus and the dialog's key capture.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf). The player's exact build is unknown.

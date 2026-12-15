@@ -1,14 +1,15 @@
 # Jump with four keys
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. Assigned keys have **OR** between them. Each empty slot shows a **+** on hover. The two extra fields use console bindings shared across heroes.
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. Assigned keys have **OR** between them. One **+** appears on hover until the row shows four assigned keys. The two extra fields use console bindings shared across heroes.
 
 ## Set extra keys
 
 1. Check the Keybind Map and the F7 console. For L and I, run `bind l` and `bind i` separately. Choose free keys or keys already bound to `+in_mantle`. Assigning a key replaces its previous console command.
-2. Click an original Jump key to open **Bind Hotkey**. Select the third field and press **L**, then the fourth and press **I**. Check that Space and J are unchanged. Mouse buttons 3–5 and wheel scrolling depend on client support.
-3. Choose **Confirm** to apply changes or **Cancel** to discard them. Check each key in a private match.
+2. Click **+** or an existing Jump key. The four fields appear in **Bind Hotkey**. Check that the intended field is highlighted before pressing a key.
+3. With Space and J already assigned, select the third field and press **L**. Select the fourth and press **I**. Verify that the first two fields still show Space and J.
+4. Choose **Cancel** to discard the edits or **Confirm** to apply them. Check the row, then test the keys in a private match.
 
-Clicking an extra **+** requests the same dialog. If Deadlock ignores that request, a small field opens in the same spot. Type one letter, digit or Space. **Enter saves the key immediately.** Escape or clicking away cancels. A red outline means the input is invalid or conflicts with a visible binding.
+For this prototype, edit the original pair and the extra pair in separate visits to the dialog. Once you select an extra field, the original keys and Reset are locked until you close the dialog. Extra fields support single letters, digits, Space, mouse buttons 3–5 and wheel scrolling when the game exposes their labels. If capture fails, cancel and check F7 for `[Jump]` messages.
 
 A native binding can take priority without a warning. The editor checks visible keys and may miss conflicts. An empty console result alone cannot rule out a native binding.
 
