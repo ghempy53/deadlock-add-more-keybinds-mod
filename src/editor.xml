@@ -1,0 +1,31 @@
+<Panel id="AMKOverlay" class="AMKClosed" hittest="true" hittestchildren="true">
+    <Button id="AMKBackdrop" />
+    <Panel id="AMKCard" hittest="true" hittestchildren="true">
+        <Panel class="AMKTop">
+            <Panel class="AMKHeading">
+                <Label class="AMKKicker" text="MOVEMENT  /  ALL HEROES" />
+                <Label id="AMKHeading" text="Jump" />
+            </Panel>
+            <Button id="AMKCancel" class="AMKAction"><Label text="Close" /></Button>
+        </Panel>
+        <Panel id="AMKPicker">
+            <Panel class="AMKInputRow">
+                <Label class="AMKHint" text="Press a letter or number, or choose a key below." />
+                <TextEntry id="AMKInput" placeholder="Type a key" />
+            </Panel>
+            <Panel id="AMKKeyboard" />
+        </Panel>
+        <Panel class="AMKPreview">
+            <Label id="AMKPreviewText" />
+            <Button id="AMKCopy" class="AMKAction"><Label text="Copy command" /></Button>
+        </Panel>
+        <Label id="AMKMessage" />
+        <Panel class="AMKButtons">
+            <Button id="AMKClear" class="AMKAction AMKRemove"><Label id="AMKClearLabel" text="Clear key" /></Button>
+            <Button id="AMKForget" class="AMKAction"><Label text="Forget label" /></Button>
+            <Button id="AMKExisting" class="AMKAction"><Label text="Already bound" /></Button>
+            <Panel class="AMKSpace" />
+            <Button id="AMKApply" class="AMKAction AMKPrimary"><Label id="AMKApplyLabel" text="Bind key" /></Button>
+        </Panel>
+    </Panel>
+</Panel>
