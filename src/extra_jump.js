@@ -40,36 +40,46 @@
         return key === "spacebar" ? "space" : key;
     }
 
+    // Match the game's KeyboardLabelSnippet and MouseGlyphSnippet. Set the
+    // text or icon directly so a loaded but empty buttoncode cannot hide L.
     function show(cap, key, originalGlyph) {
-        if (cap.GetAttributeString("amk_key", "-") === key) return;
-        var old = cap.FindChild("AMKFace");
-        if (old) {
-            old.visible = false;
-            old.DeleteAsync(0);
-        }
-        cap.SetAttributeString("amk_key", key);
+        var text = cap.FindChild("AMKText");
+        var icon = cap.FindChild("AMKMouse");
+        var cls = Object.keys(mouse).find(function (name) { return mouse[name] === key; });
+        cap.AddClass("light");
+        cap.SetHasClass("customBinding", !originalGlyph || originalGlyph.BHasClass("customBinding"));
+        if (text) text.visible = false;
+        if (icon) icon.visible = false;
         if (!key) return;
-        var face = $.CreatePanel("Panel", cap, "AMKFace");
-        try {
-            if (allowed(key) && face.BLoadLayoutSnippet("AMK_" + key)) {
-                var glyph = face.GetChild(0);
-                if (glyph && originalGlyph) glyph.SetHasClass("customBinding", originalGlyph.BHasClass("customBinding"));
-                return;
+        if (cls) {
+            if (!icon) {
+                icon = $.CreatePanel("Panel", cap, "AMKMouse");
+                icon.AddClass("MouseButtonGlyphContainer");
+                $.CreatePanel("Panel", icon, "MouseButtonBG").AddClass("MouseGlyphBackground");
+                $.CreatePanel("Panel", icon, "MouseButtonImage").AddClass("MouseButtonGlyph");
             }
-        } catch (error) {
-            $.Msg("[Jump] Glyph unavailable, using a label. " + error);
-        }
-        if (!face.GetChild(0)) {
-            face.AddClass("KeyboardKeyGlyphContainer");
-            $.CreatePanel("Label", face, "").text = key.toUpperCase();
+            var image = icon.FindChild("MouseButtonImage");
+            Object.keys(mouse).forEach(function (name) { image.SetHasClass(name, name === cls); });
+            icon.visible = true;
+        } else {
+            if (!text) {
+                text = $.CreatePanel("Panel", cap, "AMKText");
+                text.AddClass("KeyboardKeyGlyphContainer");
+                $.CreatePanel("Label", text, "KeyboardLetter");
+            }
+            text.FindChild("KeyboardLetter").text = key.toUpperCase();
+            text.visible = true;
         }
     }
 
     function refreshRow(values) {
         var row = root.FindChildTraverse("MantleBinder");
         if (!row) return;
-        row.SetHasClass("AMKHasExtra", !!(values[0] || values[1]));
-        row.SetHasClass("AMKExtrasFull", !!(values[0] && values[1]));
+        var add = row.FindChildTraverse("AMKAdd");
+        if (!add) return;
+        var next = values.indexOf("");
+        add.SetAttributeString("slot", next < 0 ? "" : String(slots[next]));
+        add.SetHasClass("AMKAvailable", next >= 0);
         slots.forEach(function (slot, i) {
             var group = row.FindChildTraverse("AMKSlot" + slot);
             if (!group) return;
@@ -79,30 +89,43 @@
         });
     }
 
-    function extendRow(row, add) {
-        // Keep the real + and its native click handler. Passive keycaps share
-        // the hit area, before the single PlusSign and the existing Reset.
-        var plus = add.FindChild("PlusSign");
-        plus.hittest = false;
-        slots.forEach(function (slot) {
-            var group = find("AMKSlot" + slot);
-            group.SetParent(add);
-            add.MoveChildBefore(group, plus);
-        });
-        refreshRow(saved());
-        // Remember which field to select only. Do not synthesize a click.
-        function remember() {
-            if (!row.BHasClass("hasPrimaryBinding") || !row.BHasClass("hasSecondaryBinding")) return;
-            var i = saved().indexOf("");
-            if (i === -1) return;
-            root.SetAttributeString(pending, String(slots[i]));
-            $.Msg("[Jump] Requested slot " + slots[i] + " from the Jump row.");
-            $.Schedule(1, function () {
-                if (root.IsValid()) root.SetAttributeString(pending, "");
+    function extendRow(row, second, add) {
+        // Let a physical click reach the same native parent as the last key.
+        // Leave the game's own add control untouched for an empty slot 2.
+        var first = row.FindChildTraverse("LabelFXContainer");
+        var groups = slots.map(function (slot) { return find("AMKSlot" + slot); });
+        function place() {
+            var host = row.BHasClass("hasSecondaryBinding") ? second : first;
+            if (groups[0].GetParent() === host) return;
+            groups.forEach(function (group) {
+                group.SetParent(host);
+                if (host === second) host.MoveChildBefore(group, add);
             });
         }
-        try { $.RegisterEventHandler("MouseDown", add, remember); }
-        catch (error) { add.SetPanelEvent("onmousedown", remember); }
+        add.SetParent(second);
+        place();
+        // The player can clear or restore J without reopening Settings.
+        row.SetPanelEvent("onmouseover", place);
+        refreshRow(saved());
+        $.Msg("[Jump] Extra slots attached to Jump / mantle.");
+
+        var serial = 0;
+        function remember(slot) {
+            if (!slot || !row.enabled || row.FindChildTraverse("KeybindContainer").BHasClass("CannotEdit")) return;
+            var id = ++serial;
+            root.SetAttributeString(pending, slot);
+            $.Msg("[Jump] Requested slot " + slot + " from the Jump row.");
+            $.Schedule(1, function () {
+                if (root.IsValid() && serial === id && root.GetAttributeString(pending, "")) {
+                    root.SetAttributeString(pending, "");
+                    $.Msg("[Jump] No Bind Hotkey dialog opened for slot " + slot + ".");
+                }
+            });
+        }
+        add.SetPanelEvent("onmousedown", function () { remember(add.GetAttributeString("slot", "")); });
+        groups.forEach(function (group, i) {
+            group.SetPanelEvent("onmousedown", function () { remember(String(slots[i])); });
+        });
     }
 
     function isJump() {
@@ -203,68 +226,93 @@
             slots.forEach(function (slot) {
                 find("AMKBinding" + slot).RemoveClass("Active");
                 find("AMKField" + slot).RemoveClass("ShowCursor");
-                find("AMKField" + slot).RemoveClass("AMKArmed");
             });
         }
 
-        function start(i, fromPlus) {
+        var recorders = [primary, secondary].map(function (glyph, n) {
+            var id = n ? "SecondaryBinding" : "PrimaryBinding";
+            return { glyph: glyph, field: find(id), group: find(id + "Container") };
+        });
+
+        function active(r) {
+            return r.group.BHasClass("Active") || r.field.BHasClass("ShowCursor");
+        }
+
+        function invalid(r) {
+            return r.field.BHasClass("InvalidBinding") || r.group.BHasClass("InvalidBinding");
+        }
+
+        function start(i) {
             if (!editExtras()) return;
             stop();
             var slot = slots[i];
-            var field = find("AMKField" + slot);
-            // The stock + can already be listening on the second binding.
-            // A direct click in the popup uses the XML capture event for index 0.
-            var useSecond = fromPlus && (find("SecondaryBindingContainer").BHasClass("Active") ||
-                find("SecondaryBinding").BHasClass("ShowCursor"));
-            var recorder = useSecond ? secondary : primary;
-            var nativeField = find(useSecond ? "SecondaryBinding" : "PrimaryBinding");
-            var nativeGroup = find(useSecond ? "SecondaryBindingContainer" : "PrimaryBindingContainer");
-            var before = read(recorder);
-            var sawActive = false;
-            function active() {
-                return nativeGroup.BHasClass("Active") || nativeField.BHasClass("ShowCursor");
-            }
+            var before = recorders.map(function (r) { return read(r.glyph); });
+            var rejected = recorders.map(invalid);
+            var lastActive = -1;
             var request = capture = {};
             confirm.enabled = false;
-            field.AddClass("AMKArmed");
-            field.AddClass("ShowCursor");
-            find("AMKBinding" + slot).AddClass("Active");
             $.Msg("[Jump] Listening for slot " + slot + " in Bind Hotkey.");
 
-            function requestCapture() {
-                try { $.DispatchEvent("CitadelCaptureBinding", panel, 0); }
-                catch (error) { $.Msg("[Jump] Click field " + slot + " to start capture. " + error); }
-            }
-            if (fromPlus && !active()) requestCapture();
+            // Clicking Space or J may already have started capture. Asking for
+            // it again can stop it. Watch both fields even after switching slots.
             function sample(attempt) {
-                if (capture !== request || !panel.IsValid() || !recorder.IsValid() || panel.BHasClass("Hidden")) return;
-                var key = read(recorder);
-                var invalid = nativeField.BHasClass("InvalidBinding") || nativeGroup.BHasClass("InvalidBinding");
-                var repeated = sawActive && !active() && before !== original[useSecond ? 1 : 0];
-                sawActive = sawActive || active();
-                if (invalid || (key && (key !== before || repeated))) {
+                if (capture !== request || !panel.IsValid() || panel.BHasClass("Hidden")) return;
+                var current = recorders.map(function (r) { return read(r.glyph); });
+                var changed = current.findIndex(function (key, n) { return key && key !== before[n]; });
+                var failed = recorders.some(function (r, n) { return !rejected[n] && invalid(r); });
+                if (failed || changed >= 0) {
+                    var r = recorders[changed];
+                    var key = current[changed];
                     stop();
-                    if (invalid || nativeGroup.BHasClass("AlreadyBound") || nativeField.BHasClass("AlreadyBound")) {
+                    if (failed || invalid(r) || r.group.BHasClass("AlreadyBound") || r.field.BHasClass("AlreadyBound")) {
                         $.Msg("[Jump] Deadlock rejected the key or found a conflict for slot " + slot + ".");
                     } else if (allowed(key) && isJump()) {
                         draft[i] = key;
-                        $.Msg("[Jump] Captured slot " + slot + ".");
+                        draw();
+                        $.Msg("[Jump] Slot " + slot + " received " + key.toUpperCase() +
+                            " from native field " + (changed + 1) + ".");
+                        return;
                     } else {
                         $.Msg("[Jump] Unsupported key for slot " + slot + ".");
                     }
                     draw();
                     return;
                 }
-                if (!fromPlus && !sawActive && attempt === 6) requestCapture();
-                if (attempt === 30) $.Msg("[Jump] Waiting for slot " + slot + ". Native capture active: " + active());
-                if (attempt < 900) $.Schedule(1 / 30, function () { sample(attempt + 1); });
-                else { stop(); draw(); }
+                if (lastActive < 0 && (attempt === 0 || attempt === 6) && !recorders.some(active)) {
+                    // Use the opposite field after a capture so re-entering the
+                    // same key after clearing it also produces a real change.
+                    var index = before[0] !== original[0] && before[1] === original[1] && original[1] ? 1 : 0;
+                    var field = recorders[index].field;
+                    try {
+                        if (attempt === 0) $.DispatchEvent("CitadelCaptureBinding", field, index);
+                        else $.DispatchEvent("Activated", field, "mouse");
+                    } catch (error) {
+                        $.Msg("[Jump] Capture request failed for slot " + slot + ". " + error);
+                    }
+                }
+                if (recorders.some(active)) {
+                    if (lastActive < 0) {
+                        find("AMKField" + slot).AddClass("ShowCursor");
+                        find("AMKBinding" + slot).AddClass("Active");
+                    }
+                    lastActive = attempt;
+                }
+                // Allow a few frames for the glyph to settle. Losing focus
+                // without a change must never copy a previous key to this slot.
+                if (attempt >= 900 || (lastActive < 0 ? attempt >= 24 : attempt - lastActive >= 5)) {
+                    stop();
+                    draw();
+                    $.Msg("[Jump] Slot " + slot + (lastActive < 0 ?
+                        " could not start native capture." : " stopped without a new key."));
+                    return;
+                }
+                $.Schedule(1 / 30, function () { sample(attempt + 1); });
             }
             $.Schedule(0, function () { sample(0); });
         }
 
         slots.forEach(function (slot, i) {
-            find("AMKField" + slot).SetPanelEvent("onmousedown", function () { start(i, false); });
+            find("AMKField" + slot).SetPanelEvent("onactivate", function () { start(i); });
             find("AMKClear" + slot).SetPanelEvent("onactivate", function () {
                 if (!editExtras()) return;
                 stop();
@@ -285,7 +333,7 @@
         panel.AddClass("AMKJump");
         var requested = slots.indexOf(Number(root.GetAttributeString(pending, "")));
         root.SetAttributeString(pending, "");
-        if (requested !== -1 && !draft[requested]) start(requested, true);
+        if (requested !== -1) start(requested);
     }
 
     function waitingForGlyphs(row) {
@@ -300,18 +348,21 @@
         root = panel;
         while (root.GetParent()) root = root.GetParent();
         var row = find("MantleBinder");
-        var add = row && row.FindChildTraverse("AddSecondaryBindingContainer");
-        if (add && add.FindChild("PlusSign") && find("AMKSlot3") && find("AMKSlot4")) {
-            extendRow(row, add);
+        var second = row && row.FindChildTraverse("LabelFXContainer2");
+        if (second && find("AMKAdd") && find("AMKSlot3") && find("AMKSlot4")) {
+            extendRow(row, second, find("AMKAdd"));
         } else if (find("AMKField3") && isJump()) {
             var jump = root.FindChildTraverse("MantleBinder");
-            if (attempt < 15 && waitingForGlyphs(jump)) {
-                $.Schedule(0.05, function () { init(attempt + 1); });
+            if (waitingForGlyphs(jump)) {
+                if (attempt < 15) $.Schedule(0.05, function () { init(attempt + 1); });
+                else $.Msg("[Jump] The native keys did not load. Close Bind Hotkey and try again.");
                 return;
             }
             extendPopup(jump);
         } else if (attempt < 15) {
             $.Schedule(0.05, function () { init(attempt + 1); });
+        } else if (row || find("AMKAdd")) {
+            $.Msg("[Jump] Could not attach the extra slots to the Jump row.");
         }
     }
 

@@ -28,8 +28,14 @@ The Jump row had the expected spacing and hover behavior. Clicking an extra plus
 
 Clicking either original key opened the four-field Bind Hotkey dialog. The third field still did not display L. The two new plus buttons started inline editing on the Movement row. The next build removes inline editing and reuses the original plus and the dialog's key capture.
 
+## Windows test after PR #5
+
+With Space and J assigned, the highlighted Jump row showed Reset and no plus. Space opened all four fields. Pressing L in the third field did not produce a visible L. The console showed two checks with native capture inactive. A later attempt reported active capture and then `Captured slot 3`. That message didn't identify the key or establish that it was displayed or saved.
+
+The Windows log reported build 10973, revision 11337474, and server version 6913. The next check is to [test the row and cancel a draft](usage.md#test-without-saving).
+
 ## What remains open
 
-The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf). The player's exact build is unknown.
+The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).
 
 One restart confirmed persistence on this setup. The test didn't establish which configuration file saved the bindings, whether an autoexec was involved, or how Steam Cloud handles them. Other actions, per-hero overrides and the [mod's interface](usage.md#verify-that-the-editor-works) still need separate testing.

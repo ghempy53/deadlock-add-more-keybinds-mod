@@ -1,7 +1,7 @@
 <Panel class="ColGap AMKExtra" />
 <Panel id="AMKBinding$slot" class="Binding AMKExtra">
     <Panel class="BindingRow LeftRightFlow">
-        <Panel id="AMKField$slot" class="InputField" hittestchildren="false" onactivate="IfHasClassEvent(AMKArmed, CitadelCaptureBinding(0))">
+        <Panel id="AMKField$slot" class="InputField" hittestchildren="false">
             <Panel class="Background" />
             <Panel class="Border" />
             <Panel id="AMKDisplay$slot" class="AMKCap">

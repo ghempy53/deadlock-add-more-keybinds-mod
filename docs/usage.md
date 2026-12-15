@@ -2,6 +2,13 @@
 
 Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. Assigned keys have **OR** between them. One **+** appears on hover until the row shows four assigned keys. The two extra fields use console bindings shared across heroes.
 
+## Test without saving
+
+1. With Space and J assigned, hover over **Jump / mantle**. Look for one **+** between J and Reset.
+2. Click **+**. If it doesn't open **Bind Hotkey**, click **Space** and select field 3. There should be no cursor on the Movement row.
+3. Wait for field 3 to turn green. Press **L** once. Check that the first three fields show **Space**, **J** and **L**.
+4. Click **Cancel**. If anything failed, open F7 and share just the lines containing `[Jump]`. Include which field turned green and what appeared after pressing L.
+
 ## Set extra keys
 
 1. Check the Keybind Map and the F7 console. For L and I, run `bind l` and `bind i` separately. Choose free keys or keys already bound to `+in_mantle`. Assigning a key replaces its previous console command.
