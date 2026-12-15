@@ -3,223 +3,280 @@ const assert = require("node:assert/strict");
 const {ui, read} = require("./panorama.js");
 
 const original = ["Primary", "Secondary"];
-const glyphText = (d, n) => d.find(original[n] + "DisplayGlyph").FindChildTraverse("KeyboardLetter")?.text || "";
-const active = (d, n) => d.find(original[n] + "Binding").BHasClass("ShowCursor");
-function expectOriginalCursor(d, n) {
-    const field = d.find(original[n] + "Binding");
-    const glyph = d.find(original[n] + "DisplayGlyph");
-    const value = glyph.GetParent();
-    assert.equal(value.GetParent(), field);
-    assert.ok(value.BHasClass("AMKInputValue") && value.BHasClass("AMKNativeValue"));
-    assert.equal(value.GetChild(0), glyph);
-    assert.ok(value.GetChild(1).BHasClass("KeybinderCursor"));
-    assert.equal(value.hittest, false);
-    assert.ok(active(d, n));
-    assert.ok(!active(d, 1 - n));
-    assert.ok(d.native.visible);
+const keys = ["SPACE", "J", "L", "I"];
+const glyph = (d, i) => d.find(original[i] + "DisplayGlyph");
+const glyphText = (d, i) => glyph(d, i).FindChildTraverse("KeyboardLetter")?.text || "";
+
+function expectConflicts(d, expected, label) {
+    const locked = d.dialog.BHasClass("AMKRecording");
+    const caps = [0, 1].map(i => locked ? d.find("AMK" + original[i]) :
+        glyph(d, i) || d.find("AMKDisplay" + (i + 1)));
+    caps.push(d.find("AMKDisplay3"), d.find("AMKDisplay4"));
+    const flagged = caps.flatMap((cap, i) => cap.BHasClass("AMKConflictKey") ? [i + 1] : []);
+    assert.deepEqual(flagged, expected, label);
 }
 
-test("each original keeps its native key and caret, clears just its draft on Backspace and accepts the replacement", () => {
+function openExtra(u, via, slot) {
+    if (via === "row") {
+        u.last.FindChild("AMKSlot" + slot).handlers.onactivate();
+        u.tick();
+        return u.rowEditor;
+    }
+    const d = u[via].handlers.onactivate();
+    d.dialog.rejectDuplicate = d.dialog.compactDraft = d.dialog.collapseSecondary = true;
+    d.select(slot);
+    return d;
+}
+
+test("all six pairs conflict in both directions, block saving and recover on correction", () => {
+    for (let to = 1; to <= 4; ++to) for (let from = 1; from <= 4; ++from) {
+        if (to === from) continue;
+        const native = to <= 2;
+        for (const via of native ? ["primary", "secondary"] : ["primary", "secondary", "row"]) {
+            const u = ui("l|i");
+            const d = native ? u[via].handlers.onactivate() : openExtra(u, via, to);
+            const label = via + " slot " + to + " taking slot " + from;
+            if (native && via !== original[to - 1].toLowerCase()) {
+                d.blur();
+                d.click(original[to - 1] + "Binding");
+            }
+            const key = keys[from - 1];
+            d.type(via === "row" && key === "SPACE" ? " " : key);
+            expectConflicts(d, [to, from].sort(), label);
+            assert.ok(!d.confirm.enabled);
+            if (native) {
+                assert.ok(d.dialog.BHasClass("AMKDuplicate"));
+                d.native.handlers.onactivate();
+            }
+            d.confirm.handlers.onactivate();
+            assert.deepEqual([...u.nativeSaves, ...u.commands], [], label);
+            assert.equal(u.root.GetAttributeString("amk_jump_keys"), "l|i");
+            if (native) d.click(original[to - 1] + "Binding");
+            d.type("P");
+            expectConflicts(d, [], label);
+            assert.ok(!d.dialog.BHasClass("AMKDuplicate"));
+            if (native) {
+                d.click("ConfirmBinding");
+                assert.deepEqual(u.nativeSaves, ["Jump / mantle"]);
+                assert.deepEqual(u.commands, []);
+            } else {
+                assert.ok(d.confirm.enabled);
+                d.click(via === "row" ? "AMKCancel" : "CancelBinding");
+                assert.deepEqual([...u.nativeSaves, ...u.commands], []);
+            }
+        }
+    }
+});
+
+test("two simultaneous conflicts, three copies and empty slots update independently", () => {
+    const u = ui("l|i");
+    const d = openExtra(u, "row", 3);
+    d.type("J");
+    d.select(4);
+    d.type(" ");
+    expectConflicts(d, [1, 2, 3, 4]);
+    d.type("J");
+    expectConflicts(d, [2, 3, 4]);
+    d.click("AMKClear3");
+    expectConflicts(d, [2, 4]);
+    assert.ok(!d.confirm.enabled);
+    d.click("AMKClear4");
+    expectConflicts(d, []);
+    assert.ok(d.confirm.enabled);
+    d.click("AMKCancel");
+    assert.deepEqual(u.commands, []);
+    expectConflicts(openExtra(u, "row", 4), []);
+});
+
+test("original Confirm rechecks immediately and never overrides the game's own disabled state", () => {
+    const u = ui("l|i");
+    const d = u.open();
+    d.setSecondary("L");
+    d.native.handlers.onactivate(); // before the first scheduled update
+    expectConflicts(d, [2, 3]);
+    d.native.enabled = false;
+    d.setSecondary("Q");
+    u.tick(0.1);
+    expectConflicts(d, []);
+    assert.equal(d.native.enabled, false);
+    d.native.handlers.onactivate();
+    d.native.enabled = true;
+    d.find("SecondaryBinding").AddClass("InvalidBinding");
+    d.native.handlers.onactivate();
+    assert.deepEqual([...u.commands, ...u.nativeSaves, ...u.clearedDrafts], []);
+    d.click("CancelBinding");
+    u.tick(1);
+    const other = u.open("Dash");
+    other.setPrimary("I");
+    assert.equal(other.native.handlers.onactivate, other.dialog.confirmBinding);
+    other.click("ConfirmBinding");
+    assert.deepEqual(u.nativeSaves, ["Dash"]);
+});
+
+test("both original slots bind Backspace normally without moving the stock glyph or cursor", () => {
     for (const n of [0, 1]) {
         const u = ui("l|i");
         const d = u[n ? "secondary" : "primary"].handlers.onactivate();
-        expectOriginalCursor(d, n);
-        assert.ok(d.find(original[n] + "BindingContainer").BHasClass("AMKHasValue"));
-        assert.equal(glyphText(d, n), n ? "J" : "SPACE");
-        assert.deepEqual(u.clearedDrafts, []);
-        d.type("Backspace");
-        u.tick(0.2);
-        expectOriginalCursor(d, n);
-        assert.equal(glyphText(d, n), "");
-        assert.equal(glyphText(d, 1 - n), n ? "SPACE" : "J");
-        assert.ok(!d.find(original[n] + "BindingContainer").BHasClass("AMKHasValue"));
-        assert.deepEqual(u.clearedDrafts, [n]);
-        d.type("K");
-        assert.equal(glyphText(d, n), "K");
-        assert.equal(glyphText(d, 1 - n), n ? "SPACE" : "J");
+        const field = d.find(original[n] + "Binding");
+        assert.equal(glyph(d, n).GetParent(), field);
+        assert.equal(field.FindChildrenWithClassTraverse("KeybinderCursor")[0].GetParent(), field);
+        assert.ok(field.BHasClass("ShowCursor"));
+        d.type("BACKSPACE");
+        u.tick(0.4);
+        assert.equal(glyphText(d, n), "BACKSPACE");
+        assert.equal(glyphText(d, 1 - n), keys[1 - n]);
+        assert.deepEqual([...u.requests, ...u.clearedDrafts], []);
+        expectConflicts(d, []);
         d.click("ConfirmBinding");
         assert.deepEqual(u.nativeSaves, ["Jump / mantle"]);
         assert.deepEqual(u.commands, []);
+    }
+});
+
+test("Backspace is bindable in either empty or filled extra slot through every route", () => {
+    for (const via of ["primary", "secondary", "row"]) for (const slot of [3, 4]) {
+        for (const filled of [true, false]) {
+            const u = ui(filled ? "l|i" : "");
+            const d = via === "row" && !filled ? u.clickPlus() : openExtra(u, via, slot);
+            if (via === "row" && !filled && slot === 4) d.select(4);
+            d.type("Backspace");
+            assert.equal(d.face(slot), "BACKSPACE");
+            assert.ok(d.confirm.enabled);
+            assert.deepEqual([...u.nativeSaves, ...u.commands], []);
+            d.click("AMKConfirm");
+            const expected = ['bind "backspace" "+in_mantle"'];
+            if (filled) expected.push('unbind "' + keys[slot - 1].toLowerCase() + '"');
+            assert.deepEqual(u.commands, expected);
+            const next = u.open();
+            assert.equal(next.face(filled ? slot : 3), "BACKSPACE");
+            next.click("CancelBinding");
+        }
+    }
+});
+
+test("Backspace is subject to the same conflicts and trash controls as any other key", () => {
+    const u = ui("backspace|i");
+    const d = u.primary.handlers.onactivate();
+    d.type("Backspace");
+    expectConflicts(d, [1, 3]);
+    d.click("CancelBinding");
+    const e = openExtra(u, "row", 4);
+    e.type("Backspace");
+    expectConflicts(e, [3, 4]);
+    assert.ok(!e.confirm.enabled);
+    e.click("AMKClear4");
+    expectConflicts(e, []);
+    assert.equal(e.face(3), "BACKSPACE");
+    e.click("AMKClear3");
+    e.click("AMKConfirm");
+    assert.deepEqual(u.commands, ['unbind "backspace"', 'unbind "i"']);
+});
+
+test("localized Backspace labels match the same binding without treating Delete or modifiers as Backspace", () => {
+    const u = ui("backspace|", "J", {$:{Localize: token => token === "#UI_Backspace" ? "Retour" : token}});
+    const d = u.open();
+    assert.equal(d.face(3), "Retour");
+    d.setSecondary("RETOUR");
+    u.tick(0.1);
+    expectConflicts(d, [2, 3]);
+    glyph(d, 1).AddClass("HasModifierKey");
+    u.tick(0.1);
+    expectConflicts(d, []);
+    glyph(d, 0).AddClass("HasModifierKey");
+    u.tick(0.1);
+    expectConflicts(d, []); // two unknown glyphs cannot identify a duplicate
+    glyph(d, 0).RemoveClass("HasModifierKey");
+    d.setPrimary("DELETE");
+    u.tick(0.1);
+    expectConflicts(d, []);
+    d.click("CancelBinding");
+    assert.deepEqual([...u.commands, ...u.nativeSaves], []);
+});
+
+test("mouse conflicts highlight the correct original and extra, including the locked copy", () => {
+    const u = ui("mouse4|i", "MouseWheelDown");
+    const d = u.primary.handlers.onactivate();
+    d.type("MouseButton4");
+    expectConflicts(d, [1, 3]);
+    d.click("CancelBinding");
+    const e = openExtra(u, "secondary", 4);
+    e.type("MouseWheelDown");
+    expectConflicts(e, [2, 4]);
+    assert.ok(e.find("AMKSecondary").FindChildTraverse("MouseButtonImage").BHasClass("MouseWheelDown"));
+    e.click("AMKClear4");
+    e.press(4, "MouseButton5");
+    expectConflicts(e, []);
+    e.click("AMKConfirm");
+    assert.deepEqual(u.commands, ['bind "mouse5" "+in_mantle"', 'unbind "i"']);
+});
+
+test("a late native clear cannot become a key or target the next editor", () => {
+    for (const cancel of [true, false]) {
+        const u = ui("l|i");
+        const d = u.primary.handlers.onactivate();
+        d.dialog.clearDelay = 0.4;
+        d.blur();
+        d.select(3);
+        d.select(4);
+        if (cancel) d.click("CancelBinding");
+        u.tick(0.5);
+        assert.deepEqual(u.clearedDrafts, [1]);
+        if (!cancel) {
+            assert.equal(d.face(3), "L");
+            assert.equal(d.face(4), "I");
+            d.type("Backspace");
+            assert.equal(d.face(4), "BACKSPACE");
+            d.click("CancelBinding");
+        }
+        assert.deepEqual([...u.commands, ...u.nativeSaves], []);
         assert.equal(u.root.GetAttributeString("amk_jump_keys"), "l|i");
     }
 });
 
-test("native first-slot compaction and collapsed secondary never replace the survivor", () => {
-    for (const n of [0, 1]) for (const auto of [true, false]) {
-        const u = ui();
-        const d = u.open("Jump / mantle", false, original[n]);
-        d.dialog.compactDraft = d.dialog.collapseSecondary = true;
-        d.dialog.captureOnExpand = auto;
-        d.dialog.clearDelay = 0.06;
-        d.type("BACKSPACE");
-        u.tick(0.35);
-        assert.deepEqual(u.clearedDrafts, [n]);
-        assert.equal(u.requests.filter(r => r[0] === "CitadelShowSecondaryBinding").length, 1);
-        assert.equal(u.requests.filter(r => r[0] === "CitadelCaptureBinding").length, auto ? 0 : 1);
-        expectOriginalCursor(d, 1);
-        d.type("P");
-        assert.equal(glyphText(d, 0), n ? "SPACE" : "J");
-        assert.equal(glyphText(d, 1), "P");
-        d.click("CancelBinding");
-        assert.deepEqual([...u.nativeSaves, ...u.commands], []);
-    }
-});
-
-test("reselecting an original field uses its current draft and direct replacement stays native", () => {
-    const u = ui();
-    const d = u.primary.handlers.onactivate();
-    d.type("P");
-    d.click("SecondaryBinding");
-    u.tick(0.05);
-    expectOriginalCursor(d, 1);
-    d.type("K");
-    d.click("PrimaryBinding");
-    u.tick(0.05);
-    expectOriginalCursor(d, 0);
-    assert.equal(glyphText(d, 0), "P");
+test("a clear timeout never starts text entry while the native recorder is listening", () => {
+    const u = ui("l|i");
+    const d = u.secondary.handlers.onactivate();
+    d.dialog.ignoreClear = true;
+    d.select(3);
+    u.tick(1);
+    assert.ok(!d.find("AMKEntry")?.focused);
+    assert.ok(!d.find("AMKField3").BHasClass("ShowCursor"));
+    assert.ok(!d.confirm.enabled);
     d.type("Backspace");
-    u.tick(0.22);
-    assert.equal(glyphText(d, 1), "K");
-    d.type("MouseButton4");
-    assert.ok(d.find("PrimaryDisplayGlyph").FindChildTraverse("MouseButtonImage").BHasClass("MouseButton4"));
+    assert.deepEqual([d.face(3), d.face(4)], ["L", "I"]);
     d.click("CancelBinding");
     assert.deepEqual([...u.nativeSaves, ...u.commands], []);
 });
 
-test("only a newly captured bare Backspace can clear an original and only Jump gets the cursor grouping", () => {
-    for (const mode of ["other", "modifier", "blur", "already", "no-capture", "unrecognized", "cancel"]) {
-        const u = ui("", mode === "already" ? "BACKSPACE" : "J");
-        const d = u.open(mode === "other" ? "Dash" : "Jump / mantle", false, mode === "no-capture" ? "" : "Secondary");
-        if (mode === "other") assert.equal(d.find("AMKNativeValue1"), undefined);
-        if (mode === "modifier") d.find("SecondaryDisplayGlyph").AddClass("HasModifierKey");
-        if (mode === "cancel") d.click("CancelBinding");
-        else if (mode === "no-capture") d.setSecondary("BACKSPACE");
-        else if (mode === "blur" || mode === "already") d.blur();
-        else d.type(mode === "unrecognized" ? "?" : "BACKSPACE");
-        u.tick(0.5);
-        assert.deepEqual([...u.clearedDrafts, ...u.requests, ...u.commands, ...u.nativeSaves], [], mode);
-    }
-});
-
-test("no delayed native recapture after Cancel, a changed selection, or a failed clear", () => {
-    for (const mode of ["cancel", "switch", "ignore", "hidden"]) {
-        const u = ui();
-        const d = u.primary.handlers.onactivate();
-        d.dialog.clearDelay = 0.15;
-        d.dialog.ignoreClear = mode === "ignore";
-        d.type("BACKSPACE");
-        if (mode === "cancel") d.click("CancelBinding");
-        if (mode === "hidden") d.dialog.AddClass("Hidden");
-        if (mode === "switch") d.click("SecondaryBinding");
-        u.tick(1);
-        assert.deepEqual(u.clearedDrafts, [0]);
-        assert.deepEqual([...u.requests, ...u.commands, ...u.nativeSaves], []);
-    }
-});
-
-test("existing extras stay visible and Backspace reopens the same empty field through each entry path", () => {
-    for (const route of ["row", "primary", "secondary"]) for (const slot of [3, 4]) {
+test("switching extra fields rejects late input from the previous recorder even after blur", () => {
+    for (const blur of [true, false]) {
         const u = ui("l|i");
-        if (route === "row") {
-            u.last.FindChild("AMKSlot" + slot).handlers.onactivate();
-            u.tick();
-        }
-        const d = route === "row" ? u.rowEditor : u[route].handlers.onactivate();
-        if (route !== "row") d.select(slot);
-        const group = d.find("AMKBinding" + slot);
-        const field = d.find("AMKField" + slot);
-        assert.ok(group.BHasClass("AMKHasValue"));
-        assert.ok(!group.BHasClass("AlreadyBound"));
-        assert.ok(field.BHasClass("ShowCursor"));
-        assert.equal(d.face(slot), slot === 3 ? "L" : "I");
-        d.type("Backspace");
-        u.tick(0.15);
-        assert.equal(d.face(slot), undefined);
-        assert.equal(d.face(7 - slot), slot === 3 ? "I" : "L");
-        assert.ok(!group.BHasClass("AMKHasValue"));
-        assert.ok(field.BHasClass("ShowCursor"));
-        assert.equal(d.confirm.enabled, false);
-        d.type("N");
-        assert.equal(d.face(slot), "N");
-        assert.ok(d.confirm.enabled);
-        d.click(route === "row" ? "AMKCancel" : "CancelBinding");
-        assert.equal(u.root.GetAttributeString("amk_jump_keys"), "l|i");
-        assert.deepEqual([...u.commands, ...u.nativeSaves], []);
-    }
-});
-
-test("direct mouse replacement of a filled extra still works without Backspace", () => {
-    const u = ui("l|i");
-    const d = u.primary.handlers.onactivate();
-    d.press(3, "MouseWheelDown");
-    d.select(3);
-    assert.ok(d.find("AMKBinding3").BHasClass("AMKHasValue"));
-    assert.ok(d.find("AMKDisplay3").FindChildTraverse("MouseButtonImage").BHasClass("MouseWheelDown"));
-    d.type("MouseButton5");
-    assert.ok(d.find("AMKDisplay3").FindChildTraverse("MouseButtonImage").BHasClass("MouseButton5"));
-    d.click("AMKConfirm");
-    assert.deepEqual(u.commands, ['bind "mouse5" "+in_mantle"', 'unbind "l"']);
-    assert.deepEqual(u.nativeSaves, []);
-    assert.match(read("extra_jump.css"), /\.AMKRecording \.AMKNativeValue,/);
-});
-
-test("native Backspace can arrive during a fast click or just after the cursor stops", () => {
-    for (const fast of [true, false]) {
-        const u = ui();
-        const d = u.open();
-        const field = d.find("SecondaryBinding");
-        field.handlers.onmousedown();
-        d.click("SecondaryBinding");
-        if (fast) d.type("Backspace");
-        else {
-            u.tick(0.05);
-            d.blur();
-            u.tick(0.05);
-            d.setSecondary("BACKSPACE");
-        }
-        u.tick(0.25);
-        assert.deepEqual(u.clearedDrafts, [1]);
-        expectOriginalCursor(d, 1);
-        assert.equal(glyphText(d, 0), "SPACE");
-        assert.equal(glyphText(d, 1), "");
-        d.click("CancelBinding");
-        assert.deepEqual([...u.commands, ...u.nativeSaves], []);
-    }
-});
-
-test("a stale or rejected Backspace cannot erase a different slot or an original", () => {
-    for (const mode of ["stale", "invalid-extra", "invalid-native", "other-key", "late"]) {
-        const u = ui("l|i");
-        const d = u.primary.handlers.onactivate();
-        if (mode === "stale" || mode === "invalid-extra") d.select(3);
+        const d = u.secondary.handlers.onactivate();
+        d.select(3);
         d.blur();
-        if (mode === "stale") d.select(4);
-        if (mode.startsWith("invalid")) d.find("PrimaryBinding").AddClass("InvalidBinding");
-        if (mode === "other-key") d.setSecondary("K");
-        if (mode === "late") u.tick(.3);
-        d.setPrimary("BACKSPACE");
-        u.tick(.5);
-        assert.equal(glyphText(d, 0), "BACKSPACE");
+        d.select(4);
+        if (blur) d.blur();
+        d.setSecondary("Q");
+        u.tick(0.12);
+        d.confirm.handlers.onactivate();
         assert.deepEqual([d.face(3), d.face(4)], ["L", "I"]);
-        assert.deepEqual([...u.clearedDrafts, ...u.nativeSaves, ...u.commands], []);
+        assert.deepEqual([...u.nativeSaves, ...u.commands], []);
+        if (!blur) {
+            d.type("P");
+            assert.equal(d.face(4), "P");
+            assert.ok(d.confirm.enabled);
+        }
         d.click("CancelBinding");
+        assert.equal(u.root.GetAttributeString("amk_jump_keys"), "l|i");
     }
 });
 
-test("Backspace in a filled extra with a late native clear stays on the requested slot", () => {
-    const u = ui("i|l");
-    const d = u.secondary.handlers.onactivate();
-    d.dialog.ignoreClear = true;
-    d.press(3, "P");
-    d.select(4);
-    u.tick(0.4);
-    assert.ok(d.find("AMKEntry").focused);
-    assert.equal(d.face(4), "L");
-    d.type("Backspace");
-    assert.equal(d.face(4), undefined);
-    d.type("Q");
-    assert.deepEqual([d.face(3), d.face(4)], ["P", "Q"]);
-    d.click("CancelBinding");
-    assert.equal(u.root.GetAttributeString("amk_jump_keys"), "i|l");
-    assert.deepEqual([...u.commands, ...u.nativeSaves], []);
+test("conflict paint overrides the faded key without moving the cursor or showing the disposable recorder", () => {
+    const css = read("extra_jump.css");
+    assert.match(css, /\.AMKJump #AMKRowBindings \.InputField \.AMKConflictKey\s*\{\s*opacity: 1;/);
+    assert.match(css, /#BindingsContainer \.AMKConflictKey \.KeyboardKeyGlyphContainer,[^{}]+\.MouseGlyphBackground\s*\{\s*background-color: colorEnemy;/);
+    assert.match(css, /\.AMKRecording #BindingsContainer #SecondaryDisplayGlyph \{ opacity: 0;/);
+    assert.match(css, /\.AMKJump\.AMKDuplicate #ConfirmBinding,/);
+    assert.match(css, /\.AMKJump\.AMKDuplicate #AMKConfirm,/);
+    assert.doesNotMatch(css, /\.AMKInputValue[^{}]*\{[^}]*flow-children|\.ShowCursor[^{}]*\{[^}]*margin-right/);
 });

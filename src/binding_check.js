@@ -82,7 +82,7 @@ function queryJump(row, initial, removing, valid, done) {
         var scan = /^scancode(\d+)$/.exec(key);
         if (scan) {
             var n = Number(scan[1]);
-            key = n === 44 ? "space" : "abcdefghijklmnopqrstuvwxyz1234567890".charAt(n - 4);
+            key = n === 42 ? "backspace" : n === 44 ? "space" : "abcdefghijklmnopqrstuvwxyz1234567890".charAt(n - 4);
         }
         return allowed(key) ? key : "";
     }
