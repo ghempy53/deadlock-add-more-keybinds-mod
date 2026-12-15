@@ -441,6 +441,17 @@
                 r.warning.SetHasClass("AMKShowOwner", !!text);
             }
         }
+        // CitadelKeyboardGlyph paints custom keys green in its own layout.
+        // Use its stock red state on the inner key only. The field and group
+        // use AlreadyBound for real game rejections, which occupied() reads.
+        function paintOriginal(r, conflict) {
+            var main = r.glyph.FindChildTraverse("MainGlyph");
+            if (!main) return;
+            // Never claim or remove a mark that the game supplied.
+            if (main.BHasClass("AlreadyBound") && !main.BHasClass("AMKConflictKey")) return;
+            main.SetHasClass("AMKConflictKey", conflict);
+            main.SetHasClass("AlreadyBound", conflict);
+        }
         function pairChanged() {
             return pairDraft[0] !== original[0] || pairDraft[1] !== original[1];
         }
@@ -496,8 +507,13 @@
                     group.FindChildrenWithClassTraverse("AMKConflict")[0].text = warning;
                     group.SetHasClass("AlreadyBound", !!warning);
                 }
-                if (recording) show(cap, keys[n], n ? secondary : primary);
-                cap.SetHasClass("AMKConflictKey", !!(duplicates[n] || stock || supplement));
+                var conflict = !!(duplicates[n] || stock || supplement);
+                if (recorder) paintOriginal(recorder, !recording && conflict);
+                if (recording) {
+                    show(cap, keys[n], n ? secondary : primary);
+                    cap.SetHasClass("AlreadyBound", conflict);
+                }
+                cap.SetHasClass("AMKConflictKey", conflict);
             });
 
             var valid = !duplicate && !blockedOriginal;

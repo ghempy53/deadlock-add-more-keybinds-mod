@@ -14,6 +14,11 @@ function expectConflicts(d, expected, label) {
     caps.push(d.find("AMKDisplay3"), d.find("AMKDisplay4"));
     const flagged = caps.flatMap((cap, i) => cap.BHasClass("AMKConflictKey") ? [i + 1] : []);
     assert.deepEqual(flagged, expected, label);
+    // Stock glyphs and their copies use different panels for the key face.
+    for (const i of [0, 1]) {
+        const face = caps[i].FindChildTraverse("MainGlyph") || caps[i];
+        assert.equal(face.BHasClass("AlreadyBound"), expected.includes(i + 1), label);
+    }
 }
 
 function openExtra(u, via, slot) {

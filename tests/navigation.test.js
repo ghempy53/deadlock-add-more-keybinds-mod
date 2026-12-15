@@ -47,6 +47,63 @@ function pointer(u, d, slot, release = true) {
     assert.deepEqual(selected(d), [slot]);
 }
 
+// The native key is painted by the keyboard glyph's own stylesheet. A
+// conflict flag on the outer popup alone did not turn J red in PR #22.
+test("duplicate J follows the actual keycap from slot 3 through 4 to 2", () => {
+    for (const route of ["native", "recorder", "plus"]) {
+        const u = ui();
+        u.secondary.FindChildTraverse("keyboardSecondaryGlyph").AddClass("customBinding");
+        const plus = route === "plus";
+        const d = plus ? u.clickPlus() : u.secondary.handlers.onactivate();
+        const stock = d.find("SecondaryDisplayGlyph");
+        if (stock) stock.AddClass("customBinding");
+        const select = n => plus ? d.select(n) : pointer(u, d, n, route === "native");
+        if (!plus) select(3);
+        const second = plus ? d.find("AMKDisplay2") : route === "native" ?
+            stock.FindChildTraverse("MainGlyph") : d.find("AMKSecondary");
+        const third = d.find("AMKDisplay3");
+        d.type("J");
+        for (const slot of [3, 4, 2]) {
+            if (slot !== 3) select(slot);
+            assert.ok(second.BHasClass("AlreadyBound"), route + " J in slot 2, focus " + slot);
+            assert.ok(third.BHasClass("AMKConflictKey"));
+            assert.equal(d.confirm.enabled, false);
+            if (!plus) {
+                assert.ok(!d.find("SecondaryBinding").BHasClass("AlreadyBound"));
+                assert.ok(!d.find("SecondaryBindingContainer").BHasClass("AlreadyBound"));
+            }
+        }
+        d.type("Backspace");
+        assert.ok(!second.BHasClass("AlreadyBound"));
+        assert.ok(!third.BHasClass("AMKConflictKey"));
+        assert.equal(d.face(3), "J");
+        if (route === "native") assert.ok(d.confirm.enabled);
+        d.click(plus ? "AMKCancel" : "CancelBinding");
+        assert.deepEqual([...u.commands, ...u.nativeSaves], []);
+    }
+});
+
+test("native conflict paint clears independently and leaves existing game marks alone", () => {
+    for (const premarked of [false, true]) {
+        const u = ui();
+        const d = u.primary.handlers.onactivate();
+        const primary = d.find("PrimaryDisplayGlyph").FindChildTraverse("MainGlyph");
+        const secondary = d.find("SecondaryDisplayGlyph").FindChildTraverse("MainGlyph");
+        if (premarked) primary.AddClass("AlreadyBound");
+        pointer(u, d, 4);
+        d.type(" ");
+        pointer(u, d, 3);
+        d.type("J");
+        assert.ok(primary.BHasClass("AlreadyBound") && secondary.BHasClass("AlreadyBound"));
+        d.click("AMKClear3");
+        assert.ok(!secondary.BHasClass("AlreadyBound"));
+        assert.ok(primary.BHasClass("AlreadyBound"));
+        d.click("AMKClear4");
+        assert.equal(primary.BHasClass("AlreadyBound"), premarked);
+        d.click("CancelBinding");
+    }
+});
+
 test("pointer round trips preserve the live stock pair and Confirm after returning to either original", () => {
     for (const source of ["primary", "secondary"]) for (const target of [1, 2]) {
         const u = ui();
