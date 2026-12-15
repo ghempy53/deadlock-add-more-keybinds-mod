@@ -12,5 +12,5 @@
             <CitadelButton id="AMKConfirm" class="Medium Fill CTA" text="#citadel_keybind_popup_confirm" />
         </Panel>
     </Panel>
-    <TextEntry id="AMKEntry" inputnamespace="AMKJumpEntry" maxchars="2" hittest="false" />
+    <TextEntry id="AMKEntry" maxchars="2" hittest="false" />
 </Panel>
