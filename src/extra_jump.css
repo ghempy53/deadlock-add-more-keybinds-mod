@@ -15,10 +15,30 @@
     visibility: collapse;
 }
 #AMKAdd {
+    flow-children: none;
     background-color: offWhite&0a;
     transition-property: background-color, box-shadow;
     transition-duration: 0.3s;
 }
+/* Give the compact native Jump button exactly the plus's hit area.
+   Settings would otherwise expand its second key and the Space glyph. */
+#SettingsBody #MantleBinder #AMKAdd #AMKOpen {
+    ignore-parent-flow: true;
+    opacity: 0.001;
+    overflow: clip;
+}
+#SettingsBody #MantleBinder #AMKOpen,
+#SettingsBody #MantleBinder #AMKOpen #KeybindContainer,
+#SettingsBody #MantleBinder #AMKOpen #LabelFXContainer,
+#SettingsBody #MantleBinder #AMKOpen #BindingLabelContainer {
+    width: 100%;
+    height: 100%;
+    margin: 0px;
+    flow-children: none;
+}
+#SettingsBody #MantleBinder #AMKOpen #LabelFXContainer2,
+#SettingsBody #MantleBinder #AMKOpen #AddSecondaryBindingContainer,
+#SettingsBody #MantleBinder #AMKOpen .SettingLabel { visibility: collapse; }
 #AMKAdd:hover {
     background-color: offWhite&22;
     box-shadow: 0px 1px 8px rgba(0, 0, 0, 0.25);

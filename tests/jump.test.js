@@ -1,200 +1,8 @@
-// Exercise the shipped script against a minimal Panorama panel and event model.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
+const { ui, Panel, glyph, read, script } = require("./panorama.js");
 
-const read = name => fs.readFileSync(path.join(__dirname, "../src", name), "utf8");
-const script = read("extra_jump.js");
-
-class Panel {
-    constructor(id, parent = null) {
-        this.id = id;
-        this.parent = parent;
-        this.children = [];
-        this.classes = new Set();
-        this.handlers = {};
-        this.attributes = {};
-        this.text = "";
-        this.enabled = this.visible = true;
-        if (parent) parent.children.push(this);
-    }
-    IsValid() { return !this.closed; }
-    GetParent() { return this.parent; }
-    GetAttributeString(name, fallback) { return this.attributes[name] ?? fallback; }
-    SetAttributeString(name, value) { this.attributes[name] = value; }
-    AddClass(cls) { this.classes.add(cls); }
-    RemoveClass(cls) { this.classes.delete(cls); }
-    SetHasClass(cls, on) { if (on) this.AddClass(cls); else this.RemoveClass(cls); }
-    BHasClass(cls) { return this.classes.has(cls); }
-    GetChild(i) { return this.children[i]; }
-    FindChild(id) { return this.children.find(p => p.id === id); }
-    DeleteAsync() { this.parent.children = this.parent.children.filter(p => p !== this); }
-    SetParent(parent) { this.DeleteAsync(); this.parent = parent; parent.children.push(this); }
-    MoveChildBefore(child, before, offset = 0) {
-        assert.equal(child.parent, this);
-        assert.equal(before.parent, this);
-        child.DeleteAsync();
-        this.children.splice(this.children.indexOf(before) + offset, 0, child);
-    }
-    MoveChildAfter(child, after) { this.MoveChildBefore(child, after, 1); }
-    SetPanelEvent(name, fn) { this.handlers[name] = fn; }
-    all() { return this.children.flatMap(p => [p, ...p.all()]); }
-    FindChildTraverse(id) { return this.all().find(p => p.id === id); }
-    FindChildrenWithClassTraverse(cls) { return this.all().filter(p => p.BHasClass(cls)); }
-}
-
-function glyph(parent, id, value) {
-    const g = new Panel(id, parent);
-    const main = new Panel("MainGlyph", g);
-    // Deadlock replaces the snippet in MainGlyph as the draft changes.
-    function set(key) {
-        main.children = [];
-        if (key.startsWith("Mouse")) new Panel("MouseButtonImage", main).AddClass(key);
-        else if (key) new Panel("KeyboardLetter", main).text = key;
-    }
-    set(value);
-    return set;
-}
-
-function ui(keys = "", second = "J") {
-    const root = new Panel("root");
-    root.SetAttributeString("amk_jump_keys", keys);
-    const settings = new Panel("PopupSettings", root);
-    const body = new Panel("SettingsBody", settings);
-    const row = new Panel("MantleBinder", body);
-    const container = new Panel("KeybindContainer", row);
-    row.AddClass("BindingRow");
-    row.AddClass("hasPrimaryBinding");
-    row.SetHasClass("hasSecondaryBinding", !!second);
-    const first = new Panel("LabelFXContainer", container);
-    const last = new Panel("LabelFXContainer2", container);
-    glyph(new Panel("BindingLabelContainer", first), "keyboardMainGlyph", "SPACE");
-    glyph(new Panel("BindingLabelContainer2", last), "keyboardSecondaryGlyph", second);
-    const extra = new Panel("AMKAdd", body);
-    const add = new Panel("AddSecondaryBindingContainer", container);
-    const plus = new Panel("PlusSign", add);
-    const reset = new Panel("Reset", container);
-    for (const slot of [3, 4]) {
-        new Panel("AMKKey" + slot, new Panel("AMKSlot" + slot, body));
-    }
-    const commands = [], nativeSaves = [], messages = [], requests = [];
-    let now = 0;
-    const queue = [];
-    function tick(time = 0) {
-        const end = now + time;
-        while (queue.length && queue[0].when <= end) {
-            const {when, fn} = queue.shift();
-            now = when;
-            fn();
-        }
-        now = end;
-    }
-    function load(panel) {
-        vm.runInNewContext(script, { $: {
-            GetContextPanel: () => panel,
-            Msg: msg => messages.push(msg),
-            Schedule(delay, fn) {
-                queue.push({when: now + delay, fn});
-                queue.sort((a, b) => a.when - b.when);
-            },
-            Localize: () => "Saut",
-            CreatePanel: (type, parent, id) => new Panel(id || type, parent),
-            DispatchEvent(event, target, index) {
-                if (event === "CitadelConCommand") commands.push(target);
-                else if (event === "UIPopupButtonClicked") panel.close();
-                else if (event === "CitadelCaptureBinding") {
-                    assert.equal(target.id, ["PrimaryBinding", "SecondaryBinding"][index]);
-                    requests.push([event, index]);
-                    if (!panel.ignoreRequest) panel.record(index);
-                } else if (event === "Activated") {
-                    assert.equal(index, "mouse");
-                    requests.push([event, target.id]);
-                    if (!panel.ignoreActivation) target.handlers.onactivate();
-                } else assert.fail("Unexpected event " + event);
-            }
-        } });
-        tick();
-    }
-    function open(name = "Jump / mantle", delayed = false, listenSecond = false) {
-        const dialog = new Panel("PopupKeybind", root);
-        const find = id => dialog.FindChildTraverse(id);
-        dialog.close = () => { dialog.closed = true; dialog.DeleteAsync(); };
-        new Panel("BindingCommandName", dialog).text = name;
-        const primary = new Panel("PrimaryBindingContainer", dialog);
-        const field = new Panel("PrimaryBinding", primary);
-        const setPrimary = glyph(field, "PrimaryDisplayGlyph", delayed ? "" : "SPACE");
-        new Panel("AMKPrimary", field);
-        const secondary = new Panel("SecondaryBindingContainer", dialog);
-        secondary.SetHasClass("Hide", !second);
-        const secondField = new Panel("SecondaryBinding", secondary);
-        const setSecondary = glyph(secondField, "SecondaryDisplayGlyph", second);
-        new Panel("AMKSecondary", secondField);
-        if (listenSecond) secondary.AddClass("Active");
-        const fields = [field, secondField];
-        const groups = [primary, secondary];
-        for (const id of ["ResetBinding", "AddSecondaryBindingPanel", "AMKConfirm"]) new Panel(id, dialog);
-        for (const slot of [3, 4]) {
-            const binding = new Panel("AMKBinding" + slot, dialog);
-            const f = new Panel("AMKField" + slot, binding);
-            new Panel("AMKPlus" + slot, new Panel("AMKDisplay" + slot, f));
-            new Panel("AMKClear" + slot, binding);
-        }
-        const native = new Panel("ConfirmBinding", dialog);
-        native.SetPanelEvent("onactivate", () => { nativeSaves.push(name); dialog.close(); });
-        new Panel("CancelBinding", dialog).SetPanelEvent("onactivate", dialog.close);
-        dialog.record = index => {
-            assert.equal(native.visible, false, "disarm native Confirm before recording");
-            assert.ok(!groups.some(g => g.BHasClass("Active")), "do not restart a live recorder");
-            groups[index].AddClass("Active");
-            fields[index].AddClass("ShowCursor");
-        };
-        fields.forEach((f, i) => f.SetPanelEvent("onactivate", () => dialog.record(i)));
-        load(dialog);
-        const click = id => {
-            const p = find(id);
-            assert.ok(p.enabled && p.visible, id + " must be available");
-            p.handlers.onactivate();
-        };
-        function select(slot) {
-            click("AMKField" + slot);
-            tick();
-        }
-        function blur() {
-            const index = groups.findIndex(g => g.BHasClass("Active"));
-            assert.notEqual(index, -1, "expected native capture");
-            groups[index].RemoveClass("Active");
-            fields[index].RemoveClass("ShowCursor");
-            return index;
-        }
-        function type(key) {
-            const index = blur();
-            [setPrimary, setSecondary][index](key);
-            native.enabled = true; // game re-evaluates its own validation
-            tick(0.08);
-        }
-        const press = (slot, key) => { select(slot); type(key); };
-        const face = slot => {
-            const text = find("AMKDisplay" + slot).FindChild("AMKText");
-            return text?.visible ? text.FindChild("KeyboardLetter").text : undefined;
-        };
-        return {dialog, find, click, select, type, press, blur, face, setPrimary, setSecondary, native, confirm:find("AMKConfirm")};
-    }
-    add.SetPanelEvent("onactivate", open);
-    first.SetPanelEvent("onactivate", open);
-    last.SetPanelEvent("onactivate", () => open("Jump / mantle", false, true));
-    load(settings);
-    function clickPlus() {
-        if (!row.BHasClass("hasSecondaryBinding")) return add.handlers.onactivate();
-        assert.ok(extra.BHasClass("AMKAvailable"));
-        extra.handlers.onmousedown();
-        return extra.parent.handlers.onactivate();
-    }
-    return {root, row, container, add, plus, first, last, extra, reset, body, open, clickPlus, commands, messages, requests, nativeSaves, tick};
-}
-
-test("extra + belongs to the visible second key and keeps its native click handler", () => {
+test("the extra + contains a compact native Jump binder with a passive label", () => {
     const u = ui();
     assert.doesNotMatch(read("jump-row.xml"), /TextEntry|<Button|text="\+"/);
     assert.doesNotMatch(script, /AMKInline|oninputsubmit|AddSecondaryBindingContainer/);
@@ -203,20 +11,97 @@ test("extra + belongs to the visible second key and keeps its native click handl
     assert.deepEqual(u.last.children.map(c => c.id), ["BindingLabelContainer2", "AMKSlot3", "AMKSlot4", "AMKAdd"]);
     assert.equal(u.container.children.at(-1), u.reset);
     assert.equal(u.extra.handlers.onactivate, undefined);
+    assert.equal(u.last.handlers.onactivate, undefined);
+    assert.equal(u.extra.FindChild("AMKOpen"), u.compact.row);
+    const build = read("../tools/build.py");
+    assert.match(build, /<Panel id="AMKAdd">\s*<Label class="ExpandSecondary" text="\+" hittest="false" \/>\s*<CitadelSettingsKeyBinder id="AMKOpen" class="hero_testing_keybinder" bind="Mantle" \/>/);
     assert.match(read("extra_jump.css"), /SettingsRow:hover #MantleBinder.hasPrimaryBinding.hasSecondaryBinding:enabled #AMKAdd.AMKAvailable/);
     assert.doesNotMatch(read("editor.xml"), /TextEntry|AMKArmed/);
 });
 
 test("opening either original key keeps both native fields and their Confirm", () => {
     const u = ui();
-    const d = u.open();
-    assert.ok(d.dialog.BHasClass("AMKJump"));
-    assert.ok(!d.dialog.BHasClass("AMKRecording"));
-    assert.equal(d.find("AMKPlus3").visible, true);
-    assert.equal(d.find("AMKPlus4").visible, false);
-    d.click("ConfirmBinding");
-    assert.deepEqual(u.nativeSaves, ["Jump / mantle"]);
+    for (const housing of [u.primary, u.secondary]) {
+        const d = housing.handlers.onactivate();
+        assert.ok(d.dialog.BHasClass("AMKJump"));
+        assert.ok(!d.dialog.BHasClass("AMKRecording"));
+        assert.equal(d.find("AMKPlus3").visible, true);
+        assert.equal(d.find("AMKPlus4").visible, false);
+        d.click("ConfirmBinding");
+    }
+    assert.deepEqual(u.nativeSaves, ["Jump / mantle", "Jump / mantle"]);
     assert.deepEqual(u.commands, []);
+});
+
+test("a physical press on the compact binder opens one popup using its primary recorder", () => {
+    for (const id of ["AMKOpen", "KeybindContainer", "LabelFXContainer", "BindingLabelContainer", "keyboardMainGlyph"]) {
+        const u = ui();
+        u.pressPlus(u.extra.FindChildTraverse(id));
+        assert.equal(u.root.GetAttributeString("amk_jump_open_slot"), "3", id);
+        const d = u.compact.primary.handlers.onactivate();
+        assert.ok(d.find("PrimaryBindingContainer").BHasClass("Active"));
+        assert.ok(d.find("AMKField3").BHasClass("ShowCursor"));
+        d.type("L");
+        assert.equal(d.face(3), "L");
+        d.click("CancelBinding");
+        u.tick(1.2);
+        assert.equal(u.dialogs.length, 1);
+        assert.deepEqual(u.requests, [], "no fallback or second capture after a real click");
+        assert.deepEqual(u.commands, []);
+    }
+});
+
+test("a missed compact click activates the original key housing exactly once", () => {
+    const u = ui("l|");
+    const activate = u.primary.handlers.onactivate;
+    let calls = 0;
+    u.primary.SetPanelEvent("onactivate", () => { calls++; return activate(); });
+    u.pressPlus();
+    u.pressPlus(u.compact.row);
+    u.tick(0.5);
+    assert.equal(u.dialogs.length, 0, "holding the button does not open a fallback popup");
+    u.compact.primary.handlers.onmouseup();
+    u.compact.row.handlers.onmouseup();
+    u.tick(0.1);
+    assert.equal(u.dialogs.length, 0);
+    u.tick(0.1);
+    assert.equal(calls, 1);
+    const [d] = u.dialogs;
+    assert.ok(d.find("AMKField4").BHasClass("ShowCursor"));
+    assert.equal(d.face(3), "L");
+    d.type("I");
+    d.click("AMKConfirm");
+    u.tick(1.2);
+    assert.equal(u.dialogs.length, 1);
+    assert.deepEqual(u.requests, [["Activated", "BindingLabelContainer"]]);
+    assert.deepEqual(u.commands, ['bind "i" "+in_mantle"']);
+});
+
+test("a physical popup awaiting its glyphs suppresses the missed-click fallback", () => {
+    const u = ui();
+    u.pressPlus();
+    u.compact.primary.handlers.onmouseup();
+    const d = u.open("Jump / mantle", true, "Primary");
+    u.tick(0.3);
+    assert.equal(u.dialogs.length, 1);
+    assert.deepEqual(u.requests, []);
+    d.setPrimary("SPACE");
+    u.tick(0.1);
+    assert.ok(d.find("AMKField3").BHasClass("ShowCursor"));
+    d.click("CancelBinding");
+});
+
+test("disabled and read-only rows reject both extra presses and assigned key activations", () => {
+    for (const disable of [u => { u.row.enabled = false; }, u => u.container.AddClass("CannotEdit")]) {
+        const u = ui("l|");
+        disable(u);
+        u.pressPlus();
+        u.last.FindChild("AMKSlot3").handlers.onactivate();
+        assert.equal(u.root.GetAttributeString("amk_jump_open_slot", ""), "");
+        u.tick(1.2);
+        assert.equal(u.dialogs.length, 0);
+        assert.deepEqual(u.requests, []);
+    }
 });
 
 test("native + with only one original key leaves selection to the game", () => {
@@ -266,8 +151,15 @@ test("one extra plus selects each free slot, disappears at four and returns afte
     d.click("AMKClear3");
     d.click("AMKConfirm");
     assert.equal(u.commands.at(-1), 'unbind "l"');
+    assert.equal(u.root.GetAttributeString("amk_jump_keys"), "i|");
+    assert.equal(u.last.FindChild("AMKSlot3").FindChildTraverse("KeyboardLetter").text, "I");
+    assert.equal(u.last.FindChild("AMKSlot4").BHasClass("AMKBound"), false);
     assert.ok(u.extra.BHasClass("AMKAvailable"));
-    assert.ok(u.clickPlus().find("AMKField3").BHasClass("ShowCursor"));
+    assert.equal(u.extra.GetAttributeString("slot"), "4");
+    const reopened = u.clickPlus();
+    assert.equal(reopened.face(3), "I");
+    assert.ok(reopened.find("AMKField4").BHasClass("ShowCursor"));
+    reopened.click("CancelBinding");
 });
 
 test("capture can switch to the fourth slot before the previous sample runs", () => {
@@ -286,8 +178,11 @@ test("capture can switch to the fourth slot before the previous sample runs", ()
 
 test("cancelled and expired requests cannot arm a later popup", () => {
     const u = ui();
-    u.extra.handlers.onmousedown();
+    u.settings.ignoreActivation = true;
+    u.pressPlus();
     u.tick(1.2);
+    assert.equal(u.dialogs.length, 0);
+    assert.match(u.messages.at(-1), /No Bind Hotkey dialog opened for slot 3/);
     const d = u.open();
     assert.ok(!d.dialog.BHasClass("AMKRecording"));
     d.select(3);
@@ -402,8 +297,8 @@ test("swapping the two extras sends no console commands", () => {
 
 test("a plus click can reuse the secondary recorder Deadlock has already started", () => {
     const u = ui();
-    u.extra.handlers.onmousedown();
-    const d = u.open("Jump / mantle", false, true);
+    u.pressPlus();
+    const d = u.open("Jump / mantle", false, "Secondary");
     assert.ok(!d.find("PrimaryBindingContainer").BHasClass("Active"));
     d.find("SecondaryBindingContainer").RemoveClass("Active");
     d.setSecondary("L");
@@ -430,7 +325,8 @@ test("if the field activation is missed, retry inside the dialog only", () => {
 
 test("reselecting a field keeps the secondary recorder and displays the typed letter", () => {
     const u = ui();
-    const d = u.clickPlus();
+    u.pressPlus();
+    const d = u.open("Jump / mantle", false, "Secondary");
     d.select(3);
     u.tick(1.1);
     assert.ok(d.find("AMKBinding3").BHasClass("Active"));
@@ -456,17 +352,19 @@ test("a change from the other native field is noticed even between frames", () =
     assert.deepEqual(u.nativeSaves, []);
 });
 
-test("losing focus after clearing L cannot copy it over I in slot 4", () => {
+test("a single cached key occupies slot 3 and survives losing focus after clearing slot 4", () => {
     const u = ui("|i");
     const d = u.open();
-    d.press(3, "L");
-    d.click("AMKClear3");
-    d.select(4);
+    assert.equal(d.face(3), "I");
+    assert.equal(d.face(4), undefined);
+    d.press(4, "L");
+    d.click("AMKClear4");
+    d.select(3);
     d.blur();
     u.tick(0.3);
-    assert.equal(d.face(4), "I");
+    assert.equal(d.face(3), "I");
     assert.equal(d.confirm.enabled, false);
-    assert.equal(d.find("AMKField4").BHasClass("ShowCursor"), false);
+    assert.equal(d.find("AMKField3").BHasClass("ShowCursor"), false);
     assert.deepEqual(u.commands, []);
 });
 
@@ -497,8 +395,10 @@ test("assigned extra caps request their own slot and follow the last visible nat
     const u = ui("l|");
     const cap = u.last.FindChild("AMKSlot3");
     assert.equal(cap.FindChildTraverse("KeyboardLetter").text, "L");
-    cap.handlers.onmousedown();
-    const d = cap.parent.handlers.onactivate();
+    cap.handlers.onactivate();
+    u.tick();
+    assert.deepEqual(u.requests, [["Activated", "BindingLabelContainer"]]);
+    const [d] = u.dialogs;
     assert.equal(d.find("AMKField3").BHasClass("ShowCursor"), true);
     assert.equal(d.find("AMKField4").BHasClass("ShowCursor"), false);
     d.click("CancelBinding");
@@ -527,7 +427,7 @@ test("mouse icons and plain text replace each other without leaving stale labels
 
 test("a late popup with no primary key loaded cannot record initial Space as an extra", () => {
     const u = ui();
-    u.extra.handlers.onmousedown();
+    u.pressPlus();
     const d = u.open("Jump / mantle", true);
     u.tick(1.2);
     d.setPrimary("SPACE");

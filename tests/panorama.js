@@ -1,0 +1,218 @@
+// Exercise the shipped script against a minimal Panorama panel and event model.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const read = name => fs.readFileSync(path.join(__dirname, "../src", name), "utf8");
+const script = read("extra_jump.js");
+
+class Panel {
+    constructor(id, parent = null) {
+        this.id = id;
+        this.parent = parent;
+        this.children = [];
+        this.classes = new Set();
+        this.handlers = {};
+        this.attributes = {};
+        this.text = "";
+        this.enabled = this.visible = true;
+        if (parent) parent.children.push(this);
+    }
+    IsValid() { return !this.closed; }
+    GetParent() { return this.parent; }
+    GetAttributeString(name, fallback) { return this.attributes[name] ?? fallback; }
+    SetAttributeString(name, value) { this.attributes[name] = value; }
+    AddClass(cls) { this.classes.add(cls); }
+    RemoveClass(cls) { this.classes.delete(cls); }
+    SetHasClass(cls, on) { if (on) this.AddClass(cls); else this.RemoveClass(cls); }
+    BHasClass(cls) { return this.classes.has(cls); }
+    GetChild(i) { return this.children[i]; }
+    FindChild(id) { return this.children.find(p => p.id === id); }
+    DeleteAsync() { this.parent.children = this.parent.children.filter(p => p !== this); }
+    SetParent(parent) { this.DeleteAsync(); this.parent = parent; parent.children.push(this); }
+    MoveChildBefore(child, before, offset = 0) {
+        assert.equal(child.parent, this);
+        assert.equal(before.parent, this);
+        child.DeleteAsync();
+        this.children.splice(this.children.indexOf(before) + offset, 0, child);
+    }
+    MoveChildAfter(child, after) { this.MoveChildBefore(child, after, 1); }
+    SetPanelEvent(name, fn) { this.handlers[name] = fn; }
+    all() { return this.children.flatMap(p => [p, ...p.all()]); }
+    FindChildTraverse(id) { return this.all().find(p => p.id === id); }
+    FindChildrenWithClassTraverse(cls) { return this.all().filter(p => p.BHasClass(cls)); }
+}
+
+function glyph(parent, id, value) {
+    const g = new Panel(id, parent);
+    const main = new Panel("MainGlyph", g);
+    // Deadlock replaces the snippet in MainGlyph as the draft changes.
+    function set(key) {
+        main.children = [];
+        if (key.startsWith("Mouse")) new Panel("MouseButtonImage", main).AddClass(key);
+        else if (key) new Panel("KeyboardLetter", main).text = key;
+    }
+    set(value);
+    return set;
+}
+
+function ui(keys = "", second = "J", globals = {}) {
+    const root = new Panel("root");
+    root.SetAttributeString("amk_jump_keys", keys);
+    const settings = new Panel("PopupSettings", root);
+    const body = new Panel("SettingsBody", settings);
+    function mantleBinder(id, parent) {
+        const row = new Panel(id, parent);
+        row.AddClass("BindingRow");
+        row.AddClass("hasPrimaryBinding");
+        row.SetHasClass("hasSecondaryBinding", !!second);
+        const container = new Panel("KeybindContainer", row);
+        const first = new Panel("LabelFXContainer", container);
+        const last = new Panel("LabelFXContainer2", container);
+        const primary = new Panel("BindingLabelContainer", first);
+        const secondary = new Panel("BindingLabelContainer2", last);
+        glyph(primary, "keyboardMainGlyph", "SPACE");
+        glyph(secondary, "keyboardSecondaryGlyph", second);
+        primary.SetPanelEvent("onactivate", () => open("Jump / mantle", false, "Primary"));
+        secondary.SetPanelEvent("onactivate", () => open("Jump / mantle", false, "Secondary"));
+        const add = new Panel("AddSecondaryBindingContainer", container);
+        const plus = new Panel("PlusSign", add);
+        add.SetPanelEvent("onactivate", open);
+        return {row, container, first, last, primary, secondary, add, plus};
+    }
+    const stock = mantleBinder("MantleBinder", body);
+    const {row, container, add} = stock;
+    const extra = new Panel("AMKAdd", body);
+    const label = new Panel("ExpandSecondary", extra);
+    label.text = "+";
+    label.hittest = false;
+    const compact = mantleBinder("AMKOpen", extra);
+    compact.row.AddClass("hero_testing_keybinder");
+    const reset = new Panel("Reset", container);
+    for (const slot of [3, 4]) {
+        new Panel("AMKKey" + slot, new Panel("AMKSlot" + slot, body));
+    }
+    const commands = [], nativeSaves = [], messages = [], requests = [], dialogs = [];
+    let now = 0;
+    const queue = [];
+    function tick(time = 0) {
+        const end = now + time;
+        while (queue.length && queue[0].when <= end) {
+            const {when, fn} = queue.shift();
+            now = when;
+            fn();
+        }
+        now = end;
+    }
+    function load(panel) {
+        vm.runInNewContext(script, { ...globals, $: {
+            GetContextPanel: () => panel,
+            Msg: msg => messages.push(msg),
+            Schedule(delay, fn) {
+                queue.push({when: now + delay, fn});
+                queue.sort((a, b) => a.when - b.when);
+            },
+            Localize: () => "Saut",
+            CreatePanel: (type, parent, id) => new Panel(id || type, parent),
+            DispatchEvent(event, target, index) {
+                if (event === "CitadelConCommand") commands.push(target);
+                else if (event === "UIPopupButtonClicked") panel.close();
+                else if (event === "CitadelCaptureBinding") {
+                    assert.equal(target.id, ["PrimaryBinding", "SecondaryBinding"][index]);
+                    requests.push([event, index]);
+                    if (!panel.ignoreRequest) panel.record(index);
+                } else if (event === "Activated") {
+                    assert.equal(index, "mouse");
+                    requests.push([event, target.id]);
+                    if (!panel.ignoreActivation) target.handlers.onactivate();
+                } else assert.fail("Unexpected event " + event);
+            },
+            ...globals.$
+        } });
+        tick();
+    }
+    function open(name = "Jump / mantle", delayed = false, listening = "") {
+        const dialog = new Panel("PopupKeybind", root);
+        const find = id => dialog.FindChildTraverse(id);
+        dialog.close = () => { dialog.closed = true; dialog.DeleteAsync(); };
+        new Panel("BindingCommandName", dialog).text = name;
+        const primary = new Panel("PrimaryBindingContainer", dialog);
+        const field = new Panel("PrimaryBinding", primary);
+        const setPrimary = glyph(field, "PrimaryDisplayGlyph", delayed ? "" : "SPACE");
+        new Panel("AMKPrimary", field);
+        const secondary = new Panel("SecondaryBindingContainer", dialog);
+        secondary.SetHasClass("Hide", !second);
+        const secondField = new Panel("SecondaryBinding", secondary);
+        const setSecondary = glyph(secondField, "SecondaryDisplayGlyph", second);
+        new Panel("AMKSecondary", secondField);
+        if (listening) find(listening + "BindingContainer").AddClass("Active");
+        const fields = [field, secondField];
+        const groups = [primary, secondary];
+        for (const id of ["ResetBinding", "AddSecondaryBindingPanel", "AMKConfirm"]) new Panel(id, dialog);
+        for (const slot of [3, 4]) {
+            const binding = new Panel("AMKBinding" + slot, dialog);
+            const f = new Panel("AMKField" + slot, binding);
+            new Panel("AMKPlus" + slot, new Panel("AMKDisplay" + slot, f));
+            new Panel("AMKClear" + slot, binding);
+        }
+        const native = new Panel("ConfirmBinding", dialog);
+        native.SetPanelEvent("onactivate", () => { nativeSaves.push(name); dialog.close(); });
+        new Panel("CancelBinding", dialog).SetPanelEvent("onactivate", dialog.close);
+        dialog.record = index => {
+            assert.equal(native.visible, false, "disarm native Confirm before recording");
+            assert.ok(!groups.some(g => g.BHasClass("Active")), "do not restart a live recorder");
+            groups[index].AddClass("Active");
+            fields[index].AddClass("ShowCursor");
+        };
+        fields.forEach((f, i) => f.SetPanelEvent("onactivate", () => dialog.record(i)));
+        load(dialog);
+        const click = id => {
+            const p = find(id);
+            assert.ok(p.enabled && p.visible, id + " must be available");
+            p.handlers.onactivate();
+        };
+        function select(slot) {
+            click("AMKField" + slot);
+            tick();
+        }
+        function blur() {
+            const index = groups.findIndex(g => g.BHasClass("Active"));
+            assert.notEqual(index, -1, "expected native capture");
+            groups[index].RemoveClass("Active");
+            fields[index].RemoveClass("ShowCursor");
+            return index;
+        }
+        function type(key) {
+            const index = blur();
+            [setPrimary, setSecondary][index](key);
+            native.enabled = true; // game re-evaluates its own validation
+            tick(0.08);
+        }
+        const press = (slot, key) => { select(slot); type(key); };
+        const face = slot => {
+            const text = find("AMKDisplay" + slot).FindChild("AMKText");
+            return text?.visible ? text.FindChild("KeyboardLetter").text : undefined;
+        };
+        const view = {dialog, find, click, select, type, press, blur, face, setPrimary, setSecondary, native, confirm:find("AMKConfirm")};
+        dialogs.push(view);
+        return view;
+    }
+    globals.setup?.(root);
+    load(settings);
+    function pressPlus(target = compact.primary) {
+        // A physical press reaches one target. No simulated parent bubbling.
+        target.handlers.onmousedown();
+    }
+    function clickPlus() {
+        if (!row.BHasClass("hasSecondaryBinding")) return add.handlers.onactivate();
+        assert.ok(extra.BHasClass("AMKAvailable"));
+        pressPlus();
+        compact.primary.handlers.onmouseup();
+        return compact.primary.handlers.onactivate();
+    }
+    return {root, settings, ...stock, compact, extra, reset, body, open, dialogs, pressPlus, clickPlus,
+        commands, messages, requests, nativeSaves, tick};
+}
+
+module.exports = {ui, Panel, glyph, read, script};

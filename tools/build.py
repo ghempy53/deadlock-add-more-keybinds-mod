@@ -60,9 +60,13 @@ def patch(name):
     extras = "".join(field.substitute(slot=n) for n in (3, 4))
     if name == "popup_settings":
         marker = '<CitadelSettingsKeyBinder id="MantleBinder" bind="Mantle" />'
-        xml = insert_after(xml, marker, extras +
-                           '<Panel id="AMKAdd" hittestchildren="false">'
-                           '<Label class="ExpandSecondary" text="+" /></Panel>')
+        # The visible label sets the width. A compact native Jump binder
+        # receives the physical click, just like clicking the first key.
+        xml = insert_after(xml, marker, extras + """
+            <Panel id="AMKAdd">
+                <Label class="ExpandSecondary" text="+" hittest="false" />
+                <CitadelSettingsKeyBinder id="AMKOpen" class="hero_testing_keybinder" bind="Mantle" />
+            </Panel>""")
     else:
         # Append two fields to BindingsContainer, before the existing footer.
         marker = '\n\t\t\t</Panel>\n\t\t\t<Panel class="HR1px"'
