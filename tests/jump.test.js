@@ -2,12 +2,15 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { ui, Panel, glyph, read } = require("./panorama.js");
 
-test("a single fixed-size plus follows the extra keys and leaves Reset next to them", () => {
+test("a single fixed-size plus follows the extra keys and leaves Reset in its native wrapper", () => {
     const u = ui();
     assert.equal(u.add.handlers.onactivate, u.open);
     assert.deepEqual(u.add.children.map(c => c.id), ["PlusSign"]);
     assert.deepEqual(u.last.children.map(c => c.id), ["BindingLabelContainer2", "AMKSlot3", "AMKSlot4", "AMKAdd"]);
-    assert.equal(u.container.children.at(-1), u.reset);
+    assert.equal(u.wrapper.children.at(-1), u.reset);
+    assert.equal(u.row.GetParent().id, "SettingsRowContent");
+    assert.equal(u.reset.GetParent(), u.row.GetParent().GetParent());
+    assert.ok(u.reset.BHasClass("SettingsRowResetButton"));
     assert.equal(u.body.FindChildrenWithClassTraverse("BindingRow").length, 1);
     assert.equal(u.rowEditor.dialog.GetParent(), u.settings);
     const build = read("../tools/build.py");
@@ -17,6 +20,64 @@ test("a single fixed-size plus follows the extra keys and leaves Reset next to t
     assert.match(css, /#AMKAdd \{\s*width: 34px;/);
     assert.match(css, /SettingsRow:hover #MantleBinder.hasPrimaryBinding.hasSecondaryBinding:enabled #AMKAdd.AMKAvailable/);
     assert.match(css, /#AMKRowEditor #AMKConfirm \{ visibility: visible;/);
+});
+
+test("only the passive panel paints the stock plus background and the button keeps the click", () => {
+    const u = ui();
+    const face = u.extra.FindChild("AMKAddFace");
+    assert.equal(face.hittest, false);
+    assert.equal(u.extra.hittestchildren, false);
+    assert.equal(face.FindChildrenWithClassTraverse("ExpandSecondary")[0].text, "+");
+    const css = read("extra_jump.css");
+    assert.match(css, /#AMKAdd \{\s*width: 34px;[^}]*background-image: none;\s*background-color: none;/);
+    assert.match(css, /#AMKAddFace \{\s*width: 100%;\s*height: 100%;\s*background-color: offWhite&0a;/);
+    assert.match(css, /#AMKAdd:hover #AMKAddFace \{ background-color: offWhite&22; \}/);
+    assert.match(css, /#AMKAdd \.ExpandSecondary \{[^}]*color: offWhite&66;/);
+    assert.match(css, /#AMKAdd:hover Label \{ color: white; \}/);
+    assert.ok(u.clickPlus().find("AMKField3").BHasClass("ShowCursor"));
+});
+
+test("only the outer Jump Reset is suppressed below four keys, including missing native keys", () => {
+    const rules = read("extra_jump.css").split("}").filter(rule => rule.includes(".SettingsRowResetButton"));
+    assert.equal(rules.length, 1);
+    assert.match(rules[0], /#SettingsBody \.SettingsSectionContainer \.SettingsRow\.SettingsRowKeyBinder\.AMKJumpPartial \.SettingsRowResetButton \{\s*visibility: collapse;\s*$/);
+    for (const [keys, second] of [["", ""], ["", "J"], ["l|", "J"], ["i|l", ""], ["i|l", "J"]]) {
+        let dash;
+        const u = ui(keys, second, { setup(root) {
+            dash = new Panel("", root.FindChildTraverse("SettingsSection"));
+            for (const cls of ["SettingsRow", "SettingsRowKeyBinder", "SettingsRowModified"]) dash.AddClass(cls);
+            new Panel("", dash).AddClass("SettingsRowResetButton");
+        } });
+        const full = !!second && keys === "i|l";
+        assert.equal(u.wrapper.BHasClass("AMKJumpPartial"), !full);
+        assert.equal(u.wrapper.BHasClass("SettingsRowModified"), !!second);
+        assert.equal(dash.BHasClass("AMKJumpPartial"), false);
+        assert.equal(u.root.FindChildrenWithClassTraverse("AMKJumpPartial").length, full ? 0 : 1);
+        assert.deepEqual(u.commands, []);
+    }
+});
+
+test("drafts and cancellation leave the outer Reset alone, native edits update it on hover", () => {
+    const u = ui("l|");
+    const d = u.clickPlus();
+    d.type("I");
+    assert.ok(u.wrapper.BHasClass("AMKJumpPartial"));
+    d.click("AMKCancel");
+    assert.ok(u.wrapper.BHasClass("AMKJumpPartial"));
+    const full = ui("l|i");
+    const popup = full.open();
+    popup.click("AMKClear4");
+    popup.click("CancelBinding");
+    assert.equal(full.wrapper.BHasClass("AMKJumpPartial"), false);
+    for (const cls of ["hasPrimaryBinding", "hasSecondaryBinding"]) {
+        full.row.RemoveClass(cls);
+        full.row.handlers.onmouseover();
+        assert.ok(full.wrapper.BHasClass("AMKJumpPartial"));
+        full.row.AddClass(cls);
+        full.row.handlers.onmouseover();
+        assert.equal(full.wrapper.BHasClass("AMKJumpPartial"), false);
+    }
+    assert.deepEqual([...u.commands, ...full.commands], []);
 });
 
 test("the Jump add label has the full button width for the stock plus", () => {
@@ -172,6 +233,7 @@ test("one extra plus selects each free slot, disappears at four and returns afte
         assert.ok(!d.dialog.BHasClass("AMKEditing"));
         assert.ok(u.row.FindChildTraverse("AMKSlot" + slot).BHasClass("AMKBound"));
         assert.equal(u.extra.BHasClass("AMKAvailable"), slot === 3);
+        assert.equal(u.wrapper.BHasClass("AMKJumpPartial"), slot === 3);
     }
     assert.deepEqual(u.commands, ['bind "l" "+in_mantle"', 'bind "i" "+in_mantle"']);
     assert.deepEqual(u.nativeSaves, []);
@@ -184,6 +246,7 @@ test("one extra plus selects each free slot, disappears at four and returns afte
     assert.equal(u.root.GetAttributeString("amk_jump_keys"), "i|");
     assert.equal(u.last.FindChild("AMKSlot3").FindChildTraverse("KeyboardLetter").text, "I");
     assert.equal(u.last.FindChild("AMKSlot4").BHasClass("AMKBound"), false);
+    assert.ok(u.wrapper.BHasClass("AMKJumpPartial"));
     assert.ok(u.extra.BHasClass("AMKAvailable"));
     assert.equal(u.extra.GetAttributeString("slot"), "4");
     const reopened = u.clickPlus();

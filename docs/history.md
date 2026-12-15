@@ -58,6 +58,12 @@ Deadlock reached the main menu with the Jump mod enabled. The row kept Reset nex
 
 The next check is whether the Jump row shows all four existing keys immediately after launch, before any edit. The [stock keyboard prompt](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/citadel_ui_keyboard_binding.xml#L9-L17) declares two keys. The simulation also supplies extra keys to test how the mod would handle them. We haven't observed Deadlock supplying those extra keys in a prompt.
 
+## Windows test after PR #10
+
+The Jump row displayed Space, J, a plus and Reset. I and L were still missing from the row after launch. The screenshot doesn't establish which keys the Mantle prompt supplied. Clicking the plus selected field 3. Switching to field 4 left field 3 blank, and the player cancelled without changing a binding.
+
+The player identified Move left as the reference for a free slot and Dash as the reference for a full row. The rectangle behind Jump's plus was darker than the one on Move left. The next check is whether Jump shows the same background as Move left and hides the outer Reset while fewer than four keys are shown.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

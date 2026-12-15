@@ -84,10 +84,25 @@ function ui(keys = "", second = "J", globals = {}) {
         add.SetPanelEvent("onactivate", open);
         return {row, container, first, last, primary, secondary, add, plus};
     }
-    const stock = mantleBinder("MantleBinder", body);
-    const {row, container, add} = stock;
-    const extra = new Panel("AMKAdd", body);
-    const label = new Panel("ExpandSecondary", extra);
+    const section = new Panel("SettingsSection", body);
+    section.AddClass("SettingsSectionContainer");
+    // popup_settings.xml creates a wrapper with a class-only Reset button
+    // next to the content. The native key binder has its own sub-tree.
+    const wrapper = new Panel("", section);
+    wrapper.AddClass("SettingsRow");
+    wrapper.AddClass("SettingsRowKeyBinder");
+    wrapper.SetHasClass("SettingsRowModified", !!second);
+    const content = new Panel("SettingsRowContent", wrapper);
+    const reset = new Panel("", wrapper);
+    reset.AddClass("SettingsRowResetButton");
+    const stock = mantleBinder("MantleBinder", content);
+    const {row, add} = stock;
+    const extra = new Panel("AMKAdd", content);
+    extra.hittestchildren = false;
+    const face = new Panel("AMKAddFace", extra);
+    face.hittest = false;
+    const label = new Panel("", face);
+    label.AddClass("ExpandSecondary");
     label.text = "+";
     label.hittest = false;
     function addField(dialog, slot) {
@@ -99,9 +114,8 @@ function ui(keys = "", second = "J", globals = {}) {
     const layer = new Panel("AMKRowEditor", settings);
     for (const slot of [1, 2, 3, 4]) addField(layer, slot);
     for (const id of ["AMKEntry", "AMKConfirm", "AMKCancel", "AMKBackdrop"]) new Panel(id, layer);
-    const reset = new Panel("Reset", container);
     for (const slot of [3, 4]) {
-        new Panel("AMKKey" + slot, new Panel("AMKSlot" + slot, body));
+        new Panel("AMKKey" + slot, new Panel("AMKSlot" + slot, content));
     }
     const commands = [], nativeSaves = [], messages = [], requests = [], dialogs = [];
     let now = 0;
@@ -235,7 +249,7 @@ function ui(keys = "", second = "J", globals = {}) {
         assert.ok(layer.BHasClass("AMKEditing"));
         return rowEditor;
     }
-    return {root, settings, ...stock, extra, reset, body, open, dialogs, rowEditor, clickPlus,
+    return {root, settings, ...stock, extra, reset, wrapper, body, open, dialogs, rowEditor, clickPlus,
         commands, messages, requests, nativeSaves, tick};
 }
 

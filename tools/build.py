@@ -63,7 +63,8 @@ def patch(name):
         row = string.Template((SOURCE / "jump-row.xml").read_text(encoding="utf-8"))
         xml = insert_after(xml, marker, "".join(row.substitute(slot=n) for n in (3, 4)) +
                            '<Button id="AMKAdd" hittestchildren="false">'
-                           '<Label class="ExpandSecondary" text="+" /></Button>')
+                           '<Panel id="AMKAddFace" hittest="false">'
+                           '<Label class="ExpandSecondary" text="+" /></Panel></Button>')
         # Share the same field markup, but keep this dialog out of the row.
         editor = string.Template((SOURCE / "row-editor.xml").read_text(encoding="utf-8"))
         # Ask the same action display used by gameplay prompts for its keyboard
@@ -123,7 +124,8 @@ def verify(archive, expected):
         if any(item.get("id", "").startswith("AMKDisplay") and len(item) for item in layout.iter()):
             raise ValueError(f"Extra binding fields must start empty in {name}")
         if name == "popup_settings":
-            labels = layout.findall(".//Button[@id='AMKAdd']/Label")
+            labels = layout.findall(".//Button[@id='AMKAdd'][@hittestchildren='false']/"
+                                    "Panel[@id='AMKAddFace'][@hittest='false']/Label")
             if len(labels) != 1 or labels[0].get("class") != "ExpandSecondary" or labels[0].get("text") != "+":
                 raise ValueError("Expected one stock plus label on the Jump add button")
     code = (SOURCE / "extra_jump.js").read_bytes()
