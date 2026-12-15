@@ -32,7 +32,13 @@ Clicking either original key opened the four-field Bind Hotkey dialog. The third
 
 With Space and J assigned, the highlighted Jump row showed Reset and no plus. Space opened all four fields. Pressing L in the third field did not produce a visible L. The console showed two checks with native capture inactive. A later attempt reported active capture and then `Captured slot 3`. That message didn't identify the key or establish that it was displayed or saved.
 
-The Windows log reported build 10973, revision 11337474, and server version 6913. The next check is to [test the row and cancel a draft](usage.md#test-without-saving).
+The Windows log reported build 10973, revision 11337474, and server version 6913.
+
+## Windows test after PR #6
+
+Space and J worked, and the hover layout showed one plus between J and Reset. Clicking the plus did nothing. Clicking Space opened the four fields. Selecting field 3 and pressing L showed Space, J, L and a plus in field 4. This confirmed capture and display inside the dialog.
+
+The player ran `key_findbinding +in_mantle`. F7 listed I then L for player 0 while the row still showed only Space and J. Neither `user_keys_default.vcfg` nor `user_keys_dev_default.vcfg` contained those assignments. The [next Windows check](usage.md#verify-that-the-editor-works) is whether the row and dialog detect both existing keys on their own.
 
 ## What remains open
 

@@ -5,6 +5,7 @@
     var root = panel;
     var cache = "amk_jump_keys";
     var pending = "amk_jump_open_slot";
+    var lookup = "amk_jump_lookup";
     var slots = [3, 4];
     var mouse = {
         MouseButton3: "mouse3", MouseButton4: "mouse4", MouseButton5: "mouse5",
@@ -16,9 +17,43 @@
         return typeof key === "string" && (/^[a-z0-9]$/.test(key) || key === "space" ||
             Object.values(mouse).indexOf(key) !== -1);
     }
+    function compact(keys) {
+        var values = keys.filter(function (key, i) { return allowed(key) && keys.indexOf(key) === i; });
+        return [values[0] || "", values[1] || ""];
+    }
     function saved() {
-        var values = root.GetAttributeString(cache, "").split("|");
-        return slots.map(function (_, i) { return allowed(values[i]) ? values[i] : ""; });
+        return compact(root.GetAttributeString(cache, "").split("|"));
+    }
+
+    function consoleKey(name) {
+        var key = name.toLowerCase();
+        // A saved binding can name a physical key rather than a letter.
+        var scan = /^scancode(\d+)$/.exec(key);
+        if (scan) {
+            var n = Number(scan[1]);
+            if (n === 44) return "space";
+            return "abcdefghijklmnopqrstuvwxyz1234567890".charAt(n - 4);
+        }
+        return allowed(key) ? key : "";
+    }
+
+    // Only use the player's config if the UI exposes a KeyValues reader.
+    // Neither of the shipped *_default files contains player assignments.
+    function configKeys() {
+        if (typeof $.LoadKeyValuesFile !== "function") return null;
+        var paths = ["cfg/user_keys_0_slot0.vcfg", "cfg/user_keys.vcfg"];
+        for (var i = 0; i < paths.length; ++i) {
+            try {
+                var file = $.LoadKeyValuesFile(paths[i]);
+                var bindings = file && (file.config || file).bindings;
+                if (bindings && typeof bindings === "object") {
+                    return Object.keys(bindings).filter(function (key) {
+                        return bindings[key] === "+in_mantle";
+                    }).map(consoleKey);
+                }
+            } catch (_) {}
+        }
+        return null;
     }
 
     // Read only the main key, never the modifier or a previous, hidden label.
@@ -89,10 +124,115 @@
         });
     }
 
+    // F7 returns a set of console binds, with no slot numbers. Keep the
+    // player's order within this session and skip the two native keys.
+    function syncRow(row) {
+        var id = "AMK_" + Date.now() + "_" + Math.floor(Math.random() * 1000000);
+        var listeners = [];
+        var finished = false;
+        root.SetAttributeString(lookup, id);
+
+        function finish(keys) {
+            if (finished) return;
+            finished = true;
+            listeners.forEach(function (unsubscribe) {
+                try { unsubscribe(); } catch (_) {}
+            });
+            if (!root.IsValid() || root.GetAttributeString(lookup, "") !== id) return;
+            root.SetAttributeString(lookup, "");
+            if (!row.IsValid() || root.FindChildTraverse("AMKField3") || root.GetAttributeString(pending, "")) return;
+            // A saved file can lag behind the live session after Confirm.
+            if (keys === null && !root.GetAttributeString(cache, "")) keys = configKeys();
+            if (keys === null) {
+                $.Msg("[Jump] Unable to read console bindings in Settings. Keeping session keys. " +
+                    "Text: " + !!output + ", listeners: " + listeners.length +
+                    ", KeyValues: " + (typeof $.LoadKeyValuesFile === "function") + ".");
+                return;
+            }
+            var primary = read(row.FindChildTraverse("keyboardMainGlyph"));
+            var secondary = row.BHasClass("hasSecondaryBinding") && read(row.FindChildTraverse("keyboardSecondaryGlyph"));
+            var extras = keys.filter(function (key) { return key !== primary && key !== secondary; });
+            var ordered = saved().filter(function (key) { return extras.indexOf(key) >= 0; });
+            var values = compact(ordered.concat(extras));
+            root.SetAttributeString(cache, values.join("|"));
+            refreshRow(values);
+            $.Msg("[Jump] Found " + values.filter(Boolean).length + " extra Jump keys.");
+        }
+
+        // Accept only this query's output. Never reuse past console history,
+        // interpret commands, or emit binds when opening Settings.
+        function reader() {
+            var keys = null;
+            return function (text) {
+                if (finished || typeof text !== "string") return;
+                text.split(/\r?\n/).forEach(function (raw) {
+                    var line = raw.trim().replace(/^\[Console\]\s*/, "");
+                    if (line === id + "_BEGIN") keys = [];
+                    else if (keys && line === id + "_END") finish(keys);
+                    else if (keys) {
+                        var match = /^\[Player 0\]\s*:\s*"([a-z0-9]+)"\s*=\s*"\+in_mantle"$/i.exec(line);
+                        if (match) keys.push(consoleKey(match[1]));
+                        else if (/key_findbinding/i.test(line) && !/^>\s*key_findbinding \+in_mantle$/i.test(line)) keys = null;
+                    }
+                });
+            };
+        }
+
+        // Console availability varies between Panorama contexts. Only
+        // listen for the duration of a single, bounded, read-only query.
+        var consolePanel = root.FindChildTraverse("ConsoleText");
+        var output = consolePanel;
+        var owner = consolePanel;
+        while (owner && !owner.BHasClass("ConsolePanel")) owner = owner.GetParent();
+        try {
+            if (!output || typeof output.text !== "string") output = null;
+        } catch (_) { output = null; }
+        function receiver() {
+            var consume = reader();
+            return function () {
+                for (var i = 0; i < arguments.length; ++i) consume(arguments[i]);
+            };
+        }
+        ["PostConsoleText", "AddQueuedConsoleText"].forEach(function (name) {
+            if (consolePanel && typeof $.RegisterEventHandler === "function" && typeof $.UnregisterEventHandler === "function") {
+                [consolePanel, owner].forEach(function (target) {
+                    if (!target) return;
+                    try {
+                        var local = $.RegisterEventHandler(name, target, receiver());
+                        listeners.push(function () { $.UnregisterEventHandler(name, target, local); });
+                    } catch (_) {}
+                });
+            }
+            if (typeof $.RegisterForUnhandledEvent === "function" && typeof $.UnregisterForUnhandledEvent === "function") {
+                try {
+                    var handle = $.RegisterForUnhandledEvent(name, receiver());
+                    listeners.push(function () { $.UnregisterForUnhandledEvent(name, handle); });
+                } catch (_) {}
+            }
+        });
+        if (!output && !listeners.length) return finish(null);
+        try {
+            $.DispatchEvent("CitadelConCommand", "echo " + id + "_BEGIN");
+            $.DispatchEvent("CitadelConCommand", "key_findbinding +in_mantle");
+            $.DispatchEvent("CitadelConCommand", "echo " + id + "_END");
+        } catch (_) { return finish(null); }
+        function poll(attempt) {
+            if (finished) return;
+            if (output && output.IsValid()) {
+                try { reader()(output.text.slice(-8192)); } catch (_) { output = null; }
+            }
+            if (finished) return;
+            if (attempt >= 6) finish(null);
+            else $.Schedule(0.05, function () { poll(attempt + 1); });
+        }
+        $.Schedule(0, function () { poll(0); });
+    }
+
     function extendRow(row, second, add) {
-        // Let a physical click reach the same native parent as the last key.
-        // Leave the game's own add control untouched for an empty slot 2.
+        // Keep the stock control for an empty slot 2. The extra plus contains
+        // a compact native Mantle button with its own activation handler.
         var first = row.FindChildTraverse("LabelFXContainer");
+        var opener = add.FindChild("AMKOpen");
         var groups = slots.map(function (slot) { return find("AMKSlot" + slot); });
         function place() {
             var host = row.BHasClass("hasSecondaryBinding") ? second : first;
@@ -105,26 +245,70 @@
         add.SetParent(second);
         place();
         // The player can clear or restore J without reopening Settings.
-        row.SetPanelEvent("onmouseover", place);
+        var lastCheck = Date.now();
+        row.SetPanelEvent("onmouseover", function () {
+            place();
+            if (Date.now() - lastCheck > 5000) {
+                lastCheck = Date.now();
+                syncRow(row);
+            }
+        });
         refreshRow(saved());
         $.Msg("[Jump] Extra slots attached to Jump / mantle.");
+        syncRow(row);
 
         var serial = 0;
-        function remember(slot) {
+        var scheduled = 0;
+        function request(slot) {
             if (!slot || !row.enabled || row.FindChildTraverse("KeybindContainer").BHasClass("CannotEdit")) return;
+            if (root.GetAttributeString(pending, "") === slot) return serial;
             var id = ++serial;
             root.SetAttributeString(pending, slot);
             $.Msg("[Jump] Requested slot " + slot + " from the Jump row.");
             $.Schedule(1, function () {
-                if (root.IsValid() && serial === id && root.GetAttributeString(pending, "")) {
+                if (serial === id && root.IsValid() && root.GetAttributeString(pending, "") === slot) {
                     root.SetAttributeString(pending, "");
                     $.Msg("[Jump] No Bind Hotkey dialog opened for slot " + slot + ".");
                 }
             });
+            return id;
         }
-        add.SetPanelEvent("onmousedown", function () { remember(add.GetAttributeString("slot", "")); });
+        function activate(id, delay) {
+            if (!id || scheduled === id) return;
+            scheduled = id;
+            $.Schedule(delay, function () {
+                if (serial !== id || !row.IsValid() || !root.IsValid() || !root.GetAttributeString(pending, "")) return;
+                if (root.FindChildTraverse("AMKField3")) return;
+                var target = first.FindChild("BindingLabelContainer");
+                if (target) $.DispatchEvent("Activated", target, "mouse");
+            });
+        }
+        function plusDown() {
+            if (row.BHasClass("hasPrimaryBinding") && row.BHasClass("hasSecondaryBinding")) {
+                return request(add.GetAttributeString("slot", ""));
+            }
+        }
+        function observe(control) {
+            if (!control) return;
+            control.SetPanelEvent("onmousedown", function () { plusDown(); });
+            control.SetPanelEvent("onmouseup", function () {
+                // Don't start a backup click while the player holds the mouse.
+                if (!root.FindChildTraverse("AMKField3")) activate(plusDown(), 0.15);
+            });
+        }
+        // The game can target the glyph or its housing. Observe the press
+        // without replacing the binder's native onactivate callback.
+        observe(add);
+        if (opener) {
+            observe(opener);
+            ["KeybindContainer", "LabelFXContainer", "BindingLabelContainer", "keyboardMainGlyph"].forEach(function (id) {
+                var child = opener.FindChildTraverse(id);
+                if (child && id === "keyboardMainGlyph") child.hittestchildren = false;
+                observe(child);
+            });
+        }
         groups.forEach(function (group, i) {
-            group.SetPanelEvent("onmousedown", function () { remember(String(slots[i])); });
+            group.SetPanelEvent("onactivate", function () { activate(request(String(slots[i])), 0); });
         });
     }
 
@@ -142,6 +326,7 @@
         var used = {};
         var settings = root.FindChildTraverse("SettingsBody");
         if (settings) settings.FindChildrenWithClassTraverse("BindingRow").forEach(function (row) {
+            if (row.id === "AMKOpen") return;
             used[read(row.FindChildTraverse("keyboardMainGlyph"))] = true;
             if (row.BHasClass("hasSecondaryBinding")) used[read(row.FindChildTraverse("keyboardSecondaryGlyph"))] = true;
         });
@@ -161,8 +346,11 @@
             $.Msg("[Jump] Binding request failed. " + error);
             return false;
         }
-        root.SetAttributeString(cache, draft.join("|"));
-        refreshRow(draft);
+        // A late lookup from before Confirm must not undo this edit.
+        root.SetAttributeString(lookup, "");
+        var values = compact(draft);
+        root.SetAttributeString(cache, values.join("|"));
+        refreshRow(values);
         return true;
     }
 

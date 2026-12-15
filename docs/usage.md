@@ -1,35 +1,36 @@
 # Jump with four keys
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. Assigned keys have **OR** between them. One **+** appears on hover until the row shows four assigned keys. The two extra fields use console bindings shared across heroes.
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. The VPK checks for existing Jump bindings automatically.
 
-## Test without saving
-
-1. With Space and J assigned, hover over **Jump / mantle**. Look for one **+** between J and Reset.
-2. Click **+**. If it doesn't open **Bind Hotkey**, click **Space** and select field 3. There should be no cursor on the Movement row.
-3. Wait for field 3 to turn green. Press **L** once. Check that the first three fields show **Space**, **J** and **L**.
-4. Click **Cancel**. If anything failed, open F7 and share just the lines containing `[Jump]`. Include which field turned green and what appeared after pressing L.
+| Keys shown | What to expect |
+| --- | --- |
+| One | Deadlock’s original **+** adds a second key. |
+| Two | **+** opens **Bind Hotkey** with field 3 selected. |
+| Three | **+** opens **Bind Hotkey** with field 4 selected. |
+| Four | The row displays all four keys and hides **+**. Click a key to open the dialog. |
 
 ## Set extra keys
 
-1. Check the Keybind Map and the F7 console. For L and I, run `bind l` and `bind i` separately. Choose free keys or keys already bound to `+in_mantle`. Assigning a key replaces its previous console command.
-2. Click **+** or an existing Jump key. The four fields appear in **Bind Hotkey**. Check that the intended field is highlighted before pressing a key.
-3. With Space and J already assigned, select the third field and press **L**. Select the fourth and press **I**. Verify that the first two fields still show Space and J.
-4. Choose **Cancel** to discard the edits or **Confirm** to apply them. Check the row, then test the keys in a private match.
+1. Click **+** and wait for the green outline in **Bind Hotkey**.
+2. Press a free key. Its label should appear in the selected field.
+3. Choose **Confirm** to apply the change or **Cancel** to discard it.
 
-For this prototype, edit the original pair and the extra pair in separate visits to the dialog. Once you select an extra field, the original keys and Reset are locked until you close the dialog. Extra fields support single letters, digits, Space, mouse buttons 3–5 and wheel scrolling when the game exposes their labels. If capture fails, cancel and check F7 for `[Jump]` messages.
+The extra fields support single letters, digits, Space, mouse buttons 3–5 and both wheel directions when the game exposes their labels. Edit the original pair and the extra pair in separate visits to the dialog. Selecting an extra field locks the original keys and Reset until you close the dialog.
 
-A native binding can take priority without a warning. The editor checks visible keys and may miss conflicts. An empty console result alone cannot rule out a native binding.
+Deadlock can give a native binding priority over a console binding without a warning. The editor checks visible keys and can miss conflicts. Assigning a key replaces its previous console command.
 
 ## Change or remove a key
 
-The extra labels last for the current UI session. A **+** means the editor has no label. A saved binding may still work after restart.
+Open Jump, select an extra field and press a replacement key, or click its trash icon. **Confirm** removes the old console command. If one extra remains, it moves into field 3. Disabling the VPK leaves saved console bindings in place.
 
-Check the old key in F7 before replacing it or clicking its trash icon and choosing **Confirm**. Both operations remove the old console command, even if it has changed. If the label is gone, use `unbind l` only after checking that L still belongs to Jump. Disabling the VPK leaves saved console bindings in place.
+Automatic detection still needs verification on Windows. If Settings cannot read the bindings, the mod keeps the labels it knows for this session. A key without a label may still work after restarting. Avoid replacing a key whose console command has changed since the label appeared.
+
+## Test without saving
+
+With two or three keys shown, click **+** and check that the next field turns green. Press a free key and click **Cancel**. Reopen Jump and check that the original keys are unchanged. With four keys shown, open an existing key and check that all four labels agree with the row.
 
 ## Verify that the editor works
 
-The [original test](history.md) left L and I assigned. To verify a real change without disturbing I, Space or J, use a private match.
+The [Windows test](history.md) left Space and J assigned through Settings and I and L assigned through the console. On that setup, the first check after a restart is whether all four appear automatically in the row and dialog. No import or key changes are needed for that check.
 
-1. Check that `bind l` reports `+in_mantle`. If L has no label, assign it in an empty extra field and confirm. Leave any other labeled key alone.
-2. Reopen Jump, click the trash icon for L and confirm. Check that `bind l` is empty and L no longer jumps.
-3. Assign L again and confirm. Check that `bind l` reports `+in_mantle` and L jumps. If needed, restore it in F7 with `bind "l" "+in_mantle"`.
+For a save test, use a free key in a private match. Confirm one extra key, verify Jump on each assigned key, then reopen Settings and check the labels. Removing just the new key should leave the other bindings intact.
