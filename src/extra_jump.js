@@ -304,7 +304,10 @@
         var recording = !!layer;
         var entry = null;
         var capture = null;
-        var blocked = [false, false];
+        var blocked = ["", ""];
+        var warnings = slots.map(function (slot) {
+            return find("AMKBinding" + slot).FindChildrenWithClassTraverse("AMKConflict")[0];
+        });
         var temporary = null;
 
         function draw() {
@@ -313,13 +316,17 @@
             var valid = true;
             slots.forEach(function (slot, i) {
                 var key = draft[i];
-                var conflict = blocked[i] || (!!key && (key === draft[1 - i] || !!used[key]));
+                var conflict = !!blocked[i] || (!!key && (key === draft[1 - i] || !!used[key]));
                 if (conflict) valid = false;
+                if (conflict && warnings[i]) {
+                    warnings[i].text = blocked[i] === "unsupported" ? "Unsupported key" :
+                        $.Localize("#Citadel_KeybindConflict");
+                }
                 find("AMKBinding" + slot).SetHasClass("AlreadyBound", conflict);
-                find("AMKClear" + slot).enabled = !!key || blocked[i];
+                find("AMKClear" + slot).enabled = !!key || !!blocked[i];
                 show(find("AMKDisplay" + slot), key);
             });
-            if (resetExtras) resetExtras.enabled = draft.some(Boolean);
+            if (resetExtras) resetExtras.enabled = draft.some(Boolean) || blocked.some(Boolean);
             confirm.enabled = valid && !capture && draft.join("|") !== opening.keys.join("|");
         }
 
@@ -369,7 +376,7 @@
 
         function takeKey(key) {
             if (!capture || !activeDialog() || !allowed(key)) return;
-            blocked[capture.index] = false;
+            blocked[capture.index] = "";
             draft[capture.index] = key;
             stop();
             draw();
@@ -377,10 +384,17 @@
         }
 
         function typeKey() {
-            if (!capture || !capture.input || !entry.text) return;
-            var key = entry.text === " " ? "space" : entry.text.toLowerCase();
+            if (!capture || !capture.input || !entry.text || !activeDialog()) return;
+            var text = entry.text;
             entry.text = "";
-            if (/^[a-z0-9]$/.test(key) || key === "space") takeKey(key);
+            if (/^[a-zA-Z0-9 ]$/.test(text)) {
+                takeKey(text === " " ? "space" : text.toLowerCase());
+            } else {
+                // Keep focus for a retry. Switching fields must not silently
+                // accept the old draft after a rejected replacement.
+                blocked[capture.index] = "unsupported";
+                draw();
+            }
         }
 
         function useEntry(input) {
@@ -508,17 +522,18 @@
                 if (failed || conflict || changed >= 0) {
                     var r = recorders[changed];
                     var key = current[changed];
-                    if (failed || conflict || (r && (invalid(r) || occupied(r)))) {
-                        blocked[i] = true;
-                        $.Msg("[Jump] Deadlock rejected the key or found a conflict for slot " + slot + ".");
-                    } else if (allowed(key)) {
+                    if (failed || (r && (invalid(r) || !allowed(key)))) {
+                        blocked[i] = "unsupported";
+                        $.Msg("[Jump] Deadlock rejected an unsupported key for slot " + slot + ".");
+                    } else if (conflict || (r && occupied(r))) {
+                        blocked[i] = "conflict";
+                        $.Msg("[Jump] Deadlock found a conflict for slot " + slot + ".");
+                    } else {
                         if (original.indexOf(key) < 0) temporary = { index: changed, key: key };
                         takeKey(key);
                         $.Msg("[Jump] Slot " + slot + " received " + key.toUpperCase() +
                             " from native field " + (changed + 1) + ".");
                         return;
-                    } else {
-                        $.Msg("[Jump] Unsupported key for slot " + slot + ".");
                     }
                     stop();
                     draw();
@@ -566,7 +581,7 @@
             find("AMKClear" + slot).SetPanelEvent("onactivate", function () {
                 if (!editExtras()) return;
                 stop();
-                blocked[i] = false;
+                blocked[i] = "";
                 draft[i] = "";
                 draw();
             });
@@ -597,6 +612,7 @@
                 if (!activeDialog() || !resetExtras.enabled) return;
                 stop();
                 draft = ["", ""];
+                blocked = ["", ""];
                 draw();
             });
             find("AMKCancel").SetPanelEvent("onactivate", dismiss);

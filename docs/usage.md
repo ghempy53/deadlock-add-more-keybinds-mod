@@ -21,7 +21,9 @@ The **+** opens a four-field editor with the first two keys locked. It accepts l
 
 While a Jump field is listening, its old keycap disappears. Switching fields without typing restores the previous key. Entering the same key in both extra fields blocks Confirm until you change or clear one of them.
 
-In this editor, **Reset** clears the visible extra fields for review. It stays disabled when both are blank. **Cancel** discards the change. **Confirm** removes the previously displayed extra bindings and leaves the first two keys alone.
+If the editor receives a key it can't use, **Unsupported key** appears under that field. **Confirm** stays disabled until you replace or clear every rejected selection. The **+** editor only sees typed characters. Keys that produce no text may give no feedback there.
+
+In this editor, **Reset** clears the visible extra fields and any warnings for review. **Cancel** discards the change. **Confirm** removes the previously displayed extra bindings and leaves the first two keys alone.
 
 Click either original key to open Deadlock’s binding dialog. Use this route to edit the original pair or to capture mouse buttons 3–5 or a wheel direction in an extra field. Selecting an extra field locks the original keys and Reset until you close the dialog.
 

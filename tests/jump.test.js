@@ -561,7 +561,11 @@ test("ignored and late clears switch to text input without copying L or a shifte
         assert.deepEqual([d.face(3), d.face(4)], ["L", undefined]);
         assert.ok(d.find("AMKEntry").visible && d.find("AMKEntry").focused);
         assert.equal(d.confirm.enabled, false);
+        d.type(";");
+        assert.equal(warning(d, 4), "Unsupported key");
+        assert.equal(d.confirm.enabled, false);
         d.type("L");
+        assert.equal(warning(d, 4), "Binding conflict:");
         assert.deepEqual([d.face(3), d.face(4)], ["L", "L"]);
         assert.ok(d.find("AMKBinding4").BHasClass("AlreadyBound"));
         assert.equal(d.confirm.enabled, false);
@@ -611,6 +615,7 @@ test("untrusted cached values, modifiers and arbitrary glyph text cannot become 
     d.find(active + "DisplayGlyph").AddClass("HasModifierKey");
     d.type("L");
     assert.equal(d.face(3), undefined);
+    assert.equal(warning(d, 3), "Unsupported key");
     assert.equal(d.confirm.enabled, false);
     assert.deepEqual(u.commands, []);
 });
@@ -807,5 +812,115 @@ test("failed focus and blur clear the cursor, and closing Settings discards the 
     assert.ok(!d.dialog.BHasClass("AMKEditing"));
     u.settings.RemoveClass("Hidden");
     assert.equal(u.clickPlus().face(3), undefined);
+    assert.deepEqual(u.commands, []);
+});
+
+function warning(d, slot) {
+    const group = d.find("AMKBinding" + slot);
+    return group.BHasClass("AlreadyBound") ? group.FindChildrenWithClassTraverse("AMKConflict")[0].text : "";
+}
+
+test("unsupported text stays on the selected slot, survives blur and allows an immediate retry", () => {
+    for (const slot of [3, 4]) {
+        const u = ui();
+        const d = u.clickPlus();
+        const other = 7 - slot;
+        d.select(other);
+        d.type("P");
+        d.select(slot);
+        for (const key of [";", "ab", "é", "K"]) {
+            d.type(key);
+            assert.equal(warning(d, slot), "Unsupported key");
+            assert.equal(warning(d, other), "");
+            assert.equal(d.confirm.enabled, false);
+        }
+        const entry = d.find("AMKEntry");
+        entry.focused = false;
+        entry.handlers.onblur();
+        u.tick();
+        assert.equal(d.confirm.enabled, false);
+        d.confirm.handlers.onactivate();
+        assert.deepEqual(u.commands, []);
+        d.select(slot);
+        d.type(";");
+        d.type("P");
+        assert.equal(warning(d, slot), "Binding conflict:");
+        assert.equal(warning(d, other), "Binding conflict:");
+        d.select(slot);
+        d.type("7");
+        assert.equal(warning(d, slot), "");
+        assert.equal(warning(d, other), "");
+        assert.equal(d.confirm.enabled, true);
+        d.click("AMKCancel");
+        assert.deepEqual(u.commands, []);
+    }
+});
+
+test("unsupported replacements never unbind a saved key or let another field save early", () => {
+    for (const via of ["primary", "secondary"]) for (const slot of [3, 4]) {
+        for (const bad of ["F1", "MouseButton1", "?"]) {
+            const u = ui("l|i");
+            const d = u[via].handlers.onactivate();
+            d.press(7 - slot, "P");
+            assert.equal(d.confirm.enabled, true);
+            d.press(slot, bad);
+            assert.equal(warning(d, slot), "Unsupported key");
+            assert.equal(warning(d, 7 - slot), "");
+            assert.equal(d.face(slot), slot === 3 ? "L" : "I");
+            assert.equal(d.confirm.enabled, false);
+            d.confirm.handlers.onactivate();
+            d.native.handlers.onactivate();
+            assert.equal(u.root.GetAttributeString("amk_jump_keys"), "l|i");
+            d.press(slot, "7");
+            assert.equal(warning(d, slot), "");
+            assert.equal(d.confirm.enabled, true);
+            d.click("CancelBinding");
+            assert.deepEqual([...u.commands, ...u.nativeSaves], []);
+        }
+    }
+});
+
+test("an invalid native recording with no glyph belongs to the requested extra slot", () => {
+    const u = ui();
+    const d = u.secondary.handlers.onactivate();
+    d.select(3);
+    d.find("SecondaryBinding").AddClass("InvalidBinding");
+    d.blur();
+    u.tick(0.2);
+    assert.equal(warning(d, 3), "Unsupported key");
+    assert.equal(warning(d, 4), "");
+    d.press(4, "P");
+    assert.equal(d.confirm.enabled, false);
+    d.click("AMKClear3");
+    assert.equal(warning(d, 3), "");
+    assert.equal(d.confirm.enabled, true);
+    d.click("AMKConfirm");
+    assert.deepEqual(u.commands, ['bind "p" "+in_mantle"']);
+    assert.deepEqual(u.nativeSaves, []);
+});
+
+test("unsupported warnings clear independently, on Reset and on reopening a saved extra", () => {
+    const u = ui("i|l");
+    u.last.FindChild("AMKSlot4").handlers.onactivate();
+    u.tick();
+    const d = u.rowEditor;
+    d.type(";");
+    d.select(3);
+    d.type("=");
+    d.click("AMKClear4");
+    assert.equal(warning(d, 4), "");
+    assert.equal(warning(d, 3), "Unsupported key");
+    assert.equal(d.confirm.enabled, false);
+    d.click("AMKReset");
+    assert.equal(warning(d, 3), "");
+    assert.equal(d.confirm.enabled, true);
+    d.select(3);
+    d.type(";");
+    d.click("AMKCancel");
+    u.last.FindChild("AMKSlot3").handlers.onactivate();
+    u.tick();
+    assert.equal(warning(d, 3), "");
+    assert.equal(warning(d, 4), "");
+    assert.deepEqual([d.face(3), d.face(4)], ["I", "L"]);
     assert.deepEqual(u.commands, []);
 });
