@@ -31,7 +31,12 @@
         plus.visible = !key;
         if (!key) return;
         var face = $.CreatePanel("Panel", cap, "AMKFace");
-        if (!face.BLoadLayoutSnippet("AMK_" + key)) {
+        try {
+            if (face.BLoadLayoutSnippet("AMK_" + key)) return;
+        } catch (error) {
+            $.Msg("[Jump] Glyph unavailable, using a label. " + error);
+        }
+        if (!face.GetChild(0)) {
             face.AddClass("KeyboardKeyGlyphContainer");
             $.CreatePanel("Label", face, "").text = key.toUpperCase();
         }
@@ -62,31 +67,73 @@
         if (reset && reset.GetParent() === container) container.MoveChildAfter(reset, lastPlus);
     }
 
-    function openSlot(row, container, slot) {
-        if (!row.enabled || container.BHasClass("CannotEdit") || root.GetAttributeString(pending, "")) return;
+    function textKey(text) {
+        if (text === " ") return "space";
+        return /^[a-z0-9]$/i.test(text) ? text.toLowerCase() : "";
+    }
+
+    // A client can ignore synthetic activation. Keep editing in the selected
+    // slot in that case. Only Enter commits, never focus loss or Escape.
+    function editInline(group, slot) {
+        var input = group.FindChild("AMKInline" + slot);
+        var i = slots.indexOf(slot);
+        function close() {
+            if (!group.BHasClass("AMKEditing")) return;
+            group.RemoveClass("AMKEditing");
+            group.RemoveClass("AlreadyBound");
+            input.text = "";
+        }
+        function validate() {
+            var key = textKey(input.text);
+            var conflict = !!input.text && (!key || saved()[1 - i] === key || !!nativeKeys()[key]);
+            group.SetHasClass("AlreadyBound", conflict);
+            return conflict ? "" : key;
+        }
+        input.SetPanelEvent("onblur", close);
+        input.SetPanelEvent("oncancel", close);
+        input.SetPanelEvent("ontextentrychange", validate);
+        input.SetPanelEvent("oninputsubmit", function () {
+            if (!group.BHasClass("AMKEditing")) return;
+            var key = validate();
+            if (!key) return;
+            var initial = saved();
+            var draft = initial.slice();
+            draft[i] = key;
+            if (save(initial, draft)) close();
+        });
+        group.AddClass("AMKEditing");
+        $.Schedule(0, function () {
+            if (input.IsValid() && group.BHasClass("AMKEditing")) input.SetFocus();
+        });
+    }
+
+    function openSlot(row, group, slot) {
+        if (row.enabled === false || root.GetAttributeString(pending, "")) return;
         var request = String(slot);
         root.SetAttributeString(pending, request);
-        // Try the native keycap first. Only try a parent if the dialog hasn't opened.
-        var targets = [container.FindChild("LabelFXContainer"), container, row];
+        // Try the visible native glyph or plus button after the current click ends.
+        var targets = [row.BHasClass("hasSecondaryBinding") ? "keyboardSecondaryGlyph" :
+            "AddSecondaryBindingContainer", "keyboardMainGlyph"];
         function activate(index) {
             if (!root.IsValid() || root.GetAttributeString(pending, "") !== request) return;
-            if (!row.IsValid() || (index > 0 && root.FindChildTraverse("AMKField3"))) {
+            if (!row.IsValid() || !group.IsValid() || (index && root.FindChildTraverse("AMKField3"))) {
                 root.SetAttributeString(pending, "");
                 return;
             }
             if (index === targets.length) {
                 root.SetAttributeString(pending, "");
-                $.Msg("[Jump] No Bind Hotkey dialog detected for slot " + slot);
+                $.Msg("[Jump] Slot " + slot + " using inline input. Enter saves, Escape cancels.");
+                editInline(group, slot);
                 return;
             }
-            var target = targets[index];
-            if (target && target.IsValid()) {
+            var target = row.FindChildTraverse(targets[index]);
+            if (target && target.enabled !== false) {
                 try { $.DispatchEvent("Activated", target, "mouse"); }
                 catch (error) { $.Msg("[Jump] Cannot activate " + target.id + ". " + error); }
             }
-            $.Schedule(0.3, function () { activate(index + 1); });
+            $.Schedule(0.25, function () { activate(index + 1); });
         }
-        activate(0);
+        $.Schedule(0, function () { activate(0); });
     }
 
     function isJump() {
@@ -118,13 +165,31 @@
         }
         var settings = root.FindChildTraverse("SettingsBody");
         if (settings) settings.FindChildrenWithClassTraverse("BindingRow").forEach(function (row) {
-            if (row.id === "MantleBinder") return; // use the popup's live draft instead
+            if (row.id === "MantleBinder" && find("AMKField3")) return; // use the live draft in the dialog
             read(row.FindChildTraverse("keyboardMainGlyph"));
             if (row.BHasClass("hasSecondaryBinding")) read(row.FindChildTraverse("keyboardSecondaryGlyph"));
         });
         read(find("PrimaryDisplayGlyph"));
         read(find("SecondaryDisplayGlyph"));
         return used;
+    }
+
+    function save(initial, draft) {
+        // Compare sets so a swap never removes a key the other slot uses.
+        try {
+            draft.forEach(function (key) {
+                if (key && initial.indexOf(key) < 0) $.DispatchEvent("CitadelConCommand", 'bind "' + key + '" "+in_mantle"');
+            });
+            initial.forEach(function (key) {
+                if (key && draft.indexOf(key) < 0) $.DispatchEvent("CitadelConCommand", 'unbind "' + key + '"');
+            });
+        } catch (error) {
+            $.Msg("[Jump] Binding request failed. " + error);
+            return false;
+        }
+        root.SetAttributeString(cache, draft.join("|"));
+        refreshRow(draft);
+        return true;
     }
 
     function extendPopup() {
@@ -137,11 +202,15 @@
             if (!capture) return;
             var previous = capture;
             capture = null;
-            previous.DeleteAsync(0);
+            previous.text = "";
             slots.forEach(function (slot) {
                 find("AMKBinding" + slot).RemoveClass("Active");
                 find("AMKField" + slot).RemoveClass("ShowCursor");
             });
+            if (previous.BHasKeyFocus()) {
+                try { $.DispatchEvent("DropInputFocus", previous); }
+                catch (error) { $.Msg("[Jump] Cannot release input focus. " + error); }
+            }
         }
 
         function draw() {
@@ -162,21 +231,7 @@
             stop();
             if (draft.join("|") === initial.join("|")) return;
             if (!confirm.enabled || !isJump() || !draw()) return;
-            // Compare sets so a swap never removes a key the other slot uses.
-            try {
-                draft.forEach(function (key) {
-                    if (key && initial.indexOf(key) < 0) $.DispatchEvent("CitadelConCommand", 'bind "' + key + '" "+in_mantle"');
-                });
-                initial.forEach(function (key) {
-                    if (key && draft.indexOf(key) < 0) $.DispatchEvent("CitadelConCommand", 'unbind "' + key + '"');
-                });
-            } catch (error) {
-                $.Msg("[Jump] Binding request failed. " + error);
-                return;
-            }
-            initial = draft.slice();
-            root.SetAttributeString(cache, draft.join("|"));
-            refreshRow(draft);
+            if (save(initial, draft)) initial = draft.slice();
         }
 
         var blocked = false;
@@ -192,47 +247,49 @@
             }
         }
 
-        function listen(slot, i) {
-            stop();
+        // The TextEntry is the click target from the first frame. Its focus
+        // event owns the cursor. Printable keys go through text input only.
+        slots.forEach(function (slot, i) {
             var field = find("AMKField" + slot);
-            var input = $.CreatePanel("TextEntry", field, "");
-            capture = input;
-            input.AddClass("AMKCapture");
-            find("AMKBinding" + slot).AddClass("Active");
-            field.AddClass("ShowCursor");
+            var input = find("AMKInput" + slot);
             function take(key) {
-                if (capture === input && allowed(key)) stage(i, key);
+                if (capture !== input || !allowed(key)) return;
+                $.Msg("[Jump] Slot " + slot + " captured input.");
+                stage(i, key);
             }
-            input.SetPanelEvent("ontextentrychange", function () {
-                take(input.text === " " ? "space" : input.text.toLowerCase());
-            });
+            function readText() {
+                if (capture !== input || !input.text) return;
+                var key = textKey(input.text);
+                input.text = "";
+                if (key) take(key);
+            }
+            function focus() {
+                if (capture === input) return;
+                stop();
+                capture = input;
+                find("AMKBinding" + slot).AddClass("Active");
+                field.AddClass("ShowCursor");
+                $.Msg("[Jump] Slot " + slot + " focused.");
+            }
+            input.SetPanelEvent("onfocus", focus);
             input.SetPanelEvent("onblur", function () { if (capture === input) stop(); });
             input.SetPanelEvent("oncancel", stop);
-            input.SetAcceptsFocus(true);
-            $.Schedule(0, function () {
-                if (capture !== input || !input.IsValid()) return;
-                input.SetFocus();
-                $.DispatchEvent("SetInputFocus", input);
-            });
-            // Keep text capture usable if a client doesn't expose a mouse/scroll event.
-            var mouse = { mouse3: "mouse_middle", mouse4: "mouse_4", mouse5: "mouse_5" };
-            keys.forEach(function (key) {
-                var handler = function () { take(key); };
-                try {
-                    if (key === "mwheelup" || key === "mwheeldown") {
-                        $.RegisterEventHandler(key === "mwheelup" ? "ScrollUp" : "ScrollDown", input, handler);
-                    } else {
-                        $.RegisterKeyBind(input, mouse[key] || "key_" + key, handler);
-                    }
-                } catch (error) {
-                    $.Msg("[Jump] Cannot capture " + key + " on this client.");
-                }
-            });
-        }
-
-        slots.forEach(function (slot, i) {
-            find("AMKField" + slot).SetPanelEvent("onactivate", function () { listen(slot, i); });
+            input.SetPanelEvent("ontextentrychange", readText);
+            field.SetPanelEvent("onactivate", function () { input.SetFocus(); });
             find("AMKClear" + slot).SetPanelEvent("onactivate", function () { stage(i, ""); });
+            // Mouse inputs have no printable representation.
+            var mouse = { mouse3: "mouse_middle", mouse4: "mouse_4", mouse5: "mouse_5" };
+            Object.keys(mouse).forEach(function (key) {
+                try { $.RegisterKeyBind(input, mouse[key], function () { take(key); }); }
+                catch (error) { $.Msg("[Jump] Cannot capture " + key + " on this client."); }
+            });
+            ["ScrollUp", "ScrollDown"].forEach(function (event) {
+                try {
+                    $.RegisterEventHandler(event, input, function () {
+                        take(event === "ScrollUp" ? "mwheelup" : "mwheeldown");
+                    });
+                } catch (error) { $.Msg("[Jump] Cannot capture " + event + " on this client."); }
+            });
         });
         // Observe Confirm without replacing the game's native onactivate callback.
         $.RegisterEventHandler("Activated", confirm, applyExtras);
@@ -240,8 +297,14 @@
         panel.AddClass("AMKJump");
         var requested = Number(root.GetAttributeString(pending, ""));
         root.SetAttributeString(pending, "");
-        var index = slots.indexOf(requested);
-        if (index !== -1) listen(requested, index);
+        if (slots.indexOf(requested) !== -1) {
+            var input = find("AMKInput" + requested);
+            $.Schedule(0, function () {
+                if (!input.IsValid()) return;
+                input.SetFocus();
+                if (!input.BHasKeyFocus()) $.Msg("[Jump] Click field " + requested + " to focus.");
+            });
+        }
     }
 
     function init(attempt) {
@@ -253,10 +316,10 @@
         if (container && container.FindChild("AddSecondaryBindingContainer") && find("AMKSlot3") && find("AMKSlot4")) {
             slots.forEach(function (slot) {
                 var group = find("AMKSlot" + slot);
-                group.FindChild("AMKKey" + slot).SetPanelEvent("onactivate", function () {
-                    openSlot(row, container, slot);
-                });
                 group.SetParent(container);
+                group.FindChild("AMKKey" + slot).SetPanelEvent("onactivate", function () {
+                    if (!container.BHasClass("CannotEdit")) openSlot(row, group, slot);
+                });
             });
             refreshRow(saved());
         } else if (find("AMKField3") && isJump()) {
