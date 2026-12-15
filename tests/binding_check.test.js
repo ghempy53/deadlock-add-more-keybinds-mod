@@ -211,6 +211,7 @@ test("no room for a native conflict and no unrelated console or property values 
         setup(root) {
             const other = new Panel("Other", root.FindChildTraverse("SettingsBody"));
             other.AddClass("BindingRow");
+            other.AddClass("hasPrimaryBinding");
             glyph(other, "keyboardMainGlyph", "I");
         },
         output: batch(["unrelated private text", ...observed]), extra: {Game}

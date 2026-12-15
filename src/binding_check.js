@@ -25,7 +25,7 @@ function checkExistingJumpKeys(row, layer, state, report) {
 
     queryJump(row, initial, false, function () { return pair() === initial; }, function (reason, keys) {
         if (keys && pair() === initial && !bindings(row).keys.some(Boolean)) {
-            var used = nativeKeys();
+            var used = nativeKeys().used;
             if (keys.some(function (key) { return used[key]; })) reason = "native-conflict";
             else {
                 // Only populate the existing session labels. No bind, unbind
@@ -77,16 +77,6 @@ function checkJumpRemoval(row, opening, getDraft, confirm, activeDialog, commit)
 }
 
 function queryJump(row, initial, removing, valid, done) {
-    function keyName(value) {
-        var key = value.toLowerCase();
-        var scan = /^scancode(\d+)$/.exec(key);
-        if (scan) {
-            var n = Number(scan[1]);
-            key = n === 42 ? "backspace" : n === 44 ? "space" : "abcdefghijklmnopqrstuvwxyz1234567890".charAt(n - 4);
-        }
-        return allowed(key) ? key : "";
-    }
-
     var sources = jumpSources(row, initial, keyName);
     var targets = sources.targets;
     var paths = targets.map(function (p) { return p.id || "panel"; }).join(",") || "-";

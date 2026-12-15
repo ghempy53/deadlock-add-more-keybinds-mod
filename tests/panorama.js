@@ -158,7 +158,7 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
                 queue.sort((a, b) => a.when - b.when);
             },
             Localize: token => token === "#Citadel_KeybindConflict" ? "Binding conflict:" :
-                token === "#UI_Backspace" ? "BACKSPACE" : "Saut",
+                token === "#UI_Backspace" ? "BACKSPACE" : token === "#UI_Spacebar" ? "SPACE" : "Saut",
             CreatePanel: (type, parent, id) => new Panel(id || type, parent),
             DispatchEvent(event, target, index) {
                 if (event === "CitadelConCommand") commands.push(target);

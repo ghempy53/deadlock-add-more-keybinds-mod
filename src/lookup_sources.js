@@ -133,12 +133,8 @@ function jumpSources(row, initial, keyName) {
 
     function config(path, name, reply) {
         try {
-            var data = $.LoadKeyValuesFile(path);
-            var wrapper = data && Object.getOwnPropertyDescriptor(data, "config");
-            var header = wrapper ? wrapper.value : data;
-            var table = header && Object.getOwnPropertyDescriptor(header, "bindings");
-            var map = table && table.value;
-            if (!map || typeof map !== "object" || Array.isArray(map)) {
+            var map = bindingTable(path);
+            if (!map) {
                 notes.push(name + "=no-map");
                 return;
             }

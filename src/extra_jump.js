@@ -8,23 +8,75 @@
     var beforeSave = "amk_jump_before_save";
     var slots = [3, 4];
     var mouse = {
+        MouseButton1: "mouse1", MouseButton2: "mouse2",
         MouseButton3: "mouse3", MouseButton4: "mouse4", MouseButton5: "mouse5",
         MouseWheelUp: "mwheelup", MouseWheelDown: "mwheeldown"
     };
 
     function find(id) { return panel.FindChildTraverse(id); }
     function allowed(key) {
-        return typeof key === "string" && (/^[a-z0-9]$/.test(key) || key === "space" || key === "backspace" ||
-            Object.values(mouse).indexOf(key) !== -1);
+        return typeof key === "string" && /^(?:[a-z0-9]|space|backspace|mouse[345]|mwheelup|mwheeldown)$/.test(key);
     }
     function compact(keys) {
         var values = keys.filter(function (key, i) { return allowed(key) && keys.indexOf(key) === i; });
         return [values[0] || "", values[1] || ""];
     }
 
-    function backspaceLabel() {
-        var label = $.Localize("#UI_Backspace");
-        return label && label.charAt(0) !== "#" ? label.trim() : "BACKSPACE";
+    function keyLabel(key) {
+        if (key !== "space" && key !== "backspace") return key.toUpperCase();
+        var label = $.Localize(key === "space" ? "#UI_Spacebar" : "#UI_Backspace");
+        return label && label.charAt(0) !== "#" ? label.trim() : key.toUpperCase();
+    }
+
+    // Only explicit key names can reach bind/unbind. This normalization is
+    // shared with the experimental reader, including SDL's number-row order.
+    function keyName(value) {
+        var key = value.toLowerCase();
+        var scan = /^scancode(\d+)$/.exec(key);
+        if (scan) {
+            var n = Number(scan[1]);
+            key = n === 42 ? "backspace" : n === 44 ? "space" : "abcdefghijklmnopqrstuvwxyz1234567890".charAt(n - 4);
+        }
+        if (key === "spacebar") key = "space";
+        return allowed(key) ? key : "";
+    }
+
+    function bindingTable(path) {
+        var data = $.LoadKeyValuesFile(path);
+        var wrapper = data && Object.getOwnPropertyDescriptor(data, "config");
+        var header = wrapper ? wrapper.value : data;
+        var table = header && Object.getOwnPropertyDescriptor(header, "bindings");
+        var map = table && table.value;
+        return map && typeof map === "object" && !Array.isArray(map) ? map : null;
+    }
+
+    // A saved mapping can warn of another command, never prove a key is
+    // free. Do not print commands, invoke getters or copy command arguments.
+    function checkSavedOwners(keys, owners) {
+        if (typeof $.LoadKeyValuesFile !== "function") return;
+        ["cfg/user_keys.vcfg", "cfg/user_keys_0_slot0.vcfg"].forEach(function (path) {
+            try {
+                var map = bindingTable(path);
+                if (!map) return;
+                Object.keys(map).forEach(function (raw) {
+                    // Native fields can also accept keys like F2. Compare
+                    // exact names without expanding the command allowlist.
+                    var key = keyName(raw) || raw.toLowerCase();
+                    if (!key || key === "?" || keys.indexOf(key) < 0) return;
+                    var d = Object.getOwnPropertyDescriptor(map, raw);
+                    if (!d || typeof d.value !== "string") return;
+                    var command = d.value.trim();
+                    if (!command) return;
+                    if (command.toLowerCase() === "+in_mantle") {
+                        if (!owners[key]) owners[key] = { jump: true };
+                    } else {
+                        // A compound command or alias is occupied too.
+                        var name = /^[+-]in_[a-z0-9_]{1,48}$/i.test(command) ? command : "Console binding";
+                        owners[key] = { name: name };
+                    }
+                });
+            } catch (_) {} // No reader on the PR 19 Windows build.
+        });
     }
 
     // Read only the main key, never the modifier or a previous, hidden label.
@@ -43,7 +95,8 @@
             return icon && !icon.BHasClass("UnboundKeyboardGlyph") ? "?" : "";
         }
         var key = letter.text.trim().toLowerCase();
-        if (key.length > 1 && key === backspaceLabel().toLowerCase()) return "backspace";
+        if (key.length > 1 && key === keyLabel("backspace").toLowerCase()) return "backspace";
+        if (key.length > 1 && key === keyLabel("space").toLowerCase()) return "space";
         return key === "spacebar" ? "space" : key;
     }
 
@@ -149,7 +202,7 @@
                 text.AddClass("KeyboardKeyGlyphContainer");
                 $.CreatePanel("Label", text, "KeyboardLetter");
             }
-            text.FindChild("KeyboardLetter").text = key === "backspace" ? backspaceLabel() : key.toUpperCase();
+            text.FindChild("KeyboardLetter").text = keyLabel(key);
             text.visible = true;
         }
     }
@@ -252,19 +305,62 @@
             (title && text === title.text) || /^jump(\s*\/\s*mantle)?$/i.test(text));
     }
 
-    // Always check the actual settings row, never the temporary recorder.
-    function nativeKeys(except) {
-        var used = {};
-        var settings = root.FindChildTraverse("SettingsBody");
-        if (settings) settings.FindChildrenWithClassTraverse("BindingRow").forEach(function (row) {
-            if (row === except) return;
-            used[read(row.FindChildTraverse("keyboardMainGlyph"))] = true;
-            if (row.BHasClass("hasSecondaryBinding")) used[read(row.FindChildTraverse("keyboardSecondaryGlyph"))] = true;
-        });
-        return used;
+    // Both stock action labels can contain formatting or an unresolved
+    // dialog variable. Copy only the rendered name into our plain-text label.
+    function actionName(label) {
+        var text = label && label.text;
+        if (!text) return "";
+        text = text.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+        return /^#|\{[^}]*\}/.test(text) ? "" : text;
     }
 
-    function save(row, opening, draft) {
+    // Some shortcuts are scoped to a different input context. Keep those
+    // owners for native rejections, but don't create a gameplay conflict
+    // just because the same key is used in the shop or while spectating.
+    function separateContext(id) {
+        return /^Shop(?:PurchaseSearchMatch|FocusSearch|BrowseBuilds|TierUp|TierDown)Binder$/.test(id) ||
+            /^ShopTab(?:Build|Recommended|AllItems|Weapon|Spirit|Vitality)Binder$/.test(id) ||
+            /^(?:ToggleSpectator\w+Binder|SpectatorFOWTeam\w+|SpectatorPlayer\d+Binder|ToggleFreeCursor)$/.test(id) ||
+            /^ToggleReplay(?:IncreaseSpeedBinder|DecreaseSpeedBinder|TogglePause)$/.test(id);
+    }
+
+    function nativeKeys(except) {
+        var used = Object.create(null);
+        var shared = Object.create(null);
+        var settings = root.FindChildTraverse("SettingsBody");
+        function scan(row) {
+            if (row === except) return;
+            var target = separateContext(row.id) ? shared : used;
+            function include(key) {
+                if (!key || key === "?") return;
+                // Keep the key occupied even if the localized label isn't ready.
+                var names = target[key] || (target[key] = []);
+                var name = actionName(row.FindChildTraverse("title"));
+                if (name && names.indexOf(name) < 0) names.push(name);
+            }
+            if (row.BHasClass("hasPrimaryBinding")) include(read(row.FindChildTraverse("keyboardMainGlyph")));
+            if (row.BHasClass("hasSecondaryBinding")) include(read(row.FindChildTraverse("keyboardSecondaryGlyph")));
+            // Include assigned extensions on any other row using this template.
+            row.FindChildrenWithClassTraverse("AMKBound").forEach(function (group) {
+                var icon = group.FindChildTraverse("AMKMouse");
+                var text = group.FindChildTraverse("AMKText");
+                if (icon && icon.visible) include(read(icon));
+                else if (text && text.visible) include(read(text));
+            });
+        }
+        if (settings) {
+            settings.FindChildrenWithClassTraverse("BindingRow").forEach(scan);
+            // Quick pings use a distinct control. Some are collapsed until
+            // previous pings are assigned. The AltCast row has no id at all.
+            for (var i = 1; i <= 12; ++i) {
+                var ping = settings.FindChildTraverse("ChatWheelOption" + i);
+                if (ping && !ping.BHasClass("BindingRow")) scan(ping);
+            }
+        }
+        return { used: used, shared: shared };
+    }
+
+    function save(row, opening, draft, owners) {
         var initial = opening.keys;
         var current = bindings(row);
         if (current.observed !== opening.observed || current.keys.join("|") !== initial.join("|")) {
@@ -277,7 +373,9 @@
                 if (allowed(key) && initial.indexOf(key) < 0) $.DispatchEvent("CitadelConCommand", 'bind "' + key + '" "+in_mantle"');
             });
             initial.forEach(function (key) {
-                if (allowed(key) && draft.indexOf(key) < 0) $.DispatchEvent("CitadelConCommand", 'unbind "' + key + '"');
+                if (allowed(key) && draft.indexOf(key) < 0 && (!owners[key] || owners[key].jump)) {
+                    $.DispatchEvent("CitadelConCommand", 'unbind "' + key + '"');
+                }
             });
         } catch (error) {
             $.Msg("[Jump] Binding request failed. " + error);
@@ -315,7 +413,10 @@
         var blocked = ["", ""];
         // A native conflict can identify an occupied key outside the visible
         // Settings rows. Retyping that key must not bypass the rejection.
-        var denied = {};
+        var denied = Object.create(null);
+        // Never forget a positive conflict during this dialog just because
+        // the next lookup times out or a different snapshot lacks the key.
+        var owners = Object.create(null);
         var warnings = slots.map(function (slot) {
             return find("AMKBinding" + slot).FindChildrenWithClassTraverse("AMKConflict")[0];
         });
@@ -325,6 +426,19 @@
         // their hidden native glyphs are temporary recorders, never a fifth key.
         var copies = layer ? [find("AMKDisplay1"), find("AMKDisplay2")] :
             [find("AMKPrimary"), find("AMKSecondary")];
+        function warningText(names) {
+            return $.Localize("#Citadel_KeybindConflict") + (names.length ? "\n" + names.join("\n") : "");
+        }
+        function originalWarning(r, text) {
+            if (text && !r.warning) {
+                r.warning = $.CreatePanel("Label", r.group, "AMKOwner");
+                r.warning.AddClass("AMKConflict");
+            }
+            if (r.warning) {
+                r.warning.text = text;
+                r.warning.SetHasClass("AMKShowOwner", !!text);
+            }
+        }
         function draw() {
             var pair = recording ? original : [read(primary), read(secondary)];
             var keys = pair.concat(draft.map(function (key, i) {
@@ -335,21 +449,49 @@
                 return !!key && key !== "?" && keys.indexOf(key) !== keys.lastIndexOf(key);
             });
             var duplicate = duplicates.some(Boolean);
+            var rows = nativeKeys(row);
+            checkSavedOwners(keys.concat(opening.keys), owners);
+            function external(key, native) {
+                // Preserve existing shared defaults such as Space on both
+                // Jump and Zipline. Duplicates within Jump are checked above.
+                if (!key || key === "?" || (native && original.indexOf(key) >= 0)) return null;
+                var refusal = denied[key];
+                var names = rows.used[key];
+                if (refusal && refusal.name) names = [refusal.name];
+                else if (refusal && !names) names = rows.shared[key] || [];
+                else if (!native && original.indexOf(key) >= 0 && !refusal) names = null;
+                var command = owners[key];
+                if (command && (!command.jump || native)) {
+                    var name = command.jump ? $.Localize("#citadel_keybind_mantle") : command.name;
+                    if (!names || names.indexOf(name) < 0) names = (names || []).concat(name);
+                }
+                return names;
+            }
+            var blockedOriginal = false;
             var caps = recording ? copies : [primary, secondary];
             caps.forEach(function (cap, n) {
-                cap.SetHasClass("AMKConflictKey", duplicates[n] || (!recording && occupied(recorders[n])));
+                var recorder = recorders[n];
+                var stock = !recording && occupied(recorder);
+                var names = !recording && external(pair[n], true);
+                // Keep the native owner's label and Bind Anyway behavior
+                // when the game is already handling this Settings conflict.
+                var supplement = names && (!stock || owners[pair[n]]);
+                if (supplement) blockedOriginal = true;
+                if (recorder) originalWarning(recorder, supplement ? warningText(names) : "");
+                cap.SetHasClass("AMKConflictKey", !!(duplicates[n] || stock || supplement));
             });
 
-            var used = nativeKeys(recording ? null : row);
             var valid = !duplicate;
             slots.forEach(function (slot, i) {
                 var key = keys[i + 2];
-                var conflict = duplicates[i + 2] || (!!key && (!!used[key] || !!denied[key]));
+                var names = external(key, false);
+                var conflict = duplicates[i + 2] || !!names;
                 var unsupported = blocked[i] === "unsupported";
                 var group = find("AMKBinding" + slot);
                 if (conflict || blocked[i]) valid = false;
-                if (warnings[i] && (conflict || blocked[i])) {
-                    warnings[i].text = unsupported ? "Unsupported key" : $.Localize("#Citadel_KeybindConflict");
+                if (warnings[i]) {
+                    warnings[i].text = unsupported ? "Unsupported key" :
+                        (conflict || blocked[i] ? warningText(names || []) : "");
                 }
                 group.SetHasClass("AlreadyBound", conflict || blocked[i] === "conflict");
                 group.SetHasClass("AMKUnsupported", unsupported);
@@ -362,8 +504,8 @@
             confirm.enabled = recording && valid && !capture && draft.join("|") !== opening.keys.join("|");
             // Show the existing disabled Confirm while a native draft collides.
             // Never force the game's own button enabled when a duplicate clears.
-            dialog.SetHasClass("AMKDuplicate", !recording && duplicate);
-            return duplicate;
+            dialog.SetHasClass("AMKDuplicate", !recording && (duplicate || blockedOriginal));
+            return duplicate || blockedOriginal;
         }
 
         // Only the first two indices exist in the game. Disable the stock save
@@ -514,7 +656,8 @@
 
         var recorders = layer ? [] : [primary, secondary].map(function (glyph, n) {
             var id = n ? "SecondaryBinding" : "PrimaryBinding";
-            return { glyph: glyph, field: find(id), group: find(id + "Container") };
+            return { glyph: glyph, field: find(id), group: find(id + "Container"),
+                dupe: n ? "SecondaryDupeDisplayGlyph" : "PrimaryDupeDisplayGlyph" };
         });
 
         function active(r) {
@@ -527,6 +670,28 @@
 
         function occupied(r) {
             return r.group.BHasClass("AlreadyBound") || r.field.BHasClass("AlreadyBound");
+        }
+
+        function dupeKey(r) {
+            return read(r.group.FindChildTraverse(r.dupe));
+        }
+
+        function rejectKey(r, key) {
+            var refusal = denied[key] = { name: "" };
+            // ExistingBinding is repeated in the two native groups and may
+            // populate after the key. Only take a label for this exact key.
+            function details(attempt) {
+                if (!activeDialog() || denied[key] !== refusal || !occupied(r) ||
+                        (attempt && draft.indexOf(key) < 0)) return;
+                if (dupeKey(r) === key) refusal.name = actionName(r.group.FindChildTraverse("ExistingBinding"));
+                if (refusal.name) {
+                    if (attempt) draw();
+                } else if (attempt < 5) {
+                    $.Schedule(1 / 30, function () { details(attempt + 1); });
+                }
+            }
+            details(0);
+            takeKey(key);
         }
 
         // Valve owns both original drafts and their validation. Track changes
@@ -587,7 +752,8 @@
             var slot = slots[i];
             var correcting = blocked[i] === "conflict" || find("AMKDisplay" + slot).BHasClass("AMKConflictKey");
             if (layer || correcting) return focusEntry(i);
-            var rejected, bound;
+            var rejected, bound, previousDupe;
+            var conflictIndex = -1;
             var conflictFrames = 0;
             var pendingKey = "";
             var lastActive = -1;
@@ -618,8 +784,13 @@
                     return;
                 }
                 var changed = current.findIndex(Boolean);
-                var failed = recorders.some(function (r, n) { return !rejected[n] && invalid(r); });
-                var conflict = conflictFrames > 0 || recorders.some(function (r, n) { return !bound[n] && occupied(r); });
+                // A late rejection on the old recorder must not blacklist
+                // whatever the currently selected field happens to capture.
+                var index = changed >= 0 ? changed : request.recorder;
+                var fieldState = recorders[index];
+                var failed = fieldState && !rejected[index] && invalid(fieldState);
+                if (fieldState && !bound[index] && occupied(fieldState)) conflictIndex = index;
+                var conflict = index >= 0 && conflictIndex === index;
                 // The native warning and its glyph can land on different
                 // frames. Give an occupied field time to supply a new glyph
                 // and check a new glyph once more before accepting it.
@@ -632,14 +803,20 @@
                 if (failed || conflict || changed >= 0) {
                     var r = recorders[changed];
                     var key = current[changed];
+                    if (!r && conflict) {
+                        var other = dupeKey(fieldState);
+                        if (allowed(other) && other !== previousDupe[index]) {
+                            r = fieldState;
+                            key = other;
+                        }
+                    }
                     if (failed || (r && (invalid(r) || !allowed(key)))) {
                         blocked[i] = "unsupported";
                         $.Msg("[Jump] Deadlock rejected an unsupported key for slot " + slot + ".");
                     } else if (conflict || (r && occupied(r))) {
                         $.Msg("[Jump] Deadlock found a conflict for slot " + slot + ".");
                         if (r && allowed(key)) {
-                            denied[key] = true;
-                            return takeKey(key);
+                            return rejectKey(r, key);
                         }
                         blocked[i] = "conflict";
                     } else {
@@ -686,6 +863,7 @@
             prepareRecorder(request, function () {
                 rejected = recorders.map(invalid);
                 bound = recorders.map(occupied);
+                previousDupe = recorders.map(dupeKey);
                 $.Schedule(0, function () { sample(0); });
             });
         }
@@ -705,7 +883,7 @@
             draw();
             if (!confirm.enabled) return;
             confirm.enabled = false;
-            if (!save(row, opening, draft)) return;
+            if (!save(row, opening, draft, owners)) return;
             opening.keys = draft.slice();
             if (layer) return dismiss();
             // Same dismissal as Cancel. Never commit the native recording.
