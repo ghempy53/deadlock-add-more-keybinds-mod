@@ -60,7 +60,9 @@ def patch(name):
     extras = "".join(field.substitute(slot=n) for n in (3, 4))
     if name == "popup_settings":
         marker = '<CitadelSettingsKeyBinder id="MantleBinder" bind="Mantle" />'
-        xml = insert_after(xml, marker, extras)
+        xml = insert_after(xml, marker, extras +
+                           '<Panel id="AMKAdd" hittestchildren="false">'
+                           '<Label class="ExpandSecondary" text="+" /></Panel>')
     else:
         # Append two fields to BindingsContainer, before the existing footer.
         marker = '\n\t\t\t</Panel>\n\t\t\t<Panel class="HR1px"'
@@ -76,16 +78,9 @@ def patch(name):
                            '<CitadelButton id="AMKConfirm" class="Medium Fill CTA" '
                            'text="#citadel_keybind_popup_confirm" />')
 
-    # Snippets instantiate only the requested native keycap at runtime.
-    keys = list(string.ascii_lowercase + string.digits)
-    keys += ["space", "mouse3", "mouse4", "mouse5", "mwheelup", "mwheeldown"]
-    snippets = "\n".join(
-        f'<snippet name="AMK_{key}"><CitadelKeyboardGlyph class="light customBinding" '
-        f'buttoncode="{key.upper()}" /></snippet>' for key in keys
-    )
-    xml = insert_after(xml, "<snippets>", snippets) if "<snippets>" in xml else insert_after(
-        xml, "</styles>", f"<snippets>{snippets}</snippets>"
-    )
+    # Use the game's keyboard and mouse keycap styles for our display panels.
+    xml = insert_after(xml, '<include src="s2r://panorama/styles/citadel_base_styles.vcss" />',
+                       '<include src="s2r://panorama/styles/citadel_ui_keyboard_glyph.vcss" />')
     xml = xml.replace("</styles>", f'<include src="s2r://{STYLE}.vcss" />\n</styles>')
     return insert_after(xml, "</styles>", f'<scripts><include src="s2r://{SCRIPT}.vjs" /></scripts>')
 
