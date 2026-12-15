@@ -88,6 +88,12 @@ The supplied `user_keys.vcfg` lists I and L under `config.bindings`, each mapped
 
 In an offline simulation, the PR #7 reader returned both keys when given that binding structure. On Windows, PR #7 reported that Settings lacked the KeyValues reader. The simulation checks parsing only.
 
+## Windows test after PR #14
+
+The experimental package launched, but Jump still showed only Space and J. Settings found no console panels. The unhandled `AddQueuedConsoleText` listener fired four times. Neither `JSConsoleOutput` nor `PostConsoleText` fired. The lookup ended with `no-reply` because the script never recognized its opening marker.
+
+The count alone cannot identify what the four callbacks carried. The reported methods ending in `LayoutFile` find UI panels. They do not read saved key bindings. The [next experiment](build.md#automatic-lookup-experiment) checks whether Settings receives readable text.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).
