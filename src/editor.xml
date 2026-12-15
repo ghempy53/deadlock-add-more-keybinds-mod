@@ -1,12 +1,13 @@
 <Panel class="ColGap AMKExtra" />
 <Panel id="AMKBinding$slot" class="Binding AMKExtra">
     <Panel class="BindingRow LeftRightFlow">
-        <Panel id="AMKField$slot" class="InputField" acceptsinput="true">
+        <Panel id="AMKField$slot" class="InputField" hittestchildren="false" onactivate="IfHasClassEvent(AMKArmed, CitadelCaptureBinding(0))">
             <Panel class="Background" />
             <Panel class="Border" />
-            <Panel id="AMKDisplay$slot" class="AMKCap"><Label class="ExpandSecondary" text="+" /></Panel>
+            <Panel id="AMKDisplay$slot" class="AMKCap">
+                <Label id="AMKPlus$slot" class="ExpandSecondary" text="+" />
+            </Panel>
             <Panel class="KeybinderCursor" />
-            <TextEntry id="AMKInput$slot" class="AMKCapture" acceptsfocus="true" acceptsinput="true" focusonmousedown="true" hittest="true" />
         </Panel>
         <Panel class="ButtonWrapper">
             <CitadelButton id="AMKClear$slot" class="Medium" imagesrc="s2r://panorama/images/icons/delete_trash.vsvg" onmouseover="UIShowTextTooltipStyled( #citadel_settings_clear_keybind_tooltip , SettingsMenuTooltip)" onmouseout="UIHideTextTooltip()" />

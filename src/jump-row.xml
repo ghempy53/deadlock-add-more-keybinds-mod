@@ -1,8 +1,6 @@
-<Panel id="AMKSlot$slot" class="AMKSlot LeftRightFlow">
-    <Label class="AMKOr" hittest="false" text="#citadel_settings_keybind_conjunction_or" />
-    <Button id="AMKKey$slot" class="AMKCap Empty" acceptsinput="true" hittest="true" hittestchildren="false">
-        <Label class="ExpandSecondary" text="+" />
+<Panel id="AMKSlot$slot" class="AMKSlot LeftRightFlow" hittest="false" hittestchildren="false">
+    <Label class="AMKOr" text="#citadel_settings_keybind_conjunction_or" />
+    <Panel id="AMKKey$slot" class="AMKCap">
         <Panel class="InputField"><Panel class="Background" /><Panel class="Border" /></Panel>
-    </Button>
-    <TextEntry id="AMKInline$slot" class="AMKInline" acceptsfocus="true" acceptsinput="true" focusonmousedown="true" />
+    </Panel>
 </Panel>

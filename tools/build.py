@@ -67,6 +67,14 @@ def patch(name):
         if xml.count(marker) != 1:
             raise ValueError("Cannot locate the end of BindingsContainer")
         xml = xml.replace(marker, "\n" + extras + marker)
+        # The original keys stay visible while the native draft records
+        # an extra key. Only the separate Confirm can save an extra edit.
+        for field_name in ("Primary", "Secondary"):
+            xml = insert_after(xml, f'<CitadelKeyboardGlyph id="{field_name}DisplayGlyph" />',
+                               f'<Panel id="AMK{field_name}" class="AMKCap AMKOriginal" hittest="false" />')
+        xml = insert_after(xml, 'onactivate="CitadelConfirmKeyBind()" />',
+                           '<CitadelButton id="AMKConfirm" class="Medium Fill CTA" '
+                           'text="#citadel_keybind_popup_confirm" />')
 
     # Snippets instantiate only the requested native keycap at runtime.
     keys = list(string.ascii_lowercase + string.digits)
