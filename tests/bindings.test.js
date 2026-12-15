@@ -45,12 +45,23 @@ test("multi-key Jump prompt can fill both editors on first open without a comman
     assert.deepEqual([...u.commands, ...u.nativeSaves, ...u.clearedDrafts], []);
 });
 
-test("the PR 12 two-key result never guesses I and L or imports unrelated text", () => {
+test("the PR 13 two-key prompts leave unseen console bindings untouched on every entry path", () => {
     const u = ui("", "J", bothPrompts(["SPACE", "J"], ["SPACE", "J"]));
     u.row.handlers.onmouseover();
-    assert.match(u.messages.at(-1), /collapsed=2\[space,j\] multi=2\[space,j\] extras=-/);
-    assert.deepEqual([u.clickPlus().face(3), u.rowEditor.face(4)], [undefined, undefined]);
-    assert.deepEqual(u.commands, []);
+    assert.equal(u.messages.at(-1), "[Jump] Keys row=space,j collapsed=2[space,j] multi=2[space,j] extras=-");
+    for (const control of [u.primary, u.secondary]) {
+        const native = control.handlers.onactivate();
+        assert.deepEqual([native.face(3), native.face(4)], [undefined, undefined]);
+        native.click("CancelBinding");
+        u.tick();
+    }
+    const draft = u.clickPlus();
+    assert.deepEqual([draft.face(3), draft.face(4)], [undefined, undefined]);
+    assert.equal(draft.find("AMKReset").enabled, false);
+    draft.click("AMKCancel");
+    u.tick();
+    assert.equal(u.root.GetAttributeString("amk_jump_keys"), "");
+    assert.deepEqual([...u.commands, ...u.nativeSaves, ...u.clearedDrafts], []);
 });
 
 test("ambiguous observations cannot create removable keys or log arbitrary label text", () => {

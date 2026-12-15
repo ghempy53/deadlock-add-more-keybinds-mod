@@ -1,5 +1,6 @@
 """Patch the two stock settings layouts and round-trip the Jump VPK."""
 
+import argparse
 import hashlib
 import os
 from pathlib import Path
@@ -7,6 +8,7 @@ import shutil
 import string
 import subprocess
 import tempfile
+import textwrap
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -123,7 +125,28 @@ def verify_editor(settings, native):
             raise ValueError(f"Unexpected Jump editor button for {stock_id}")
 
 
-def verify(archive, expected):
+def script_source(binding_check=False):
+    code = (SOURCE / "extra_jump.js").read_text(encoding="utf-8")
+    if binding_check:
+        # The normal script stays byte-identical. In the experiment, share
+        # the lookup between the row and both editors' existing Confirm path.
+        check = (SOURCE / "binding_check.js").read_text(encoding="utf-8")
+        code = insert_after(code, "    var slots = [3, 4];", textwrap.indent(check, " " * 4))
+        code = insert_after(code, "            refreshRow(state.keys);",
+                            "            checkExistingJumpKeys(row, layer, state, report);")
+        click = '        confirm.SetPanelEvent("onactivate", function () {'
+        if code.count(click) != 1:
+            raise ValueError("Unexpected Jump confirmation handler")
+        start = code.index(click)
+        end = code.index("\n        });", start)
+        body = code[start + len(click):end]
+        code = (code[:start] + "        function commitJump() {" + body + "\n        }\n" + click +
+                "\n            checkJumpRemoval(row, opening, draft, confirm, activeDialog, commitJump);" +
+                code[end:])
+    return code.encode()
+
+
+def verify(archive, expected, code):
     def decompile(path):
         return run("panorama", "decompile", "--archive", archive, path)
 
@@ -154,7 +177,6 @@ def verify(archive, expected):
                                     "Panel[@id='AMKAddFace'][@hittest='false']/Label")
             if len(labels) != 1 or labels[0].get("class") != "ExpandSecondary" or labels[0].get("text") != "+":
                 raise ValueError("Expected one stock plus label on the Jump add button")
-    code = (SOURCE / "extra_jump.js").read_bytes()
     if decompile(SCRIPT + ".vjs_c").rstrip(b"\n") != code.rstrip(b"\n"):
         raise ValueError("JavaScript changed during compilation")
     css = decompile(STYLE + ".vcss_c")
@@ -164,10 +186,15 @@ def verify(archive, expected):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--binding-check", action="store_true", help="Build the separate Jump lookup experiment")
+    args = parser.parse_args()
+    dest = ROOT / "add-more-keybinds-jump-check.vpk" if args.binding_check else DEST
     BUILD.mkdir(exist_ok=True)
     if run("version").decode().split()[-1] != "v0.1.150":
         raise ValueError("Use Modlock v0.1.150 to reproduce this build")
-    subprocess.run(["node", "--check", SOURCE / "extra_jump.js"], check=True)
+    code = script_source(args.binding_check)
+    subprocess.run(["node", "--check"], input=code, check=True)
     layouts = {name: patch(name) for name in LAYOUTS}
     with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
         stage = Path(tmp) / "extra_jump"
@@ -178,12 +205,12 @@ def main():
         for path in [SCRIPT + ".js", STYLE + ".css"]:
             target = stage / path
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes((SOURCE / target.name).read_bytes())
-        archive = Path(tmp) / DEST.name
+            target.write_bytes(code if path == SCRIPT + ".js" else (SOURCE / target.name).read_bytes())
+        archive = Path(tmp) / dest.name
         run("panorama", "compile", "-o", archive, stage)
-        verify(archive, layouts)
-        archive.replace(DEST)
-        print(hashlib.sha256(DEST.read_bytes()).hexdigest(), DEST.name)
+        verify(archive, layouts, code)
+        archive.replace(dest)
+        print(hashlib.sha256(dest.read_bytes()).hexdigest(), dest.name)
 
 
 if __name__ == "__main__":

@@ -78,8 +78,18 @@ Opening through **+** and entering L in both extra fields showed two red warning
 
 The next test is to repeat the second-key route, replace the second L with I, then Cancel. Check that the original pair stays visible throughout and that no old keycap shows under the cursor. Automatic detection and a real save remain separate checks.
 
+## Windows test after PR #13
+
+Opening Jump through J and entering L twice marked fields 3 and 4 as conflicting. Field 2 no longer flashed red. The old keycap disappeared during capture.
+
+The Jump row and both Mantle prompts each reported exactly two keys, Space and J. Neither prompt supplied I or L to the script. The earlier console lookup and gameplay test confirmed both extra keys still triggered Jump.
+
+The supplied `user_keys.vcfg` lists I and L under `config.bindings`, each mapped to `+in_mantle`. It contains no Space or J entry and no slot numbers. Its 95 bytes match the size in the Steam save log. The file alone cannot establish which command wins when a native setting also uses a key, as the Toggle Crouch test showed.
+
+In an offline simulation, the PR #7 reader returned both keys when given that binding structure. On Windows, PR #7 reported that Settings lacked the KeyValues reader. The simulation checks parsing only.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).
 
-One restart confirmed persistence on this setup. The test didn't establish which configuration file saved the bindings, whether an autoexec was involved, or how Steam Cloud handles them. Other actions, per-hero overrides and the [mod's interface](usage.md#verify-that-the-editor-works) still need separate testing.
+The next step is to find a read-only way for Settings to retrieve existing console bindings on first open. Test it before any edits, with an empty session cache. The row and both editors should show the same four keys without sending a bind or unbind command. Other actions, per-hero overrides and saving from the [mod's interface](usage.md#verify-that-the-editor-works) still need separate testing.
