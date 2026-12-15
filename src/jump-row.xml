@@ -1,0 +1,15 @@
+<PopupSettingsSettingsRow id="AMKJumpRow">
+    <Label class="SettingLabel AlignVerticalCenter" text="Jump · Extra keys" searchable="true" />
+    <Panel id="AMKJumpStrip">
+        <Button id="AMKSlot3" class="AMKSlot">
+            <Label class="AMKIndex" text="3" />
+            <Label id="AMKValue3" class="AMKValue" text="+" />
+        </Button>
+        <Label class="AMKOr" text="or" />
+        <Button id="AMKSlot4" class="AMKSlot">
+            <Label class="AMKIndex" text="4" />
+            <Label id="AMKValue4" class="AMKValue" text="+" />
+        </Button>
+        <Label id="AMKStatus" text="Global · Session labels" />
+    </Panel>
+</PopupSettingsSettingsRow>
