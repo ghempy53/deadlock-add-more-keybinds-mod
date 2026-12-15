@@ -1,0 +1,7 @@
+<snippet name="AMKBindingFormats">
+    <Panel hittest="false" hittestchildren="false">
+        <Label id="AMKXmlNative" html="true" text="{g:citadel_binding:&apos;Mantle&apos;}" />
+        <Label id="AMKXmlCommand" html="true" text="{g:citadel_binding:&apos;+in_mantle&apos;}" />
+        <Label id="AMKXmlControl" html="true" text="{g:citadel_binding:&apos;+amk_unassigned_control&apos;}" />
+    </Panel>
+</snippet>

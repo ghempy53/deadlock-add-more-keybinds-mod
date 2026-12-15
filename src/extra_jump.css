@@ -88,8 +88,10 @@
     transition-duration: 0.2s;
 }
 .AMKSlot .KeyboardKeyGlyphContainer Label {
-    padding-left: 16px;
-    padding-right: 16px;
+    /* The stock glyph's vertical inset plus Settings' wider side padding. */
+    padding: 4px 16px 2px 16px;
+    font-family: block;
+    font-size: 16px;
     color: offBlack;
     transition-property: color;
     transition-duration: 0.2s;
@@ -98,6 +100,11 @@
 .SettingsRow:hover #MantleBinder .AMKSlot .KeyboardKeyGlyphContainer Label { color: brandGreen; }
 .SettingsRow:hover .AMKSlot .MouseGlyphBackground { background-color: none; }
 .SettingsRow:hover .AMKSlot .MouseButtonGlyph { wash-color: brandGreen; }
+.SettingsRow:hover .AMKSlot .MouseButton3 { background-image: url("s2r://panorama/images/glyphs/mouse3_dark.vsvg"); }
+.SettingsRow:hover .AMKSlot .MouseButton4 { background-image: url("s2r://panorama/images/glyphs/mouse4_dark.vsvg"); }
+.SettingsRow:hover .AMKSlot .MouseButton5 { background-image: url("s2r://panorama/images/glyphs/mouse5_dark.vsvg"); }
+.SettingsRow:hover .AMKSlot .MouseWheelUp { background-image: url("s2r://panorama/images/glyphs/mousewheelup_dark.vsvg"); }
+.SettingsRow:hover .AMKSlot .MouseWheelDown { background-image: url("s2r://panorama/images/glyphs/mousewheeldown_dark.vsvg"); }
 
 /* Only the native Jump dialog needs room for four fields. */
 #BindingsContainer .AMKExtra, .AMKConflict { visibility: collapse; }

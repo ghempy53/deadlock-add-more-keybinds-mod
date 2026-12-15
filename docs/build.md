@@ -14,6 +14,7 @@ The build downloads the pinned [settings layout](https://github.com/SteamTrackin
 ## How it works
 
 - The [stock row](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/settings_keybinder.xml) hides its add control when both original keys are assigned. The extra plus shares the second key's container, after any assigned extra keys. It appears on hover while an extra slot is free.
+- Settings creates the keyboard and mouse panels in `src/jump-row.xml` before moving each group into the binder. Settings imports the glyph stylesheet. The binder has its own style includes. For the native pair the mod applies the stock gray housing color to custom glyphs at rest and releases that override when the row is highlighted. The game retains its `customBinding` markers.
 - Clicking **+** or an assigned extra key opens `src/row-editor.xml` directly inside Settings. The editor sits outside the scrolling settings body so it cannot stretch the row. It uses the same field template as the native dialog. The script checks keyboard focus before showing a cursor and reads letters, digits, Space and Backspace from a text entry. The original dialog handles mouse input.
 - `src/editor.xml` adds two fields to Bind Hotkey. The script reuses whichever native field is already listening or requests the [game's capture event](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L76). It watches both native keys for a changed value. A lost cursor alone cannot copy a stale key. The display uses the game's [keycap structure](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/citadel_ui_keyboard_glyph.xml) and stylesheet with explicit text or mouse icons.
 - A mouse press on an extra field offers focus to the text entry. If the native listener releases before activation, the mod leaves both original drafts in place. Clicking a stock field gives control back to the game. A pending native edit always prevents borrowing the pair.
@@ -45,7 +46,7 @@ Only confirming a changed extra binding sends a command to the game. The script 
 
 ## Automatic lookup experiment
 
-`python3 tools/build.py --binding-check` builds **add-more-keybinds-jump-check.vpk** separately. Only its Settings JavaScript changes. The stock Settings layout starts hidden. The check waits for `SettingsPopupVisible` or a Jump hover, then asks for `key_findbinding +in_mantle` between unique echo markers. It tries the Panorama `JSConsoleOutput` event and existing console panels reachable from Settings, in addition to the two unhandled events tried in PR #7. It never loads a script in the console, opens F7 or reads console history.
+`python3 tools/build.py --binding-check` builds **add-more-keybinds-jump-check.vpk** separately. It adds the experimental JavaScript and one inactive Settings snippet. The stock Settings layout starts hidden. The check waits for `SettingsPopupVisible` or a Jump hover, then asks for `key_findbinding +in_mantle` between unique echo markers. It tries the Panorama `JSConsoleOutput` event and existing console panels reachable from Settings, in addition to the two unhandled events tried in PR #7. It never loads a script in the console, opens F7 or reads console history.
 
 Each read has a 400 ms response window. Only two matching, complete replies can seed the existing extra fields. Opening an editor mid-query prevents changes to the draft. Removing a discovered binding requires a fresh check on Confirm. The Jump query cannot identify other commands. The saved table check above runs separately.
 
@@ -70,7 +71,15 @@ Hover Jump once with F7 closed, wait two seconds and open F7. The game prints th
 | `[Jump] J17 pass` | Command return type, localized and rendered hint results, unassigned controls, available binding tables and each complete reply |
 | `[Jump] J17 done` | `found-2` means both fields populated. `no-reply` means no reader supplied a complete answer. `disagreement` and `changed` discard uncertain results. |
 
-Only the experimental package runs the lookup. The two builds share the same editing behavior, popup layouts and stylesheet. Keep raw logs and player identifiers out of commits.
+### Reading the additional J24 lines
+
+On a fresh launch, hover Jump for two seconds before editing. Keep the `[Jump] J24` lines and the engine's Jump assignments between markers. The [PR #23 result](history.md#windows-test-after-pr-23) shows why the sequence matters.
+
+- `hover`, `lookup` and `confirm` distinguish first hover, successful lookup and a player save. Each reports extra prompt keys, the session cache, previous lookup results and displayed extras. A cached label alone cannot prove a current console binding.
+- `widthsPx` reports four keycap widths in slot order after layout, the UI scale and whether native custom glyphs expose the style reset method. A dash means absent and a question mark means unmeasured.
+- `format=direct`, `local` and `xml` compare plain label assignment, localization and a temporary compiled label. Each tries the known Mantle action, the console command and an unassigned control. If even the known action remains literal, that route has not demonstrated binding expansion. The new localized and XML observations are diagnostic only. They cannot populate or remove keys.
+
+Only the experimental package runs the lookup. The two builds share the same editing behavior, Bind Hotkey layout and stylesheet. Keep raw logs and player identifiers out of commits.
 
 ## After a game update
 

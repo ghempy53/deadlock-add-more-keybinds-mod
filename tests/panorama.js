@@ -15,6 +15,7 @@ class Panel {
         this.classes = new Set();
         this.handlers = {};
         this.attributes = {};
+        this.style = {};
         this.text = "";
         this.enabled = this.visible = true;
         if (parent) parent.children.push(this);
@@ -42,6 +43,10 @@ class Panel {
     }
     MoveChildAfter(child, after) { this.MoveChildBefore(child, after, 1); }
     SetPanelEvent(name, fn) { this.handlers[name] = fn; }
+    ClearPropertyFromCode(name) {
+        assert.equal(name, "background-color");
+        delete this.style.backgroundColor;
+    }
     all() { return this.children.flatMap(p => [p, ...p.all()]); }
     FindChildTraverse(id) { return this.all().find(p => p.id === id); }
     FindChildrenWithClassTraverse(cls) { return this.all().filter(p => p.BHasClass(cls)); }
@@ -53,8 +58,15 @@ function glyph(parent, id, value) {
     // Deadlock replaces the snippet in MainGlyph as the draft changes.
     function set(key) {
         main.children = [];
-        if (key.startsWith("Mouse")) new Panel("MouseButtonImage", main).AddClass(key);
-        else if (key) new Panel("KeyboardLetter", main).text = key;
+        if (key.startsWith("Mouse")) {
+            const mouse = new Panel("MouseButton", main);
+            new Panel("MouseButtonBG", mouse).AddClass("MouseGlyphBackground");
+            new Panel("MouseButtonImage", mouse).AddClass(key);
+        } else if (key) {
+            const text = new Panel("KeyboardKey", main);
+            text.AddClass("KeyboardKeyGlyphContainer");
+            new Panel("KeyboardLetter", text).text = key;
+        }
     }
     set(value);
     return set;
@@ -127,7 +139,15 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
     for (const id of ["AMKReset", "AMKCancel", "AMKConfirm"]) new Panel(id, buttons);
     new Panel("AMKEntry", layer);
     for (const slot of [3, 4]) {
-        new Panel("AMKKey" + slot, new Panel("AMKSlot" + slot, content));
+        const cap = new Panel("AMKKey" + slot, new Panel("AMKSlot" + slot, content));
+        cap.AddClass("light");
+        const text = new Panel("AMKText", cap);
+        text.AddClass("KeyboardKeyGlyphContainer");
+        new Panel("KeyboardLetter", text);
+        const mouse = new Panel("AMKMouse", cap);
+        mouse.AddClass("MouseButtonGlyphContainer");
+        new Panel("MouseButtonBG", mouse).AddClass("MouseGlyphBackground");
+        new Panel("MouseButtonImage", mouse).AddClass("MouseButtonGlyph");
     }
     const commands = [], nativeSaves = [], messages = [], requests = [], dialogs = [], clearedDrafts = [];
     let now = 0;
