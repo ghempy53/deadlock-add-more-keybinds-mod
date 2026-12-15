@@ -19,14 +19,52 @@ test("a single fixed-size plus follows the extra keys and leaves Reset next to t
     assert.match(css, /#AMKRowEditor #AMKConfirm \{ visibility: visible;/);
 });
 
+test("the Jump add label has the full button width for the stock plus", () => {
+    const label = read("extra_jump.css").match(/#AMKAdd \.ExpandSecondary\s*\{([^}]*)\}/)[1];
+    const style = Object.fromEntries(label.split(";").filter(s => s.trim()).map(s => s.split(":").map(v => v.trim())));
+    assert.equal(style.width, "100%");
+    assert.equal(style.padding, "0px");
+    assert.equal(style["font-family"], "block");
+    assert.equal(style["text-align"], "center");
+    assert.equal(style["text-overflow"], "shrink");
+});
+
+test("switching 3 → 4 → 3 leaves empty fields blank in both editors", () => {
+    assert.doesNotMatch(read("editor.xml"), /AMKPlus|text="\+"/);
+    for (const direct of [true, false]) {
+        const u = ui();
+        const d = direct ? u.clickPlus() : u.primary.handlers.onactivate();
+        if (!direct) d.select(3);
+        for (const [index, current] of [3, 4, 3].entries()) {
+            if (index) d.select(current);
+            for (const slot of [3, 4]) {
+                assert.equal(d.find("AMKField" + slot).BHasClass("ShowCursor"), current === slot);
+                assert.equal(d.find("AMKDisplay" + slot).children.some(child => child.visible), false);
+                assert.equal(d.find("AMKClear" + slot).enabled, false);
+            }
+            assert.equal(d.confirm.enabled, false);
+        }
+        d.type("L");
+        assert.equal(d.face(3), "L");
+        d.select(4);
+        assert.equal(d.face(3), "L");
+        d.click("AMKClear3");
+        d.select(4);
+        assert.equal(d.find("AMKDisplay3").children.some(child => child.visible), false);
+        d.click(direct ? "AMKCancel" : "CancelBinding");
+        assert.deepEqual(u.commands, []);
+        assert.deepEqual(u.nativeSaves, []);
+    }
+});
+
 test("opening either original key keeps both native fields and their Confirm", () => {
     const u = ui();
     for (const housing of [u.primary, u.secondary]) {
         const d = housing.handlers.onactivate();
         assert.ok(d.dialog.BHasClass("AMKJump"));
         assert.ok(!d.dialog.BHasClass("AMKRecording"));
-        assert.equal(d.find("AMKPlus3").visible, true);
-        assert.equal(d.find("AMKPlus4").visible, false);
+        assert.equal(d.face(3), undefined);
+        assert.equal(d.face(4), undefined);
         d.click("ConfirmBinding");
     }
     assert.deepEqual(u.nativeSaves, ["Jump / mantle", "Jump / mantle"]);
@@ -99,8 +137,8 @@ test("native + with only one original key leaves selection to the game", () => {
     const u = ui("", "");
     const d = u.clickPlus();
     assert.ok(!d.dialog.BHasClass("AMKRecording"));
-    assert.equal(d.find("AMKPlus3").visible, false);
-    assert.equal(d.find("AMKPlus4").visible, false);
+    assert.equal(d.face(3), undefined);
+    assert.equal(d.face(4), undefined);
     d.click("ConfirmBinding");
     assert.equal(u.nativeSaves.length, 1);
 });
@@ -112,7 +150,7 @@ test("original key → third slot → L → Cancel preserves Space and J", () =>
     assert.equal(d.face(3), "L");
     assert.equal(d.find("AMKPrimary").FindChildTraverse("KeyboardLetter").text, "SPACE");
     assert.equal(d.find("SecondaryDisplayGlyph").FindChildTraverse("KeyboardLetter").text, "J");
-    assert.equal(d.find("AMKPlus4").visible, true);
+    assert.equal(d.face(4), undefined);
     d.native.handlers.onactivate();
     assert.equal(d.dialog.closed, undefined);
     d.click("CancelBinding");
@@ -138,7 +176,8 @@ test("one extra plus selects each free slot, disappears at four and returns afte
     assert.deepEqual(u.commands, ['bind "l" "+in_mantle"', 'bind "i" "+in_mantle"']);
     assert.deepEqual(u.nativeSaves, []);
     const d = u.open();
-    assert.equal(d.find("AMKPlus3").visible || d.find("AMKPlus4").visible, false);
+    assert.equal(d.face(3), "L");
+    assert.equal(d.face(4), "I");
     d.click("AMKClear3");
     d.click("AMKConfirm");
     assert.equal(u.commands.at(-1), 'unbind "l"');

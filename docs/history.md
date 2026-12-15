@@ -52,6 +52,12 @@ Deadlock failed to launch with a fatal V8 error, `v8::ToLocalChecked - Empty May
 
 The launch hotfix removes the console layout override, the script that listened to console output, and the experimental mouse button registrations. It keeps the four-field editor. Extra bindings can still work after a restart even though their labels only last for the current session. The next check is a cold launch to the main menu with the replacement package enabled.
 
+## Windows test after PR #9
+
+Deadlock reached the main menu with the Jump mod enabled. The row kept Reset next to the keys. The add button displayed an ellipsis and opened the editor on field 3. Moving to field 4 exposed a plus in the empty third field. I and L still worked for Jump, but neither appeared in Settings. PR #9 had removed the console reader and only displayed extra keys confirmed during that session.
+
+The next check is whether the Jump row shows all four existing keys immediately after launch, before any edit. The [stock keyboard prompt](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/citadel_ui_keyboard_binding.xml#L9-L17) declares two keys. The simulation also supplies extra keys to test how the mod would handle them. We haven't observed Deadlock supplying those extra keys in a prompt.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

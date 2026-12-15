@@ -93,7 +93,7 @@ function ui(keys = "", second = "J", globals = {}) {
     function addField(dialog, slot) {
         const binding = new Panel("AMKBinding" + slot, dialog);
         const f = new Panel("AMKField" + slot, binding);
-        new Panel("AMKPlus" + slot, new Panel("AMKDisplay" + slot, f));
+        new Panel("AMKDisplay" + slot, f);
         new Panel("AMKClear" + slot, binding);
     }
     const layer = new Panel("AMKRowEditor", settings);

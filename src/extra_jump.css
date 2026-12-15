@@ -47,12 +47,16 @@
     color: offBlack;
 }
 .AMKSlot .MouseGlyphBackground { width: 48px; }
-#AMKAdd .ExpandSecondary, .AMKCap .ExpandSecondary {
+/* Keep the stock glyph centered. The button already reserves the side space. */
+#AMKAdd .ExpandSecondary {
+    width: 100%;
+    padding: 0px;
     horizontal-align: center;
     vertical-align: center;
+    text-align: center;
     font-family: block;
     color: offWhite&66;
-    padding: 0px 12px;
+    text-overflow: shrink;
 }
 /* Use the stock inset and border behind assigned keys on hover. */
 .AMKSlot .InputField {

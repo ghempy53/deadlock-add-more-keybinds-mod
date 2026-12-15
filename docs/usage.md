@@ -1,6 +1,6 @@
 # Jump with four keys
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. The editor displays extra keys confirmed during the current game session. It cannot detect existing console assignments on startup.
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. The editor checks Deadlock’s Jump prompt for additional keys and remembers keys you confirm during the current session. **A blank field can still have a working console binding.** Automatic detection after restart remains unverified.
 
 | Keys shown | What to expect |
 | --- | --- |
@@ -15,7 +15,7 @@ Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. Th
 2. Press a free key. Its label should appear in the selected field.
 3. Choose **Confirm** to apply the change or **Cancel** to discard it.
 
-The **+** opens a four-field editor with the first two keys locked. It accepts letters, digits and Space.
+The **+** opens a four-field editor with the first two keys locked. It accepts letters, digits and Space. Empty extra fields stay blank when you move between them.
 
 Click either original key to open Deadlock’s binding dialog. Use this route to edit the original pair or to capture mouse buttons 3–5 or a wheel direction in an extra field. Selecting an extra field locks the original keys and Reset until you close the dialog.
 
