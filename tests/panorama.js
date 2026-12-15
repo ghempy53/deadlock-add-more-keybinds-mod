@@ -112,8 +112,14 @@ function ui(keys = "", second = "J", globals = {}) {
         new Panel("AMKClear" + slot, binding);
     }
     const layer = new Panel("AMKRowEditor", settings);
-    for (const slot of [1, 2, 3, 4]) addField(layer, slot);
-    for (const id of ["AMKEntry", "AMKConfirm", "AMKCancel", "AMKBackdrop"]) new Panel(id, layer);
+    new Panel("AMKBackdrop", layer);
+    const card = new Panel("AMKCard", layer);
+    const popupContent = new Panel("AMKContent", card);
+    const fields = new Panel("AMKRowBindings", popupContent);
+    for (const slot of [1, 2, 3, 4]) addField(fields, slot);
+    const buttons = new Panel("", popupContent);
+    for (const id of ["AMKReset", "AMKCancel", "AMKConfirm"]) new Panel(id, buttons);
+    new Panel("AMKEntry", layer);
     for (const slot of [3, 4]) {
         new Panel("AMKKey" + slot, new Panel("AMKSlot" + slot, content));
     }

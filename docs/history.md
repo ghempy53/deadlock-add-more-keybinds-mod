@@ -64,6 +64,12 @@ The Jump row displayed Space, J, a plus and Reset. I and L were still missing fr
 
 The player identified Move left as the reference for a free slot and Dash as the reference for a full row. The rectangle behind Jump's plus was darker than the one on Move left. The next check is whether Jump shows the same background as Move left and hides the outer Reset while fewer than four keys are shown.
 
+## Windows test after PR #11
+
+The player approved the outer Jump row. The next comparison was between the editor opened by Jump’s plus and the default Dash dialog. At 2560 × 1440, both had 64-pixel-tall input fields. Jump’s title sat 6 pixels lower and its buttons sat 5 pixels higher. The Jump editor also had a lighter backdrop, straight paper edges, a brighter divider and no settings icon or Reset button.
+
+The next check is to compare the two dialogs again before changing any keys. The four Jump fields need less width per field than the two on Dash. The screenshot showed field 3 selected and did not establish whether both extra keys were captured through the plus.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

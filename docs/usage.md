@@ -19,6 +19,8 @@ The row hides Reset while it shows fewer than four keys. Click an original key t
 
 The **+** opens a four-field editor with the first two keys locked. It accepts letters, digits and Space. Empty extra fields stay blank when you move between them.
 
+In this editor, **Reset** clears the visible extra fields for review. It stays disabled when both are blank. **Cancel** discards the change. **Confirm** removes the previously displayed extra bindings and leaves the first two keys alone.
+
 Click either original key to open Deadlock’s binding dialog. Use this route to edit the original pair or to capture mouse buttons 3–5 or a wheel direction in an extra field. Selecting an extra field locks the original keys and Reset until you close the dialog.
 
 Deadlock can give a native binding priority over a console binding without a warning. The editor checks visible keys and can miss conflicts. Assigning a key replaces its previous console command.

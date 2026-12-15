@@ -98,6 +98,26 @@ def structure(element):
     return (element.tag, element.attrib, [structure(child) for child in element])
 
 
+def verify_editor(settings, native):
+    # The editor opens inside Settings, so the native popup's activation
+    # handlers must stay in PopupKeybind even when the controls look alike.
+    card = settings.find(".//Panel[@id='AMKRowEditor']/Panel[@id='AMKCard'][@class='PopupPanel']")
+    if card is None or [p.get("id") for p in card] != ["AMKShadow", "AMKPaper", "AMKContent"]:
+        raise ValueError("Unexpected Jump editor layers")
+    if any(p.get("hittest") != "false" for p in card[:2]):
+        raise ValueError("Jump background layers must not intercept clicks")
+    title = ".//Label[@class='PopupTitle']"
+    if card.find(title) is None or card.find(title).attrib != native.find(title).attrib:
+        raise ValueError("Jump editor title differs from Bind Hotkey")
+    buttons = card.findall(".//Panel[@class='AMKButtons LeftRightFlow']/CitadelButton")
+    if [b.get("id") for b in buttons] != ["AMKReset", "AMKCancel", "AMKConfirm"]:
+        raise ValueError("Unexpected Jump editor footer")
+    for button, stock_id in zip(buttons, ("ResetBinding", "CancelBinding", "ConfirmBinding")):
+        stock = native.find(f".//CitadelButton[@id='{stock_id}']")
+        if "onactivate" in button.attrib or any(button.get(k) != stock.get(k) for k in ("class", "imagesrc")):
+            raise ValueError(f"Unexpected Jump editor button for {stock_id}")
+
+
 def verify(archive, expected):
     def decompile(path):
         return run("panorama", "decompile", "--archive", archive, path)
@@ -124,6 +144,7 @@ def verify(archive, expected):
         if any(item.get("id", "").startswith("AMKDisplay") and len(item) for item in layout.iter()):
             raise ValueError(f"Extra binding fields must start empty in {name}")
         if name == "popup_settings":
+            verify_editor(layout, ET.fromstring(expected["citadel_popup_keybind"]))
             labels = layout.findall(".//Button[@id='AMKAdd'][@hittestchildren='false']/"
                                     "Panel[@id='AMKAddFace'][@hittest='false']/Label")
             if len(labels) != 1 or labels[0].get("class") != "ExpandSecondary" or labels[0].get("text") != "+":
@@ -132,7 +153,8 @@ def verify(archive, expected):
     if decompile(SCRIPT + ".vjs_c").rstrip(b"\n") != code.rstrip(b"\n"):
         raise ValueError("JavaScript changed during compilation")
     css = decompile(STYLE + ".vcss_c")
-    if b".AMKSlot" not in css or b".AMKJump" not in css:
+    if any(rule not in css for rule in (b".AMKSlot", b".AMKJump", b"#AMKCard .PopupTitle",
+                                        b"#AMKPaper", b"AMKFieldPulse", b"AMKCursorBlink")):
         raise ValueError("Style rules missing from VPK")
 
 

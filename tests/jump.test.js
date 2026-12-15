@@ -132,6 +132,70 @@ test("opening either original key keeps both native fields and their Confirm", (
     assert.deepEqual(u.commands, []);
 });
 
+test("the plus editor previews L and I, then Reset clears only those drafts", () => {
+    const u = ui();
+    const d = u.clickPlus();
+    const reset = d.find("AMKReset");
+    assert.equal(reset.enabled, false);
+    d.type("L");
+    d.select(4);
+    d.type("I");
+    assert.deepEqual([1, 2, 3, 4].map(n => d.face(n)), ["SPACE", "J", "L", "I"]);
+    assert.ok(d.confirm.enabled && reset.enabled);
+    d.click("AMKReset");
+    assert.deepEqual([1, 2, 3, 4].map(n => d.face(n)), ["SPACE", "J", undefined, undefined]);
+    assert.ok(!reset.enabled && !d.confirm.enabled);
+    d.select(3);
+    d.type("J");
+    assert.ok(d.find("AMKBinding3").BHasClass("AlreadyBound"));
+    d.click("AMKReset");
+    assert.ok(!d.find("AMKBinding3").BHasClass("AlreadyBound"));
+    d.click("AMKCancel");
+    assert.deepEqual(u.commands, []);
+    assert.deepEqual(u.nativeSaves, []);
+});
+
+test("reset during capture leaves saved keys intact through Cancel, Escape and backdrop dismissal", () => {
+    const u = ui("l|");
+    for (const dismiss of ["AMKCancel", "Escape", "AMKBackdrop"]) {
+        const d = u.clickPlus();
+        assert.equal(d.face(3), "L");
+        assert.ok(d.find("AMKField4").BHasClass("ShowCursor"));
+        d.click("AMKReset");
+        assert.ok(d.confirm.enabled);
+        assert.equal(d.face(3), undefined);
+        assert.ok(!d.find("AMKField4").BHasClass("ShowCursor"));
+        assert.ok(!d.find("AMKEntry").visible);
+        assert.ok(u.last.FindChild("AMKSlot3").BHasClass("AMKBound"));
+        if (dismiss === "Escape") d.dialog.handlers.oncancel();
+        else d.click(dismiss);
+        d.confirm.handlers.onactivate();
+        u.tick(1);
+        assert.equal(u.root.GetAttributeString("amk_jump_keys"), "l|");
+    }
+    assert.deepEqual(u.commands, []);
+    assert.deepEqual(u.nativeSaves, []);
+});
+
+test("confirming a reset clears only saved extras, leaving the native Reset alone", () => {
+    const u = ui("l|i");
+    u.last.FindChild("AMKSlot4").handlers.onactivate();
+    u.tick();
+    const d = u.rowEditor;
+    d.click("AMKReset");
+    assert.deepEqual(u.commands, []);
+    assert.equal(u.extra.BHasClass("AMKAvailable"), false);
+    d.click("AMKConfirm");
+    assert.deepEqual(u.commands, ['unbind "l"', 'unbind "i"']);
+    assert.deepEqual(u.nativeSaves, []);
+    assert.equal(u.extra.GetAttributeString("slot"), "3");
+    const native = u.primary.handlers.onactivate();
+    assert.equal(native.find("AMKReset"), undefined);
+    assert.ok(native.find("ResetBinding").enabled);
+    assert.equal(native.face(3), undefined);
+    assert.equal(native.face(4), undefined);
+});
+
 test("release and activation open one editor without dispatching a fake click", () => {
     const u = ui();
     u.extra.handlers.onmouseup();
