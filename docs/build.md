@@ -1,26 +1,23 @@
 # Building the Jump prototype
 
-Use Python 3.11 or newer, Node.js 20 or newer and [Modlock v0.1.150](https://github.com/paralin/modlock/releases/tag/v0.1.150). Put the matching Modlock executable on your PATH, or set `MODLOCK` to its absolute path. The build also accepts `.tools/modlock` on macOS and Linux.
+Use Python 3.11 or newer, Node.js 20 or newer and [Modlock v0.1.150](https://github.com/paralin/modlock/releases/tag/v0.1.150). Put Modlock on your PATH, set `MODLOCK` to its absolute path, or use `.tools/modlock` on macOS or Linux.
 
-From the repository root run
+Run both commands from the repository root.
 
 ```sh
 node --test tests/jump.test.js
 python3 tools/build.py
 ```
 
-The build downloads one [pinned settings layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings.xml#L390-L410) into `build/reference/` and checks its SHA-256. Only the first build needs network access. The build writes `add-more-keybinds-jump.vpk` to the repository root.
+The build downloads the pinned [settings layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings.xml#L390-L410) and [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml) if missing from `build/reference/`. It verifies their SHA-256 hashes and writes `add-more-keybinds-jump.vpk` to the repository root.
 
-## How the editor works
+## How it works
 
-- The layout calls Jump `MantleBinder`. The build keeps it intact and adds the extra row immediately after it. The picker sits at the end of the popup so it can cover the settings list without shifting other rows.
-- `src/extra_jump.js` generates a small keyboard, captures text only in its input, checks visible native glyphs, and stores two labels on the top-level panel. The cache contains key names only. It never replays binds when the menu opens.
-- **Confirm bind** and **Confirm clear** send an allowlisted command via `CitadelConCommand`. A [community mod example](https://github.com/Tangerie/deadlock_mods/blob/5b1cdf2475c92eb81c756901a585172d7b16a9f2/.shared/chat.ts#L85-L89) uses that event for chat. We still need to test whether the game accepts binding changes from this event.
-- [Modlock](https://paralin.github.io/modlock/reference/cli#game-files) compiles the three resources. The build decompiles them again, compares every XML element and attribute, checks the JavaScript and looks for the editor styles.
+- `src/jump-row.xml` adds two passive key labels to the native Jump row. Clicking the row opens the game's binding dialog.
+- `src/editor.xml` supplies fields 3 and 4, shown only for Jump. `src/extra_jump.js` captures input in the active field, checks visible conflicts and stages changes. The trash icon stages a removal. Native **Confirm** triggers the changed bind and unbind commands through `CitadelConCommand`. **Cancel** discards the draft.
+- Labels live on the root panel for the UI session. The script cannot read saved console bindings or verify whether the game accepted a command.
+- [Modlock](https://paralin.github.io/modlock/reference/cli#game-files) compiles four resources. The build checks the archive listing, decompiles both layouts and compares their structure, checks the JavaScript and looks for the expected CSS selectors.
 
-## Verification after updates
+## After a game update
 
-1. Compare the new tracker revision and `game/citadel/steam.inf` against the target game. Review changes to the settings layout, keyboard glyphs and movement actions.
-2. Update `REV` and `DIGEST` in `tools/build.py` only after reviewing the upstream XML. Replace the cached reference with the matching file.
-3. Run the tests and build twice. Check that the SHA-256 values agree. [Source 2 Viewer CLI](https://s2v.app/ValveResourceFormat/guides/command-line.html) can independently verify the archive with `--vpk_verify` and decompile all three files with `-d -o`.
-4. Run the [in-game checks](usage.md#verify-that-the-editor-works) on Windows, including the restart and conflict cases in the [test history](history.md). The Node tests model UI events and cannot confirm client behavior.
+Compare both layouts and the Jump action against the new client. Update `REV`, both hashes in `LAYOUTS` and the cached files together. Rerun the tests and build, then [verify the editor in game](usage.md#verify-that-the-editor-works). Check the restart and conflict cases in the [test history](history.md).
