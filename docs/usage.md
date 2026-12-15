@@ -1,6 +1,6 @@
 # Jump with four keys
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. The editor checks Deadlock’s Jump prompt for additional keys and remembers keys you confirm during the current session. **A blank field can still have a working console binding.** Automatic detection after restart remains unverified.
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. The editor remembers keys you confirm during the current session. **A blank field can still have a working console binding.** In the [Windows test](history.md#windows-test-after-pr-13), both saved extra keys still worked after restarting, but neither appeared in Settings.
 
 | Keys shown | What to expect |
 | --- | --- |

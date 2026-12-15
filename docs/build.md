@@ -19,15 +19,25 @@ The build downloads the pinned [settings layout](https://github.com/SteamTrackin
 - Selecting an extra field locks the original pair and disables native Confirm before capture. Before recording another key, the script asks the popup to clear only the temporary key it just captured. This uses the popup's own Clear button event. A late or ignored clear switches the next capture to the same keyboard input as **+**. That input accepts letters, digits and Space. Verify that Cancel preserves the original pair on Windows.
 - Both editors check duplicates in the draft. A matching Confirm button sends only changed extra keys through `CitadelConCommand` and dismisses the temporary native draft through the same event as Cancel. Mixed edits require reopening the dialog.
 
-## Startup and package checks
+## Standard package checks
 
 The mod only loads its script in the two settings layouts. Two noninteractive Mantle prompts sit outside the row. One is collapsed. The second requests multiple keys and can lay out at zero opacity. The first eligible hover logs one `[Jump] Keys` line comparing their keyboard labels. A tilde marks hidden labels, a question mark indicates unsupported input and a dash means empty. This check sends no commands and adds no console or input listeners.
 
-Both named glyphs must match the native pair before any extra keys count. Conflicting extra lists are never combined. If both prompts supply just two keys, the editor relies on keys confirmed in this session. The [Windows results](history.md#windows-test-after-pr-12) show why the Keybind Map cannot fill the gap. The tests simulate extra glyphs and native draft updates. Whether this client actually supplies extra glyphs remains unknown.
+Both named glyphs must match the native pair before any extra keys count. Conflicting extra lists are never combined. In the [PR #13 Windows test](history.md#windows-test-after-pr-13), both prompts supplied only the native pair, leaving the editor dependent on keys confirmed in this session. The [Keybind Map](history.md#windows-test-after-pr-12) also missed the console bindings. Tests that supply additional glyphs simulate how the editor would handle them.
 
 Only confirming a changed extra binding sends a command to the game. The script compares the observed keys again before saving and stops if they changed. It cannot check changes that the game never exposes to Settings.
 
 [Modlock](https://paralin.github.io/modlock/reference/cli#game-files) compiles four resources into a single VPK. The build checks an independent list of allowed paths, the script includes, the structure of both decompiled layouts, the JavaScript and the expected CSS selectors. The [launch regression](history.md#windows-test-after-pr-8) shows why package checks also need a Windows launch test.
+
+## Automatic lookup experiment
+
+`python3 tools/build.py --binding-check` builds **add-more-keybinds-jump-check.vpk** separately. Only its Settings JavaScript changes. The stock Settings layout starts hidden. The check waits for `SettingsPopupVisible` or a Jump hover, then asks for `key_findbinding +in_mantle` between unique echo markers. It tries the Panorama `JSConsoleOutput` event and existing console panels reachable from Settings, in addition to the two unhandled events tried in PR #7. It never loads a script in the console, opens F7 or reads console history.
+
+Each read has a 400 ms response window. Only two matching, complete replies can seed the existing extra fields. Opening an editor mid-query prevents changes to the draft. Removing a discovered binding requires a fresh check on Confirm. The package cannot verify whether a key belongs to another command that the Jump query does not list.
+
+The one-line `[Jump] Lookup` report records the result, reachable panels, listener and callback counts for each event, and relevant API names. A `no-reply` result means no complete response reached Settings. It says nothing about whether the keys work. Tests simulate delivery, which still needs a Windows check.
+
+For a private test, use only the check package in place of the usual Jump VPK. Open Movement with F7 closed and look at Jump before editing. After two seconds, the previously verified setup should show Space, J, I and L. If it still shows just Space and J, the single lookup line is enough to identify the next lead. Leave the bindings unchanged.
 
 ## After a game update
 

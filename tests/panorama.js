@@ -60,7 +60,7 @@ function glyph(parent, id, value) {
     return set;
 }
 
-function ui(keys = "", second = "J", globals = {}) {
+function ui(keys = "", second = "J", globals = {}, source = script) {
     const root = new Panel("root");
     root.SetAttributeString("amk_jump_keys", keys);
     const settings = new Panel("PopupSettings", root);
@@ -136,7 +136,7 @@ function ui(keys = "", second = "J", globals = {}) {
         now = end;
     }
     function load(panel) {
-        vm.runInNewContext(script, { ...globals, $: {
+        vm.runInNewContext(source, { ...globals, $: {
             GetContextPanel: () => panel,
             Msg: msg => messages.push(msg),
             Schedule(delay, fn) {
