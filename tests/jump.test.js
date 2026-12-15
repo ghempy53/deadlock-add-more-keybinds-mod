@@ -437,20 +437,93 @@ test("duplicate, occupied and reserved keys block extra confirmation", () => {
     other.AddClass("BindingRow");
     glyph(other, "keyboardMainGlyph", "L");
     const d = u.open();
-    for (const key of ["J", "SPACE", "L"]) {
+    for (const key of ["J", " ", "L"]) {
         d.press(3, key);
+        assert.equal(d.face(3), key === " " ? "SPACE" : key);
         assert.ok(d.find("AMKBinding3").BHasClass("AlreadyBound"));
         assert.equal(d.confirm.enabled, false);
     }
     d.press(3, "I");
     d.press(4, "I");
     assert.equal(d.confirm.enabled, false);
-    d.press(4, "MouseButton4");
+    d.type("Backspace");
+    d.type("MouseButton4");
     assert.equal(d.confirm.enabled, true);
     other.AddClass("hasSecondaryBinding");
     glyph(other, "keyboardSecondaryGlyph", "MouseButton4");
     d.click("AMKConfirm");
     assert.deepEqual(u.commands, []);
+});
+
+test("the existing blinking cursor flows after the focused conflict keycap", () => {
+    assert.match(read("editor.xml"), /class="AMKInputValue">\s*<Panel id="AMKDisplay\$slot" class="AMKCap" \/>\s*<Panel class="KeybinderCursor" \/>/);
+    const css = read("extra_jump.css");
+    assert.match(css, /\.AMKConflictKey \.InputField\.ShowCursor \.AMKInputValue\s*\{\s*flow-children: right;/);
+    assert.match(css, /\.AMKConflictKey \.InputField\.ShowCursor \.AMKCap\s*\{\s*opacity: 1;/);
+});
+
+test("Backspace fixes the last duplicate or the selected sibling in place through all three routes", () => {
+    for (const via of ["plus", "primary", "secondary"]) for (const slot of [3, 4]) {
+        const u = ui();
+        const d = via === "plus" ? u.clickPlus() : u[via].handlers.onactivate();
+        if (via !== "plus") d.select(3);
+        d.type("L");
+        d.select(4);
+        d.type("L");
+        if (slot === 3) d.select(slot);
+        const other = 7 - slot;
+        for (const n of [3, 4]) {
+            assert.equal(d.face(n), "L");
+            assert.ok(d.find("AMKBinding" + n).BHasClass("AMKConflictKey"));
+            assert.equal(d.find("AMKField" + n).BHasClass("ShowCursor"), n === slot);
+        }
+        assert.equal(d.confirm.enabled, false);
+        d.type("Backspace");
+        assert.equal(d.face(slot), undefined);
+        assert.equal(d.face(other), "L");
+        assert.equal(warning(d, slot) + warning(d, other), "");
+        assert.ok(d.find("AMKField" + slot).BHasClass("ShowCursor"));
+        assert.equal(d.confirm.enabled, false);
+        assert.deepEqual(u.commands, []);
+        d.type("I");
+        assert.equal(d.face(slot), "I");
+        assert.equal(d.face(other), "L");
+        assert.ok(!d.find("AMKField" + slot).BHasClass("ShowCursor"));
+        d.click("AMKConfirm");
+        assert.deepEqual(u.commands.sort(), ['bind "i" "+in_mantle"', 'bind "l" "+in_mantle"']);
+        assert.deepEqual(u.nativeSaves, []);
+    }
+});
+
+test("direct replacement survives recursive text events and ignores late blur and cancellation", () => {
+    const u = ui("l|");
+    const entry = u.rowEditor.find("AMKEntry");
+    let value = "";
+    Object.defineProperty(entry, "text", {
+        get() { return value; },
+        set(next) { value = next; entry.handlers.ontextentrychange?.(); }
+    });
+    const d = u.clickPlus();
+    d.type("L");
+    assert.equal(d.face(4), "L");
+    assert.equal(warning(d, 4), "Binding conflict:");
+    entry.focused = false;
+    entry.handlers.onblur();
+    entry.text = "";
+    u.tick();
+    assert.equal(d.face(4), "L");
+    assert.equal(d.confirm.enabled, false);
+    d.select(4);
+    d.type("I");
+    assert.equal(d.face(4), "I");
+    assert.equal(d.confirm.enabled, true);
+    d.select(4);
+    d.type("L");
+    entry.handlers.oncancel();
+    entry.text = "P";
+    u.tick(0.5);
+    assert.deepEqual(u.commands, []);
+    assert.equal(u.root.GetAttributeString("amk_jump_keys"), "l|");
 });
 
 test("opening from either key or plus flags both L drafts until slot 4 changes to I", () => {
@@ -498,6 +571,34 @@ test("a native conflict without a new glyph blocks partial saves until resolved"
     assert.equal(d.confirm.enabled, true);
     d.click("CancelBinding");
     assert.deepEqual(u.commands, []);
+});
+
+test("native conflict feedback can precede or follow its key without showing the previous draft", () => {
+    for (const timing of ["first", "last", "missing"]) {
+        const u = ui("l|i");
+        const d = u.secondary.handlers.onactivate();
+        d.select(4);
+        d.blur();
+        if (timing === "last") d.setSecondary("P");
+        else d.find("SecondaryBinding").AddClass("AlreadyBound");
+        u.tick(0.04);
+        assert.equal(d.confirm.enabled, false);
+        if (timing === "last") d.find("SecondaryBinding").AddClass("AlreadyBound");
+        if (timing === "first") d.setSecondary("P");
+        u.tick(0.25);
+        assert.equal(warning(d, 4), "Binding conflict:");
+        assert.equal(d.face(4), timing === "missing" ? undefined : "P");
+        assert.equal(d.confirm.enabled, false);
+        d.confirm.handlers.onactivate();
+        assert.ok(d.find("AMKField4").BHasClass("ShowCursor"));
+        d.type("Backspace");
+        d.type("Q");
+        assert.equal(d.face(4), "Q");
+        assert.ok(d.confirm.enabled);
+        d.click("CancelBinding");
+        assert.equal(u.root.GetAttributeString("amk_jump_keys"), "l|i");
+        assert.deepEqual([...u.nativeSaves, ...u.commands], []);
+    }
 });
 
 test("reopening either assigned extra and correcting the duplicate leaves Cancel safe", () => {
@@ -593,15 +694,24 @@ test("native extras still capture matching mouse or wheel inputs and reject the 
     }
 });
 
-test("native conflicts and invalid inputs never become extra keys", () => {
+test("a new occupied native glyph is shown for correction but rejected keys cannot be saved", () => {
     for (const [id, cls] of [["PrimaryBindingContainer", "AlreadyBound"], ["PrimaryBinding", "InvalidBinding"]]) {
         const u = ui();
         const d = u.open();
         d.select(3);
         d.find(id).AddClass(cls);
         d.type("L");
-        assert.equal(d.face(3), undefined);
+        assert.equal(d.face(3), cls === "AlreadyBound" ? "L" : undefined);
+        if (cls === "AlreadyBound") {
+            assert.ok(d.find("AMKField3").BHasClass("ShowCursor"));
+            d.type("L");
+            assert.equal(warning(d, 3), "Binding conflict:");
+        }
         assert.equal(d.confirm.enabled, false);
+        d.confirm.handlers.onactivate();
+        d.click("AMKClear3");
+        assert.equal(d.face(3), undefined);
+        assert.equal(warning(d, 3), "");
         assert.deepEqual(u.commands, []);
     }
 });

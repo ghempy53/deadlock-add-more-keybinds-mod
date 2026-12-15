@@ -1,0 +1,226 @@
+// Experimental VPK only. Keep these reads independent of console delivery.
+// A missing API, a translated sentence and an unexpanded token are all unknown.
+function jumpSources(row, initial, keyName) {
+    var pair = initial.split("|");
+    var host, labels, notes;
+    var reports = [];
+    var targetPaths = [];
+    var surface = [];
+    var readers = [];
+    var consoleTargets = [];
+
+    // Enumerate names only. Never invoke discovered methods, walk arbitrary
+    // object values or print configuration, event payloads or console history.
+    function describe(name, obj) {
+        if (!obj) return;
+        var names = [];
+        try {
+            for (var i = 0; i < 4 && obj && obj !== Object.prototype && obj !== Function.prototype; i++) {
+                Object.getOwnPropertyNames(obj).forEach(function (k) {
+                    if (!/^[a-zA-Z_$][\w$]{0,55}$/.test(k) || names.indexOf(k) !== -1) return;
+                    if (k === "FindChildInLayoutFile" || k === "FindPanelInThisOrParentLayoutFile") return;
+                    if (/^(?:set|write|remove|delete|register|unregister|clear|save|add|dispatch)/i.test(k)) return;
+                    if (/^(Get|Read|Load|Lookup|Find|List|Query|Enumerate)\w*(Bind|Key|Config|ConVar|Console|Command|CVar|File)\w*$/i.test(k)) {
+                        readers.push(name + "." + k);
+                    }
+                    if (/(bind|key|config|setting|input|command|console|convar|cvar|vcfg|storage|file|action|glyph)/i.test(k)) names.push(k);
+                });
+                obj = Object.getPrototypeOf(obj);
+            }
+            surface.push(name + "=" + (names.slice(0, 20).join(",") || "-") + (names.length > 20 ? ",..." : ""));
+        } catch (_) { surface.push(name + "=unreadable"); }
+    }
+    describe("$", $);
+    describe("root", root);
+    describe("settings", panel);
+    describe("binder", row);
+    describe("binding", root.FindChildTraverse("AMKMantleMulti"));
+    describe("keyboard", panel.FindChildTraverse("KeyboardBindingComponent"));
+    describe("glyph", row.FindChildTraverse("keyboardMainGlyph"));
+    if (typeof globalThis !== "undefined") {
+        try {
+            var apis = Object.getOwnPropertyNames(globalThis).filter(function (name) {
+                return /^(?:Game|GameUI|Convars|panorama|[a-zA-Z]\w{0,36}API|(?:Citadel|Input|Key|Binding|Console|Settings)\w{0,36})$/.test(name);
+            });
+            surface.push("globals=" + (apis.slice(0, 40).join(",") || "-"));
+            apis.filter(function (name) {
+                return /game|citadel|key|bind|input|console|convar|setting|panorama|config|engine/i.test(name);
+            }).slice(0, 16).forEach(function (name) {
+                var d = Object.getOwnPropertyDescriptor(globalThis, name);
+                if (d && d.get) surface.push(name + "=accessor");
+                else if (d) describe(name, d.value);
+            });
+        } catch (_) { surface.push("globals=unreadable"); }
+    } else surface.push("globals=unavailable");
+
+    // A popup and its owning layout can have different search scopes.
+    // Only attach event listeners to existing panels. Never read their text.
+    function target(path, get) {
+        try {
+            var p = get();
+            if (!p || consoleTargets.indexOf(p) >= 0) return;
+            consoleTargets.push(p);
+            targetPaths.push(path);
+        } catch (_) {}
+    }
+    ["EngineConsole", "ConsoleLog", "ConsoleText"].forEach(function (id) {
+        target("tree." + id, function () { return root.FindChildTraverse(id); });
+        if (typeof $.FindChildInContext === "function") {
+            target("context." + id, function () { return $.FindChildInContext("#" + id); });
+        }
+        if (typeof panel.FindPanelInThisOrParentLayoutFile === "function") {
+            target("parent." + id, function () { return panel.FindPanelInThisOrParentLayoutFile(id); });
+        }
+        if (typeof panel.FindChildInLayoutFile === "function") {
+            target("layout." + id, function () { return panel.FindChildInLayoutFile(id); });
+        }
+    });
+    target("class", function () { return root.FindChildrenWithClassTraverse("ConsolePanel")[0]; });
+
+    function clear() {
+        if (host) {
+            try { if (host.IsValid()) host.DeleteAsync(0); } catch (_) {}
+        }
+        host = null;
+        labels = {};
+    }
+
+    // The stock hints give us controls at the player's actual language and
+    // binding settings. Try standalone command tokens in the same renderer,
+    // always alongside an unbound name. No panel participates in input or flow.
+    function begin(phase, token) {
+        clear();
+        notes = ["pass=" + phase];
+        reports.push(notes);
+        try {
+            host = $.CreatePanel("Panel", panel, token + "_Hints");
+            host.visible = false;
+            host.hittest = host.hittestchildren = false;
+            if (host.style) {
+                try {
+                    host.style.ignoreParentFlow = "true";
+                    host.style.opacity = "0";
+                    host.style.width = "1px";
+                    host.style.height = "1px";
+                    host.visible = true;
+                } catch (_) { notes.push("host=collapsed"); }
+            }
+            function add(name, text) {
+                try {
+                    var label = $.CreatePanel("Label", host, "AMK_" + name);
+                    label.html = true;
+                    if (text.charAt(0) === "#") {
+                        var local = $.Localize(text, label);
+                        var kind = local === text ? "literal" : !local ? "empty" :
+                            /[<{}]/.test(local) ? "markup" : "text";
+                        notes.push(name + "Loc=" + kind);
+                        label.text = local || text;
+                    } else label.text = text;
+                    labels[name] = { panel: label, input: text };
+                } catch (_) { notes.push(name + "=error"); }
+            }
+            add("first", "#Sandbox_Tutorial_Controls_Jump");
+            add("hint", "#citadel_hint_mantle");
+            add("base", "#Sandbox_Tutorial_Zipline_desc");
+            ["+in_mantle", "+amk_unassigned_control"].forEach(function (command, i) {
+                var suffix = i ? "Control" : "";
+                add("percent" + suffix, "[%" + command + "%]");
+                add("dollar" + suffix, "$" + "{" + command + "}");
+                add("action" + suffix, "{g:citadel_binding:'" + command + "'}");
+            });
+        } catch (_) { notes.push("hints=unavailable"); clear(); }
+    }
+
+    function config(path, name, reply) {
+        try {
+            var data = $.LoadKeyValuesFile(path);
+            var wrapper = data && Object.getOwnPropertyDescriptor(data, "config");
+            var header = wrapper ? wrapper.value : data;
+            var table = header && Object.getOwnPropertyDescriptor(header, "bindings");
+            var map = table && table.value;
+            if (!map || typeof map !== "object" || Array.isArray(map)) {
+                notes.push(name + "=no-map");
+                return;
+            }
+            var keys = [];
+            var invalid = Object.keys(map).some(function (raw) {
+                var d = Object.getOwnPropertyDescriptor(map, raw);
+                if (!d || typeof d.value !== "string") return true;
+                if (d.value.toLowerCase() !== "+in_mantle") return /\+in_mantle/i.test(d.value);
+                var key = keyName(raw);
+                if (!key || keys.indexOf(key) !== -1) return true;
+                keys.push(key);
+                return false;
+            });
+            if (invalid) return notes.push(name + "=unsupported");
+            reply(name, keys, false);
+        } catch (_) { notes.push(name + "=error"); }
+    }
+
+    function sample(reply) {
+        var samples = {};
+        Object.keys(labels).forEach(function (name) {
+            try {
+                var l = labels[name];
+                var glyphs = l.panel.FindChildrenWithClassTraverse("KeyboardGlyph");
+                var keys = glyphs.map(function (g) { return promptKey(g, l.panel); }).filter(Boolean);
+                var text = l.panel.text;
+                var state = "empty";
+                if (glyphs.length) state = "glyphs-" + glyphs.length;
+                else if (typeof text !== "string") state = "unreadable";
+                else if (text === l.input) state = "literal";
+                else if (text) {
+                    if (name === "percent" && /^\[[^\[\]]+\]$/.test(text)) text = text.slice(1, -1);
+                    state = /[<{}]/.test(text) ? "markup" : "text";
+                    // Never interpret localized prose as key names. A raw
+                    // command expansion must be a whole list, not a substring.
+                    if (name !== "hint" && name !== "base" &&
+                            /^[a-z0-9]+(?:(?:\s*[,/|]\s*|\s+or\s+)[a-z0-9]+){0,3}$/i.test(text)) {
+                        var parts = text.split(/\s*[,/|]\s*|\s+or\s+/i).map(keyName);
+                        if (parts.every(Boolean)) keys = parts;
+                    }
+                }
+                if (keys.some(function (k) { return !allowed(k); }) || keys.length > 4 ||
+                        (glyphs.length && glyphs.length !== keys.length)) {
+                    notes.push(name + "=" + state + "-partial");
+                    return;
+                }
+                notes.push(name + "=" + state + (keys.length ? "[" + keys.join(",") + "]" : ""));
+                samples[name] = { keys: keys, state: state };
+            } catch (_) { notes.push(name + "=error"); }
+        });
+        function startsWithPair(keys) { return keys[0] === pair[0] && keys[1] === pair[1]; }
+        // Default.Mantle and the explicitly first-only label are controls.
+        // Only the current action can extend the native pair.
+        var hint = samples.hint && samples.hint.keys;
+        if (hint && hint.length > 2 && startsWithPair(hint)) reply("hint", hint, false);
+        ["percent", "dollar", "action"].forEach(function (name) {
+            var result = samples[name], control = samples[name + "Control"];
+            if (!result || !control || !/^(literal|empty)$/.test(control.state)) return;
+            // Many formatters return only the first key. Never infer a second
+            // key or assume a single expansion is the complete engine list.
+            var keys = result.keys;
+            if (keys.length < 2) return;
+            if (keys.some(function (k) { return pair.indexOf(k) >= 0; })) {
+                if (!startsWithPair(keys) || keys.length === 2) return;
+            }
+            reply(name, keys, false);
+        });
+        if (typeof $.LoadKeyValuesFile === "function") {
+            config("cfg/user_keys.vcfg", "user", reply);
+            config("cfg/user_keys_0_slot0.vcfg", "slot", reply);
+        } else notes.push("config=unavailable");
+        clear();
+    }
+
+    function report(reason) {
+        clear();
+        $.Msg("[Jump] J17 targets=" + (targetPaths.join(",") || "-") + " native=" + initial);
+        surface.forEach(function (line) { $.Msg("[Jump] J17 api " + line); });
+        reports.forEach(function (line) { $.Msg("[Jump] J17 " + line.join(" ")); });
+        $.Msg("[Jump] J17 done=" + reason + " passes=" + reports.length);
+    }
+    return { targets: consoleTargets, readers: readers.slice(0, 12).join(",") || "-",
+        begin: begin, sample: sample, report: report, clear: clear,
+        note: function (text) { notes.push(text); } };
+}

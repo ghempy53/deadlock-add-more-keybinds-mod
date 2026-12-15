@@ -103,6 +103,11 @@
 #BindingsContainer .AMKExtra, .AMKConflict { visibility: collapse; }
 .AMKJump #BindingsContainer .AMKExtra { visibility: visible; }
 .AMKJump #BindingsContainer .Binding .InputField { width: 205px; cursor: text; }
+.AMKJump .AMKInputValue {
+    height: 100%;
+    width: fit-children;
+    horizontal-align: center;
+}
 /* Hide the old key immediately, including its backing and mouse icon. Keep
    the input field, cursor and border in place while waiting for a key. */
 .AMKJump #BindingsContainer .Binding .InputField CitadelKeyboardGlyph {
@@ -116,6 +121,10 @@
     opacity: 0;
     transition-duration: 0s;
 }
+/* While fixing a conflict, keep the red key and flow the stock blinking
+   cursor after its actual width. Empty captures still center the cursor. */
+.AMKJump .AMKExtra.AMKConflictKey .InputField.ShowCursor .AMKInputValue { flow-children: right; }
+.AMKJump .AMKExtra.AMKConflictKey .InputField.ShowCursor .AMKCap { opacity: 1; margin-right: 3px; }
 .AMKJump .AMKConflict {
     horizontal-align: center;
     font-size: 16px;

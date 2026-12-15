@@ -3,8 +3,10 @@
         <Panel id="AMKField$slot" class="InputField" hittestchildren="false">
             <Panel class="Background" />
             <Panel class="Border" />
-            <Panel id="AMKDisplay$slot" class="AMKCap" />
-            <Panel class="KeybinderCursor" />
+            <Panel class="AMKInputValue">
+                <Panel id="AMKDisplay$slot" class="AMKCap" />
+                <Panel class="KeybinderCursor" />
+            </Panel>
         </Panel>
         <Panel class="ButtonWrapper">
             <CitadelButton id="AMKClear$slot" class="Medium" imagesrc="s2r://panorama/images/icons/delete_trash.vsvg" onmouseover="UIShowTextTooltipStyled( #citadel_settings_clear_keybind_tooltip , SettingsMenuTooltip)" onmouseout="UIHideTextTooltip()" />
