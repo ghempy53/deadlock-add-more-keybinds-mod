@@ -70,6 +70,14 @@ The player approved the outer Jump row. The next comparison was between the edit
 
 The next check is to compare the two dialogs again before changing any keys. The four Jump fields need less width per field than the two on Dash. The screenshot showed field 3 selected and did not establish whether both extra keys were captured through the plus.
 
+## Windows test after PR #12
+
+The player approved the inner dialog. Space and J appeared in Settings. The Keybind Map reported no command on either I or L, yet pressing each key made the hero jump. The earlier console query identified both as `+in_mantle`. An empty map entry cannot establish that a key is free.
+
+Opening through **+** and entering L in both extra fields showed two red warnings and disabled Confirm. Opening through J instead left field 3 on L, field 4 blank and flashed red on field 2. The screenshot verifies the duplicate warning on the plus path. It doesn't show the subsequent correction or any save.
+
+The next test is to repeat the second-key route, replace the second L with I, then Cancel. Check that the original pair stays visible throughout and that no old keycap shows under the cursor. Automatic detection and a real save remain separate checks.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

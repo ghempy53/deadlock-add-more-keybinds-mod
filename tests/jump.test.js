@@ -132,6 +132,39 @@ test("opening either original key keeps both native fields and their Confirm", (
     assert.deepEqual(u.commands, []);
 });
 
+test("capture hides the previous cap immediately and leaves the field and cursor intact", () => {
+    const css = read("extra_jump.css");
+    const hidden = css.split("}").filter(rule => /\bopacity:\s*0;/.test(rule) &&
+        /transition-duration:\s*0s;/.test(rule)).flatMap(rule => rule.split("{")[0].split(",").map(s => s.trim()));
+    for (const state of [".Binding.Active .InputField", ".Binding .InputField.ShowCursor"]) {
+        assert.ok(hidden.includes(".AMKJump #BindingsContainer " + state + " CitadelKeyboardGlyph"));
+    }
+    assert.ok(hidden.includes(".AMKJump #BindingsContainer .Binding .InputField CitadelKeyboardGlyph.Hide"));
+    assert.ok(hidden.includes(".AMKJump .AMKExtra.Active .AMKCap"));
+    assert.ok(hidden.includes(".AMKJump .AMKExtra .InputField.ShowCursor .AMKCap"));
+    assert.doesNotMatch(css, /\.AMKExtra\.Active \.AMKCap\s*\{\s*opacity: 0\.05/);
+    for (const direct of [true, false]) {
+        const u = ui("l|i");
+        if (direct) {
+            u.last.FindChild("AMKSlot3").handlers.onactivate();
+            u.tick();
+        }
+        const d = direct ? u.rowEditor : u.secondary.handlers.onactivate();
+        for (const n of [3, 4, 3]) {
+            d.select(n);
+            for (const slot of [3, 4]) {
+                assert.equal(d.find("AMKBinding" + slot).BHasClass("Active"), slot === n);
+                assert.equal(d.find("AMKField" + slot).BHasClass("ShowCursor"), slot === n);
+            }
+            // The draft survives under the style, even when switching without typing.
+            assert.deepEqual([d.face(3), d.face(4)], ["L", "I"]);
+        }
+        d.click(direct ? "AMKCancel" : "CancelBinding");
+        assert.equal(u.root.GetAttributeString("amk_jump_keys"), "l|i");
+        assert.deepEqual(u.commands, []);
+    }
+});
+
 test("the plus editor previews L and I, then Reset clears only those drafts", () => {
     const u = ui();
     const d = u.clickPlus();
@@ -418,6 +451,142 @@ test("duplicate, occupied and reserved keys block extra confirmation", () => {
     glyph(other, "keyboardSecondaryGlyph", "MouseButton4");
     d.click("AMKConfirm");
     assert.deepEqual(u.commands, []);
+});
+
+test("opening from either key or plus flags both L drafts until slot 4 changes to I", () => {
+    for (const via of ["plus", "primary", "secondary"]) {
+        const u = ui();
+        const direct = via === "plus";
+        const d = direct ? u.clickPlus() : u[via].handlers.onactivate();
+        if (!direct) {
+            d.dialog.rejectDuplicate = true;
+            d.select(3);
+        }
+        d.type("L");
+        d.select(4);
+        d.type("L");
+        assert.deepEqual([d.face(3), d.face(4)], ["L", "L"], via);
+        for (const n of [3, 4]) assert.ok(d.find("AMKBinding" + n).BHasClass("AlreadyBound"), via);
+        assert.equal(d.confirm.enabled, false);
+        d.confirm.handlers.onactivate();
+        d.select(4);
+        d.type("I");
+        assert.deepEqual([d.face(3), d.face(4)], ["L", "I"]);
+        for (const n of [3, 4]) assert.ok(!d.find("AMKBinding" + n).BHasClass("AlreadyBound"));
+        assert.equal(d.confirm.enabled, true);
+        d.click(direct ? "AMKCancel" : "CancelBinding");
+        assert.deepEqual(u.commands, []);
+        assert.deepEqual(u.nativeSaves, []);
+    }
+});
+
+test("a native conflict without a new glyph blocks partial saves until resolved", () => {
+    const u = ui();
+    const d = u.secondary.handlers.onactivate();
+    d.press(3, "L");
+    d.select(4);
+    d.find("PrimaryBinding").AddClass("AlreadyBound");
+    d.blur();
+    u.tick(0.4);
+    assert.equal(d.face(4), undefined);
+    assert.ok(d.find("AMKBinding4").BHasClass("AlreadyBound"));
+    assert.equal(d.confirm.enabled, false);
+    d.confirm.handlers.onactivate();
+    assert.deepEqual(u.commands, []);
+    d.click("AMKClear4");
+    assert.ok(!d.find("AMKBinding4").BHasClass("AlreadyBound"));
+    assert.equal(d.confirm.enabled, true);
+    d.click("CancelBinding");
+    assert.deepEqual(u.commands, []);
+});
+
+test("reopening either assigned extra and correcting the duplicate leaves Cancel safe", () => {
+    for (const slot of [3, 4]) {
+        const u = ui("l|i");
+        u.last.FindChild("AMKSlot" + slot).handlers.onactivate();
+        u.tick();
+        const d = u.rowEditor;
+        d.type(d.face(7 - slot));
+        for (const n of [3, 4]) assert.ok(d.find("AMKBinding" + n).BHasClass("AlreadyBound"));
+        assert.equal(d.confirm.enabled, false);
+        d.select(slot);
+        d.type("P");
+        assert.equal(d.confirm.enabled, true);
+        for (const n of [3, 4]) assert.ok(!d.find("AMKBinding" + n).BHasClass("AlreadyBound"));
+        d.click("AMKCancel");
+        assert.equal(u.root.GetAttributeString("amk_jump_keys"), "l|i");
+        assert.deepEqual([...u.clearedDrafts, ...u.commands, ...u.nativeSaves], []);
+    }
+});
+
+test("switching or cancelling during a delayed native draft clear cannot redirect a key", () => {
+    for (const via of ["primary", "secondary"]) for (const cancel of [true, false]) {
+        const u = ui();
+        const d = u[via].handlers.onactivate();
+        d.dialog.rejectDuplicate = true;
+        d.dialog.compactDraft = true;
+        d.dialog.clearDelay = 0.08;
+        d.press(4, "L");
+        assert.deepEqual(u.clearedDrafts, []);
+        d.select(3);
+        d.select(4);
+        d.select(3);
+        if (cancel) d.click("CancelBinding");
+        u.tick(0.3);
+        assert.deepEqual(u.clearedDrafts, [via === "primary" ? 0 : 1]);
+        assert.equal(u.requests.length, cancel ? 0 : 1);
+        if (!cancel) {
+            assert.ok(d.find("AMKBinding3").BHasClass("Active"));
+            assert.deepEqual([d.face(3), d.face(4)], [undefined, "L"]);
+            d.type("L");
+            assert.deepEqual([d.face(3), d.face(4)], ["L", "L"]);
+            assert.equal(d.confirm.enabled, false);
+            d.click("CancelBinding");
+        }
+        assert.deepEqual([u.primary, u.secondary].map(p => p.FindChildTraverse("KeyboardLetter").text), ["SPACE", "J"]);
+        assert.deepEqual([...u.commands, ...u.nativeSaves], []);
+    }
+});
+
+test("ignored and late clears switch to text input without copying L or a shifted J", () => {
+    for (const via of ["primary", "secondary"]) for (const ignore of [true, false]) {
+        const u = ui();
+        const d = u[via].handlers.onactivate();
+        d.dialog.ignoreClear = ignore;
+        d.dialog.rejectDuplicate = d.dialog.compactDraft = true;
+        d.dialog.clearDelay = 0.32;
+        d.press(3, "L");
+        d.select(4);
+        u.tick(0.45);
+        assert.deepEqual([d.face(3), d.face(4)], ["L", undefined]);
+        assert.ok(d.find("AMKEntry").visible && d.find("AMKEntry").focused);
+        assert.equal(d.confirm.enabled, false);
+        d.type("L");
+        assert.deepEqual([d.face(3), d.face(4)], ["L", "L"]);
+        assert.ok(d.find("AMKBinding4").BHasClass("AlreadyBound"));
+        assert.equal(d.confirm.enabled, false);
+        d.press(4, "I");
+        assert.equal(d.confirm.enabled, true);
+        d.click("CancelBinding");
+        assert.deepEqual([...u.commands, ...u.nativeSaves], []);
+    }
+});
+
+test("native extras still capture matching mouse or wheel inputs and reject the duplicate", () => {
+    for (const key of ["MouseButton4", "MouseWheelDown"]) {
+        const u = ui();
+        const d = u.secondary.handlers.onactivate();
+        d.dialog.rejectDuplicate = true;
+        d.press(3, key);
+        d.press(4, key);
+        for (const n of [3, 4]) {
+            assert.ok(d.find("AMKBinding" + n).BHasClass("AlreadyBound"));
+            assert.ok(d.find("AMKDisplay" + n).FindChildTraverse("MouseButtonImage").BHasClass(key));
+        }
+        assert.equal(d.confirm.enabled, false);
+        d.click("CancelBinding");
+        assert.deepEqual(u.commands, []);
+    }
 });
 
 test("native conflicts and invalid inputs never become extra keys", () => {

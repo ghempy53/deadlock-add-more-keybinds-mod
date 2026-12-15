@@ -71,6 +71,11 @@ def patch(name):
         # glyphs. It must never participate in the row's layout or take input.
         source = ('<CitadelBinding id="AMKMantleKeys" action="Mantle" hittest="false" '
                   'hittestchildren="false" style="visibility: collapse; ignore-parent-flow: true;" />')
+        # Let the multi-key prompt lay out without drawing or taking input.
+        # Keep the old collapsed prompt beside it for a like-for-like check.
+        source += ('<CitadelBinding id="AMKMantleMulti" action="Mantle" show_single_bind="false" '
+                   'hittest="false" hittestchildren="false" '
+                   'style="opacity: 0; ignore-parent-flow: true;" />')
         xml = xml.replace("</PopupSettings>", source + editor.substitute(fields=gap.join(fields)) + "</PopupSettings>")
     else:
         # Append two fields to BindingsContainer, before the existing footer.

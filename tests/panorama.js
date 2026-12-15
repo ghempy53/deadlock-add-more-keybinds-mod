@@ -123,7 +123,7 @@ function ui(keys = "", second = "J", globals = {}) {
     for (const slot of [3, 4]) {
         new Panel("AMKKey" + slot, new Panel("AMKSlot" + slot, content));
     }
-    const commands = [], nativeSaves = [], messages = [], requests = [], dialogs = [];
+    const commands = [], nativeSaves = [], messages = [], requests = [], dialogs = [], clearedDrafts = [];
     let now = 0;
     const queue = [];
     function tick(time = 0) {
@@ -152,6 +152,13 @@ function ui(keys = "", second = "J", globals = {}) {
                     assert.equal(target.id, ["PrimaryBinding", "SecondaryBinding"][index]);
                     requests.push([event, index]);
                     if (!panel.ignoreRequest) panel.record(index);
+                } else if (event === "CitadelClearSingleKeybinding") {
+                    assert.equal(target.id, "ClearBinding" + (index + 1));
+                    assert.equal(target.GetParent(), panel);
+                    assert.ok(panel.BHasClass("AMKRecording"));
+                    assert.equal(panel.FindChild("ConfirmBinding").visible, false);
+                    clearedDrafts.push(index);
+                    panel.clearDraft(index);
                 } else if (event === "Activated") {
                     assert.equal(index, "mouse");
                     requests.push([event, target.id]);
@@ -179,7 +186,28 @@ function ui(keys = "", second = "J", globals = {}) {
         if (listening) find(listening + "BindingContainer").AddClass("Active");
         const fields = [field, secondField];
         const groups = [primary, secondary];
-        for (const id of ["ResetBinding", "AddSecondaryBindingPanel", "AMKConfirm"]) new Panel(id, dialog);
+        for (const id of ["ResetBinding", "AddSecondaryBindingPanel", "AMKConfirm", "ClearBinding1", "ClearBinding2"]) new Panel(id, dialog);
+        const values = () => ["Primary", "Secondary"].map(prefix => {
+            const glyph = find(prefix + "DisplayGlyph");
+            const mouse = glyph.FindChildTraverse("MouseButtonImage");
+            return mouse ? [...mouse.classes][0] : glyph.FindChildTraverse("KeyboardLetter")?.text || "";
+        });
+        dialog.clearDraft = index => {
+            if (dialog.ignoreClear) return;
+            const clear = () => {
+                if (index === 0 && dialog.compactDraft) {
+                    setPrimary(values()[1]);
+                    setSecondary("");
+                } else [setPrimary, setSecondary][index]("");
+                groups[index].RemoveClass("AlreadyBound");
+                fields[index].RemoveClass("AlreadyBound");
+                fields[index].RemoveClass("InvalidBinding");
+            };
+            if (dialog.clearDelay) {
+                queue.push({when: now + dialog.clearDelay, fn: clear});
+                queue.sort((a, b) => a.when - b.when);
+            } else clear();
+        };
         for (const slot of [3, 4]) addField(dialog, slot);
         const native = new Panel("ConfirmBinding", dialog);
         native.SetPanelEvent("onactivate", () => { nativeSaves.push(name); dialog.close(); });
@@ -209,7 +237,19 @@ function ui(keys = "", second = "J", globals = {}) {
             return index;
         }
         function type(key) {
+            const entry = find("AMKEntry");
+            if (entry?.visible && entry.focused) {
+                entry.text = key;
+                entry.handlers.ontextentrychange();
+                tick();
+                return;
+            }
             const index = blur();
+            if (dialog.rejectDuplicate && key === values()[1 - index]) {
+                fields[index].AddClass("InvalidBinding");
+                tick(0.08);
+                return;
+            }
             [setPrimary, setSecondary][index](key);
             native.enabled = true; // game re-evaluates its own validation
             tick(0.08);
@@ -256,7 +296,7 @@ function ui(keys = "", second = "J", globals = {}) {
         return rowEditor;
     }
     return {root, settings, ...stock, extra, reset, wrapper, body, open, dialogs, rowEditor, clickPlus,
-        commands, messages, requests, nativeSaves, tick};
+        commands, messages, requests, nativeSaves, clearedDrafts, tick};
 }
 
 module.exports = {ui, Panel, glyph, read, script};
