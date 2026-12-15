@@ -19,9 +19,11 @@ The row hides Reset while it shows fewer than four keys. Click an original key t
 
 The **+** opens a four-field editor with the first two keys locked. It accepts letters, digits, Space and Backspace. Empty extra fields stay blank when you move between them.
 
-Select a filled field to edit it. The current key fades to gray behind the centered blinking cursor. Press a new key to replace it. **Backspace** assigns Backspace. Use the trash button to clear the field.
+Select a filled field to edit it. The current key fades to green behind the centered blinking cursor. Press a new key to replace it. **Backspace** assigns Backspace. Use the trash button to clear the field.
 
 If any of the four fields share a key, every matching key turns solid red and **Confirm** stays disabled. Replace or clear the duplicate. **Cancel** discards the draft.
+
+When another action conflicts, its name appears below the red key if available. A key used only for a Shop, spectator or replay shortcut can also be used for Jump. For example, Backspace can still search for items while the Shop is open. A separate gameplay binding on the same key can still conflict.
 
 If the editor receives a key it can't use, **Unsupported key** appears under that field. **Confirm** stays disabled until you replace or clear every rejected selection. The **+** editor only sees typed characters. Keys that produce no text may give no feedback there.
 
@@ -29,7 +31,7 @@ In this editor, **Reset** clears the visible extra fields and any warnings for r
 
 Click either original key to open Deadlock’s binding dialog. Use this route to edit the original pair or to capture mouse buttons 3–5 or a wheel direction in an extra field. Selecting an extra field locks the original keys and Reset until you close the dialog.
 
-Deadlock can give a native binding priority over a console binding without a warning. The editor checks visible keys and can miss conflicts. Assigning a key replaces its previous console command.
+**Use a free key for extra slots.** Deadlock can give a native binding priority over a console binding without a warning. On the tested Windows build, Settings cannot read console-only assignments. Confirming a key can replace a hidden console command. Switching heroes can also change which actions share a key.
 
 ## Change or remove a key
 
@@ -39,7 +41,7 @@ A key without a label may still work after restarting. Avoid replacing a key who
 
 ## Test without saving
 
-With Space and J assigned, click **J** in the Jump row. Check that J appears faintly behind the centered cursor. Click slot 3 and press **J**. Both copies should turn red. Press **Backspace** in slot 3 and check that it shows **BACKSPACE** and J returns to its normal color. Choose **Cancel**. The row should still show Space and J.
+With Space and J assigned, click **J** in the Jump row. Click slot 3 and press **J**. Both copies should turn red. Press **Backspace** in slot 3. If Backspace is only used for Shop search, the warning should clear. If W is assigned to Move forward, click slot 4 and press **W**. The warning should name Move forward. Choose **Cancel**. The row should still show Space and J.
 
 ## Verify that the editor works
 

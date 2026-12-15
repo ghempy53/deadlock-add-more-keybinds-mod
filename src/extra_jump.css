@@ -118,14 +118,18 @@
 .AMKJump #BindingsContainer .InputField.ShowCursor CitadelKeyboardGlyph {
     opacity: 0.05;
 }
+/* Match the native customBinding tint even for a default key like Space.
+   The stock glyph can fade via Hide before the field gets ShowCursor. */
 .AMKJump .AMKExtra .ShowCursor .AMKCap .KeyboardKeyGlyphContainer,
+.AMKJump CitadelKeyboardGlyph.Hide .KeyboardKeyGlyphContainer,
 .AMKJump .ShowCursor CitadelKeyboardGlyph .KeyboardKeyGlyphContainer {
-    background-color: keybindHousingBGColor;
+    background-color: brandGreen;
 }
 .AMKJump .AMKExtra .ShowCursor .AMKCap .MouseGlyphBackground,
+.AMKJump CitadelKeyboardGlyph.Hide .MouseGlyphBackground,
 .AMKJump .ShowCursor CitadelKeyboardGlyph .MouseGlyphBackground {
-    background-color: none;
-    wash-color: keybindHousingBGColor;
+    background-color: brandGreen;
+    wash-color: brandGreen&00;
 }
 /* Apply to the visible keycap only. Leave the engine's AlreadyBound,
    its conflict details and the cursor animation under native control. */
@@ -144,11 +148,15 @@
 }
 .AMKJump .AMKConflict {
     horizontal-align: center;
+    max-width: 257px;
+    text-align: center;
+    white-space: normal;
     font-size: 16px;
     font-weight: semi-bold;
     margin-top: 11px;
     color: colorEnemy;
 }
+.AMKJump .AMKConflict.AMKShowOwner,
 .AMKJump .AMKExtra.AlreadyBound .AMKConflict,
 .AMKJump .AMKExtra.AMKUnsupported .AMKConflict { visibility: visible; }
 

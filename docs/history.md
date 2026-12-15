@@ -112,6 +112,14 @@ F7 printed I and L bound to `+in_mantle`. The command returned a boolean to Sett
 
 The player confirmed that conflict correction and Backspace worked in the extra fields. The log recorded two Backspace corrections in slot 4. Clicking J in the original second field and pressing Backspace showed Backspace as the new key.
 
+## Windows test after PR #19
+
+The experimental package launched on build 10973, revision 11337474. The original J appeared faint green under the cursor. Entering J in slot 3 marked both Js red. Replacing that duplicate with Backspace left slot 3 red. The native second slot accepted Backspace with no conflict. Cancel kept the original J. The player confirmed that **Shop → Search items** used Backspace.
+
+F7 recorded slot 3 receiving J from native field 1. The transcript contains no rejection for Backspace. The previous script reproduced the warning in simulation with the Shop row assigned Backspace. It treated every Settings row as a gameplay assignment and discarded action names.
+
+F7 again printed I and L for Jump. Settings received four empty notifications, no command output and no file reader. Both prompts showed only Space and J.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

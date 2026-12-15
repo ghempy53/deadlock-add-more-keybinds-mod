@@ -428,6 +428,7 @@ test("duplicate, occupied and reserved keys block extra confirmation", () => {
     const u = ui();
     const other = new Panel("Crouch", u.body);
     other.AddClass("BindingRow");
+    other.AddClass("hasPrimaryBinding");
     glyph(other, "keyboardMainGlyph", "L");
     const d = u.open();
     for (const key of ["J", " ", "L"]) {
