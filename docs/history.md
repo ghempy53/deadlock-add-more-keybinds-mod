@@ -120,6 +120,14 @@ F7 recorded slot 3 receiving J from native field 1. The transcript contains no r
 
 F7 again printed I and L for Jump. Settings received four empty notifications, no command output and no file reader. Both prompts showed only Space and J.
 
+## Windows test after PR #20
+
+The experimental package launched on build 10973, revision 11337474. Opening Jump through J showed the faint green key under the cursor. Entering J in slot 3 flagged both copies. Backspace cleared the conflict despite its Shop shortcut. W in slot 4 identified Move forward. Cancel preserved Space and J.
+
+F7 recorded J in slot 3 and a native conflict in slot 4. F7 still listed I and L for Jump. Both lookup attempts returned no text to Settings, and the prompts showed only Space and J.
+
+Two visual issues remained. Moving to another slot left J green, and the red key under the blinking cursor stayed at full opacity.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

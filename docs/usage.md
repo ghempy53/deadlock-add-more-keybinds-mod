@@ -19,9 +19,9 @@ The row hides Reset while it shows fewer than four keys. Click an original key t
 
 The **+** opens a four-field editor with the first two keys locked. It accepts letters, digits, Space and Backspace. Empty extra fields stay blank when you move between them.
 
-Select a filled field to edit it. The current key fades to green behind the centered blinking cursor. Press a new key to replace it. **Backspace** assigns Backspace. Use the trash button to clear the field.
+Select a filled field to edit it. The current key appears faint green behind the blinking cursor and goes gray when you move to another field. Press a new key to replace it. **Backspace** assigns Backspace. Use the trash button to clear the field.
 
-If any of the four fields share a key, every matching key turns solid red and **Confirm** stays disabled. Replace or clear the duplicate. **Cancel** discards the draft.
+If any of the four fields share a key, the key under the cursor fades to faint red. The other copies stay solid red and **Confirm** stays disabled. Replace or clear the duplicate. **Cancel** discards the draft.
 
 When another action conflicts, its name appears below the red key if available. A key used only for a Shop, spectator or replay shortcut can also be used for Jump. For example, Backspace can still search for items while the Shop is open. A separate gameplay binding on the same key can still conflict.
 
@@ -41,7 +41,7 @@ A key without a label may still work after restarting. Avoid replacing a key who
 
 ## Test without saving
 
-With Space and J assigned, click **J** in the Jump row. Click slot 3 and press **J**. Both copies should turn red. Press **Backspace** in slot 3. If Backspace is only used for Shop search, the warning should clear. If W is assigned to Move forward, click slot 4 and press **W**. The warning should name Move forward. Choose **Cancel**. The row should still show Space and J.
+With Space and J assigned, click **J** in the Jump row. Click slot 3 and check that J goes gray. Press **J**. Slot 3 should show faint red behind the cursor while slot 2 shows solid red. Press **Backspace** in slot 3. If Backspace is only used for Shop search, the warning should clear. If W is assigned to Move forward, click slot 4 and press **W**. The warning should name Move forward. Choose **Cancel**. The row should still show Space and J.
 
 ## Verify that the editor works
 
