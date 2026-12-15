@@ -105,16 +105,16 @@ function jumpSources(row, initial, keyName) {
                     host.visible = true;
                 } catch (_) { notes.push("host=collapsed"); }
             }
-            function add(name, text) {
+            function add(name, text, localize) {
                 try {
                     var label = $.CreatePanel("Label", host, "AMK_" + name);
                     label.html = true;
-                    if (text.charAt(0) === "#") {
+                    if (localize || text.charAt(0) === "#") {
                         var local = $.Localize(text, label);
                         var kind = local === text ? "literal" : !local ? "empty" :
                             /[<{}]/.test(local) ? "markup" : "text";
                         notes.push(name + "Loc=" + kind);
-                        label.text = local || text;
+                        label.text = local || (localize ? "" : text);
                     } else label.text = text;
                     labels[name] = { panel: label, input: text };
                 } catch (_) { notes.push(name + "=error"); }
@@ -126,7 +126,23 @@ function jumpSources(row, initial, keyName) {
                 var suffix = i ? "Control" : "";
                 add("percent" + suffix, "[%" + command + "%]");
                 add("dollar" + suffix, "$" + "{" + command + "}");
-                add("action" + suffix, "{g:citadel_binding:'" + command + "'}");
+            });
+            // Compare the same three inputs through direct assignment,
+            // localization and a compiled XML label. The known action tests
+            // whether each route interprets binding markup at all.
+            try {
+                if (typeof host.BLoadLayoutSnippet === "function") {
+                    var snippet = $.CreatePanel("Panel", host, "AMKFormats");
+                    snippet.BLoadLayoutSnippet("AMKBindingFormats");
+                } else notes.push("xml=unavailable");
+            } catch (_) { notes.push("xml=error"); }
+            ["Mantle", "+in_mantle", "+amk_unassigned_control"].forEach(function (value, i) {
+                var suffix = ["Native", "Command", "Control"][i];
+                var text = "{g:citadel_binding:'" + value + "'}";
+                add("direct" + suffix, text);
+                add("local" + suffix, text, true);
+                var xml = host.FindChildTraverse("AMKXml" + suffix);
+                if (xml) labels["xml" + suffix] = { panel: xml, input: text };
             });
         } catch (_) { notes.push("hints=unavailable"); clear(); }
     }
@@ -181,17 +197,31 @@ function jumpSources(row, initial, keyName) {
                     notes.push(name + "=" + state + "-partial");
                     return;
                 }
-                notes.push(name + "=" + state + (keys.length ? "[" + keys.join(",") + "]" : ""));
+                if (!/^(direct|local|xml)/.test(name)) {
+                    notes.push(name + "=" + state + (keys.length ? "[" + keys.join(",") + "]" : ""));
+                }
                 samples[name] = { keys: keys, state: state };
             } catch (_) { notes.push(name + "=error"); }
         });
         function startsWithPair(keys) { return keys[0] === pair[0] && keys[1] === pair[1]; }
+        // Diagnostic only. Even a convincing new renderer cannot authorize
+        // a bind, an unbind or a change to either editable field.
+        ["direct", "local", "xml"].forEach(function (route) {
+            var fields = ["Native", "Command", "Control"].map(function (suffix) {
+                var item = samples[route + suffix];
+                if (!item) return "unknown";
+                var value = item.keys.length ? "[" + item.keys.join(",") + "]" : "";
+                return item.state + value;
+            });
+            $.Msg("[Jump] J24 format=" + route + " native=" + fields[0] +
+                " command=" + fields[1] + " control=" + fields[2]);
+        });
         // Default.Mantle and the explicitly first-only label are controls.
         // Only the current action can extend the native pair.
         var hint = samples.hint && samples.hint.keys;
         if (hint && hint.length > 2 && startsWithPair(hint)) reply("hint", hint, false);
-        ["percent", "dollar", "action"].forEach(function (name) {
-            var result = samples[name], control = samples[name + "Control"];
+        ["percent", "dollar", "direct"].forEach(function (name) {
+            var result = samples[name === "direct" ? "directCommand" : name], control = samples[name + "Control"];
             if (!result || !control || !/^(literal|empty)$/.test(control.state)) return;
             // Many formatters return only the first key. Never infer a second
             // key or assume a single expansion is the complete engine list.

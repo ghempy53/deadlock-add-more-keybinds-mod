@@ -9,7 +9,7 @@ Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. Th
 | Three | **+** opens **Bind Hotkey** with field 4 selected. |
 | Four | Hovering shows the row's Reset button in place of **+**. Click a key to open the dialog. |
 
-The row hides Reset while it shows fewer than four keys. Click an original key to access Deadlock’s Reset inside Bind Hotkey.
+The Jump row uses gray keycaps at rest. Hovering highlights custom bindings in green. The row hides Reset while it shows fewer than four keys. Click an original key to access Deadlock’s Reset inside Bind Hotkey.
 
 ## Set extra keys
 

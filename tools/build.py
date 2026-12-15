@@ -55,12 +55,17 @@ def insert_after(xml, marker, text):
     return xml.replace(marker, marker + "\n" + text)
 
 
-def patch(name):
+def patch(name, binding_check=False):
     xml = reference(name)
     field = string.Template((SOURCE / "editor.xml").read_text(encoding="utf-8"))
     gap = '<Panel class="ColGap AMKExtra" />'
     fields = [field.substitute(slot=n) for n in range(1, 5)]
     if name == "popup_settings":
+        if binding_check:
+            # Dormant until the experimental Settings lookup creates its
+            # temporary host. Use the same inline format as the shipped HUD.
+            probe = (SOURCE / "binding-check.xml").read_text(encoding="utf-8")
+            xml = insert_after(xml, "<snippets>", probe)
         marker = '<CitadelSettingsKeyBinder id="MantleBinder" bind="Mantle" />'
         row = string.Template((SOURCE / "jump-row.xml").read_text(encoding="utf-8"))
         xml = insert_after(xml, marker, "".join(row.substitute(slot=n) for n in (3, 4)) +
@@ -135,6 +140,8 @@ def script_source(binding_check=False):
         code = insert_after(code, "    var slots = [3, 4];", textwrap.indent(check, " " * 4))
         code = insert_after(code, "            refreshRow(state.keys);",
                             "            checkExistingJumpKeys(row, layer, state, report);")
+        code = insert_after(code, "        root.SetAttributeString(cache, values.join(\"|\"));\n        refreshRow(values);",
+                            '        reportJumpRow(row, "confirm", values, current.observed);')
         click = '        confirm.SetPanelEvent("onactivate", function () {'
         if code.count(click) != 1:
             raise ValueError("Unexpected Jump confirmation handler")
@@ -175,6 +182,13 @@ def verify(archive, expected, code):
             raise ValueError(f"Extra binding fields must start empty in {name}")
         if name == "popup_settings":
             verify_editor(layout, ET.fromstring(expected["citadel_popup_keybind"]))
+            for n in (3, 4):
+                cap = layout.find(f".//Panel[@id='AMKSlot{n}'][@hittestchildren='false']/Panel[@id='AMKKey{n}']")
+                if cap is None or cap.find("Panel[@id='AMKText'][@class='KeyboardKeyGlyphContainer']/Label[@id='KeyboardLetter']") is None:
+                    raise ValueError(f"Missing Settings keyboard snippet for slot {n}")
+                mouse = cap.find("Panel[@id='AMKMouse'][@class='MouseButtonGlyphContainer']")
+                if mouse is None or [p.get("id") for p in mouse] != ["MouseButtonBG", "MouseButtonImage"]:
+                    raise ValueError(f"Missing Settings mouse snippet for slot {n}")
             labels = layout.findall(".//Button[@id='AMKAdd'][@hittestchildren='false']/"
                                     "Panel[@id='AMKAddFace'][@hittest='false']/Label")
             if len(labels) != 1 or labels[0].get("class") != "ExpandSecondary" or labels[0].get("text") != "+":
@@ -197,7 +211,7 @@ def main():
         raise ValueError("Use Modlock v0.1.150 to reproduce this build")
     code = script_source(args.binding_check)
     subprocess.run(["node", "--check"], input=code, check=True)
-    layouts = {name: patch(name) for name in LAYOUTS}
+    layouts = {name: patch(name, args.binding_check) for name in LAYOUTS}
     with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
         stage = Path(tmp) / "extra_jump"
         (stage / POPUPS).mkdir(parents=True)

@@ -140,6 +140,14 @@ Opening Jump through J and clicking slots 3 → 1 → 4 → 2 moved the cursor c
 
 Entering J in slot 3 turned that key red, but the original J stayed green. After moving to slot 4 and then slot 2, the focused J faded green. Replacing it with Backspace cleared the conflict. The console recorded an opening through the extra editor and reported no Jump script error. It did not record which keycaps changed color.
 
+## Windows test after PR #23
+
+The player confirmed the conflict, correction and focus checks passed. Both I and L already made the hero jump before the save test. F7 listed both for `+in_mantle` on the first lookup. Settings received four notifications without arguments, reported `no-reply` and showed Space and J in the row and both prompts.
+
+Confirm sent the I and L binding requests, which Deadlock interpreted as scancodes 12 and 15. After reopening Settings in the same session, the row showed all four and each key opened its own slot. The prompts still showed only Space and J. The session cache explains the two extra labels. This test cannot establish first-open detection or persistence of a newly assigned key.
+
+At 2560 × 1440, the idle row showed J in green and I and L as thin letters with no keycap background. Hovering showed narrow borders around the extra letters. Check the next build against this row at rest and on hover.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

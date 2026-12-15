@@ -1,9 +1,39 @@
 // Test package only. Runs inside Settings. Never create,
 // show, or alter the console, read its history, or listen for player input.
+function reportJumpRow(row, phase, keys, observed) {
+    if (!row || !row.IsValid()) return;
+    function list(values) { return values.filter(allowed).slice(0, 2).join(",") || "-"; }
+    function stored(name) { return list(root.GetAttributeString(name, "").split("|")); }
+    var session = stored(cache);
+    $.Msg("[Jump] J24 " + phase + " promptExtras=" + list(observed.split("|")) +
+        " session=" + session + " priorLookup=" + stored("amk_jump_detected") + " shown=" + list(keys));
+    // Measure the keycap boxes after flow, once per observation. Hidden
+    // or unmeasured fields are unknown. No layout changes or forced reflow.
+    $.Schedule(0.1, function () {
+        if (!root.IsValid() || !row.IsValid() || root.FindChildTraverse("MantleBinder") !== row ||
+                session !== stored(cache)) return;
+        var widths = ["BindingLabelContainer", "BindingLabelContainer2", "AMKKey3", "AMKKey4"].map(function (id, i) {
+            var face = row.FindChildTraverse(id);
+            if (!face || (i >= 2 && !face.GetParent().BHasClass("AMKBound"))) return "-";
+            var width = face.actuallayoutwidth;
+            return typeof width === "number" && width > 0 ? Math.round(width) : "?";
+        });
+        var native = ["keyboardMainGlyph", "keyboardSecondaryGlyph"].map(function (id) {
+            var glyph = row.FindChildTraverse(id);
+            if (!glyph || !glyph.BHasClass("customBinding")) return "stock";
+            var face = glyph.FindChildTraverse("KeyboardKey") || glyph.FindChildTraverse("MouseButtonBG");
+            return !face ? "missing" : typeof face.ClearPropertyFromCode === "function" ? "custom" : "no-clear";
+        });
+        $.Msg("[Jump] J24 " + phase + " widthsPx=" + widths.join(",") +
+            " scale=" + (Number(row.actualuiscale_x) || "?") + " native=" + native.join(","));
+    });
+}
+
 function checkExistingJumpKeys(row, layer, state, report) {
     if (report) {
         $.Msg("[Jump] J17 hover checked=" + !!row.GetAttributeString("amk_checked", "") +
             " extras=" + state.keys.filter(Boolean).length);
+        if (report.length) reportJumpRow(row, "hover", state.keys, state.observed);
     }
     if (row.GetAttributeString("amk_checked", "") || state.keys.some(Boolean)) return;
     // A prepared but hidden Settings layout can exist at startup. Only query
@@ -34,6 +64,7 @@ function checkExistingJumpKeys(row, layer, state, report) {
                 root.SetAttributeString("amk_jump_detected", values.join("|"));
                 root.SetAttributeString(cache, values.join("|"));
                 refreshRow(values);
+                reportJumpRow(row, "lookup", values, state.observed);
                 reason = "found-" + keys.length;
             }
         }

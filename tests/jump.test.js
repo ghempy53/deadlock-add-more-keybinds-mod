@@ -2,6 +2,80 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { ui, Panel, glyph, read } = require("./panorama.js");
 
+test("the four outer Jump keys use neutral housings until the whole row is highlighted", () => {
+    for (const input of ["J", "MouseButton4"]) {
+        let other;
+        const u = ui("i|l", input, {setup(root) {
+            const row = root.FindChildTraverse("MantleBinder");
+            for (const id of ["keyboardMainGlyph", "keyboardSecondaryGlyph"]) {
+                row.FindChildTraverse(id).AddClass("customBinding");
+            }
+            other = new Panel("OtherBinder", row.GetParent());
+            glyph(other, "keyboardSecondaryGlyph", "J");
+            other.FindChild("keyboardSecondaryGlyph").AddClass("customBinding");
+        }});
+        const primary = u.primary.FindChildTraverse("KeyboardKey");
+        const second = u.secondary.FindChildTraverse(input === "J" ? "KeyboardKey" : "MouseButtonBG");
+        for (const hover of [false, true, false, true, false]) {
+            u.wrapper.handlers[hover ? "onmouseover" : "onmouseout"]();
+            if (hover) u.row.handlers.onmouseover();
+            u.tick(0.3);
+            for (const face of [primary, second]) {
+                assert.equal(face.style.backgroundColor, hover ? undefined : "#ACA395");
+            }
+            assert.ok(u.secondary.FindChildTraverse("keyboardSecondaryGlyph").BHasClass("customBinding"));
+            assert.deepEqual(other.FindChildTraverse("KeyboardKey").style, {});
+            for (const slot of [3, 4]) {
+                const cap = u.row.FindChildTraverse("AMKKey" + slot);
+                assert.ok(cap.BHasClass("light") && !cap.BHasClass("customBinding"));
+                assert.equal(cap.FindChildTraverse("KeyboardLetter").text, slot === 3 ? "I" : "L");
+            }
+        }
+        assert.deepEqual(u.commands, []);
+    }
+});
+
+test("extra row glyphs are in Settings before moving, keep their padding, and switch in place", () => {
+    const u = ui("i|l", "J", {$: {CreatePanel() { assert.fail("the row recreated a glyph inside the binder"); }}});
+    const cap = u.row.FindChildTraverse("AMKKey3");
+    const text = cap.FindChild("AMKText"), mouse = cap.FindChild("AMKMouse");
+    assert.ok(text.visible && !mouse.visible);
+    u.root.SetAttributeString("amk_jump_keys", "mwheelup|l");
+    u.row.handlers.onmouseover();
+    assert.ok(mouse.visible && !text.visible && mouse.FindChild("MouseButtonImage").BHasClass("MouseWheelUp"));
+    u.root.SetAttributeString("amk_jump_keys", "backspace|l");
+    u.row.handlers.onmouseover();
+    assert.ok(text.visible && !mouse.visible);
+    assert.equal(text.FindChild("KeyboardLetter").text, "BACKSPACE");
+    const css = read("extra_jump.css");
+    assert.match(css, /\.AMKSlot \.KeyboardKeyGlyphContainer Label\s*\{[^}]*padding: 4px 16px 2px 16px;[^}]*font-family: block;/);
+    assert.match(css, /\.SettingsRow:hover #MantleBinder \.AMKSlot \.KeyboardKeyGlyphContainer Label \{ color: brandGreen;/);
+});
+
+test("a late Settings wrapper and a replacement snippet both receive Jump's idle color", () => {
+    const u = ui("", "J", {setup(root) {
+        root.FindChildrenWithClassTraverse("SettingsRow")[0].RemoveClass("SettingsRow");
+        root.FindChildTraverse("keyboardSecondaryGlyph").AddClass("customBinding");
+    }});
+    const face = u.secondary.FindChildTraverse("KeyboardKey");
+    assert.deepEqual(face.style, {});
+    u.wrapper.AddClass("SettingsRow");
+    u.tick(0.2);
+    assert.equal(face.style.backgroundColor, "#ACA395");
+    u.wrapper.handlers.onmouseover();
+    assert.deepEqual(face.style, {});
+    const main = face.GetParent();
+    face.DeleteAsync();
+    const replacement = new Panel("MouseButtonBG", main);
+    replacement.AddClass("MouseGlyphBackground");
+    u.tick(0.5);
+    assert.deepEqual(replacement.style, {});
+    u.wrapper.handlers.onmouseout();
+    assert.equal(replacement.style.backgroundColor, "#ACA395");
+    u.wrapper.handlers.onmouseover();
+    assert.deepEqual(replacement.style, {});
+});
+
 test("a single fixed-size plus follows the extra keys and leaves Reset in its native wrapper", () => {
     const u = ui();
     assert.equal(u.add.handlers.onactivate, u.open);

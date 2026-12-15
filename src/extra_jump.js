@@ -178,11 +178,15 @@
     // Match the game's KeyboardLabelSnippet and MouseGlyphSnippet. Set the
     // text or icon directly so a loaded but empty buttoncode cannot hide L.
     function show(cap, key, originalGlyph) {
+        cap.AddClass("light");
+        cap.SetHasClass("customBinding", !originalGlyph || originalGlyph.BHasClass("customBinding"));
+        setGlyph(cap, key);
+    }
+
+    function setGlyph(cap, key) {
         var text = cap.FindChild("AMKText");
         var icon = cap.FindChild("AMKMouse");
         var cls = Object.keys(mouse).find(function (name) { return mouse[name] === key; });
-        cap.AddClass("light");
-        cap.SetHasClass("customBinding", !originalGlyph || originalGlyph.BHasClass("customBinding"));
         if (text) text.visible = false;
         if (icon) icon.visible = false;
         if (!key) return;
@@ -207,6 +211,14 @@
         }
     }
 
+    function settingsRow(row) {
+        var owner = row.GetParent();
+        while (owner && owner.id !== "SettingsBody" && !owner.BHasClass("SettingsRow")) {
+            owner = owner.GetParent();
+        }
+        return owner && owner.BHasClass("SettingsRow") ? owner : null;
+    }
+
     function refreshRow(values) {
         var row = root.FindChildTraverse("MantleBinder");
         if (!row) return;
@@ -217,18 +229,17 @@
         add.SetHasClass("AMKAvailable", next >= 0);
         // Reset is beside SettingsRowContent, outside the key binder. Leave
         // its native hover and activation behavior alone once all four show.
-        var owner = row.GetParent();
-        while (owner && owner.id !== "SettingsBody" && !owner.BHasClass("SettingsRow")) {
-            owner = owner.GetParent();
-        }
-        if (owner && owner.BHasClass("SettingsRow")) {
+        var owner = settingsRow(row);
+        if (owner) {
             var full = row.BHasClass("hasPrimaryBinding") && row.BHasClass("hasSecondaryBinding") && next < 0;
             owner.SetHasClass("AMKJumpPartial", !full);
         }
         slots.forEach(function (slot, i) {
             var group = row.FindChildTraverse("AMKSlot" + slot);
             if (!group) return;
-            show(group.FindChild("AMKKey" + slot), values[i]);
+            // Both snippets were built by Settings before SetParent. A label
+            // created inside settings_keybinder loses the keycap stylesheet.
+            setGlyph(group.FindChild("AMKKey" + slot), values[i]);
             group.SetHasClass("AMKBound", !!values[i]);
             group.SetHasClass("AMKAfterExtra", i > 0 && !!values[0]);
         });
@@ -239,6 +250,50 @@
         var first = row.FindChildTraverse("LabelFXContainer");
         var layer = find("AMKRowEditor");
         var groups = slots.map(function (slot) { return find("AMKSlot" + slot); });
+        // Each native glyph loads its own styles. Leave customBinding intact
+        // so the game still highlights customized keys across the whole row.
+        var owner = null;
+        var highlighted = false;
+        var tinted = [];
+        function paintNative(hover) {
+            highlighted = hover;
+            if (!owner || !row.IsValid()) return;
+            // The native control can replace its snippet after an edit.
+            var next = [];
+            ["keyboardMainGlyph", "keyboardSecondaryGlyph"].forEach(function (id) {
+                if (hover) return;
+                var glyph = row.FindChildTraverse(id);
+                if (!glyph || !glyph.BHasClass("customBinding")) return;
+                next = next.concat(glyph.FindChildrenWithClassTraverse("KeyboardKeyGlyphContainer"),
+                    glyph.FindChildrenWithClassTraverse("MouseGlyphBackground"));
+            });
+            tinted.forEach(function (face) {
+                if (face.IsValid() && next.indexOf(face) < 0) face.ClearPropertyFromCode("background-color");
+            });
+            tinted = next.filter(function (face) {
+                if (!face.style || typeof face.ClearPropertyFromCode !== "function") return false;
+                // keybindHousingBGColor from citadel_base_styles.
+                if (tinted.indexOf(face) < 0) face.style.backgroundColor = "#ACA395";
+                return true;
+            });
+        }
+        function syncHighlight() {
+            // Settings can build the wrapper after the binder itself.
+            var wrapper = settingsRow(row);
+            if (wrapper !== owner) {
+                owner = wrapper;
+                highlighted = false;
+                if (wrapper) {
+                    wrapper.SetPanelEvent("onmouseover", function () {
+                        if (wrapper === owner) paintNative(true);
+                    });
+                    wrapper.SetPanelEvent("onmouseout", function () {
+                        if (wrapper === owner) paintNative(false);
+                    });
+                }
+            }
+            paintNative(highlighted);
+        }
         function place() {
             var host = row.BHasClass("hasSecondaryBinding") ? second : first;
             if (groups[0].GetParent() === host) return;
@@ -277,6 +332,7 @@
         function sync(report) {
             if (!row.IsValid() || !layer.IsValid() || layer.BHasClass("AMKEditing")) return;
             place();
+            syncHighlight();
             var state = bindings(row, report);
             refreshRow(state.keys);
             if (report && report.length) {

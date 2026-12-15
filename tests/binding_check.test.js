@@ -81,7 +81,7 @@ function batch(lines = observed, name = "JSConsoleOutput") {
 
 test("normal build excludes the lookup experiment byte for byte", () => {
     assert.equal(build(false), script);
-    assert.doesNotMatch(script, /key_findbinding|JSConsoleOutput/);
+    assert.doesNotMatch(script, /key_findbinding|JSConsoleOutput|J24|AMKBindingFormats/);
 });
 
 test("experimental build can bind Backspace and cancel both original and extra Jump drafts", () => {
@@ -449,6 +449,73 @@ function hints(render) {
 function noHints(c) {
     assert.equal(c.root.all().filter(p => /_Hints$/.test(p.id)).length, 0);
 }
+
+test("J24 separates console-only, user-confirmed, and reopened cached keys without extra commands", () => {
+    const c = client({output: notifications});
+    c.hover(); c.tick(1);
+    assert.equal(c.check(), "");
+    assert.ok(c.messages.includes("[Jump] J24 hover promptExtras=- session=- priorLookup=- shown=-"));
+    const d = c.clickPlus();
+    d.type("I");
+    d.select(4);
+    d.type("L");
+    d.click("AMKConfirm");
+    c.tick(0.2);
+    assert.ok(c.messages.includes("[Jump] J24 confirm promptExtras=- session=i,l priorLookup=- shown=i,l"));
+    assert.deepEqual(c.sent.slice(3).map(entry => entry[1]), ['bind "i" "+in_mantle"', 'bind "l" "+in_mantle"']);
+
+    const reopened = client({cached:"i|l"});
+    reopened.row.FindChildTraverse("keyboardSecondaryGlyph").AddClass("customBinding");
+    reopened.row.actualuiscale_x = 4 / 3;
+    for (const [id, width] of [["BindingLabelContainer",111], ["BindingLabelContainer2",52], ["AMKKey3",5], ["AMKKey4",11]]) {
+        reopened.row.FindChildTraverse(id).actuallayoutwidth = width;
+    }
+    reopened.hover(); reopened.hover(); reopened.tick(1);
+    assert.deepEqual(reopened.messages.filter(line => line.includes("J24")), [
+        "[Jump] J24 hover promptExtras=- session=i,l priorLookup=- shown=i,l",
+        "[Jump] J24 hover widthsPx=111,52,5,11 scale=" + 4 / 3 + " native=stock,custom"
+    ]);
+    assert.equal(reopened.check(), "i|l");
+    assert.deepEqual(reopened.sent, []);
+    const found = client({output: batch()});
+    found.hover(); found.tick(1);
+    assert.ok(found.messages.includes("[Jump] J24 lookup promptExtras=- session=i,l priorLookup=i,l shown=i,l"));
+    assert.equal(found.check(), "i|l");
+});
+
+test("J24 compares the positive and negative controls without trusting new label routes", () => {
+    const api = hints((text, pass, id) => {
+        if (id === "AMK_directNative") return ["SPACE", "J"];
+    });
+    const create = api.CreatePanel;
+    api.Localize = token => token.includes("+in_mantle") ? "N, P" : token;
+    api.CreatePanel = function (...args) {
+        const p = create(...args);
+        p.BLoadLayoutSnippet = function (name) {
+            assert.equal(name, "AMKBindingFormats");
+            assert.equal(this.id, "AMKFormats");
+            for (const [suffix, values] of [["Native", ["SPACE","J"]], ["Command", ["I","L"]], ["Control", []]]) {
+                const label = new Panel("AMKXml" + suffix, this);
+                for (const value of values) {
+                    glyph(label, value, value);
+                    label.FindChild(value).AddClass("KeyboardGlyph");
+                }
+            }
+        };
+        return p;
+    };
+    const c = client({api, output: notifications});
+    c.hover(); c.tick(1);
+    assert.deepEqual(c.messages.filter(line => line.includes("J24 format=")), [
+        "[Jump] J24 format=direct native=glyphs-2[space,j] command=literal control=literal",
+        "[Jump] J24 format=local native=literal command=text[n,p] control=literal",
+        "[Jump] J24 format=xml native=glyphs-2[space,j] command=glyphs-2[i,l] control=empty"
+    ]);
+    assert.equal(c.check(), "");
+    assert.equal(c.sent.length, 3);
+    assert.equal(c.extra.BHasClass("AMKAvailable"), true);
+    noHints(c);
+});
 
 test("J17 reports the PR 16 split without leaking content, writing settings, or leaving hidden labels", () => {
     let getter = 0;

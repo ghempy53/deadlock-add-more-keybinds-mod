@@ -1,6 +1,13 @@
 <Panel id="AMKSlot$slot" class="AMKSlot LeftRightFlow" hittestchildren="false">
     <Label class="AMKOr" text="#citadel_settings_keybind_conjunction_or" />
-    <Panel id="AMKKey$slot" class="AMKCap">
+    <Panel id="AMKKey$slot" class="AMKCap light">
         <Panel class="InputField"><Panel class="Background" /><Panel class="Border" /></Panel>
+        <Panel id="AMKText" class="KeyboardKeyGlyphContainer">
+            <Label id="KeyboardLetter" text="" />
+        </Panel>
+        <Panel id="AMKMouse" class="MouseButtonGlyphContainer">
+            <Panel id="MouseButtonBG" class="MouseGlyphBackground" />
+            <Panel id="MouseButtonImage" class="MouseButtonGlyph" />
+        </Panel>
     </Panel>
 </Panel>
