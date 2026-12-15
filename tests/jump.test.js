@@ -230,7 +230,8 @@ test("release and activation open one editor without dispatching a fake click", 
     assert.ok(d.dialog.BHasClass("AMKEditing"));
     assert.equal(d.face(1), "SPACE");
     assert.equal(d.face(2), "J");
-    assert.equal(d.find("AMKField1").hittest, false);
+    assert.notEqual(d.find("AMKField1").hittest, false);
+    assert.equal(typeof d.find("AMKField1").handlers.onactivate, "function");
     assert.equal(d.find("AMKClear2").enabled, false);
     assert.ok(d.find("AMKBinding3").BHasClass("Active"));
     d.type("l");
