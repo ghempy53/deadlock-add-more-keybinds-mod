@@ -103,11 +103,19 @@
 #BindingsContainer .AMKExtra, .AMKConflict { visibility: collapse; }
 .AMKJump #BindingsContainer .AMKExtra { visibility: visible; }
 .AMKJump #BindingsContainer .Binding .InputField { width: 205px; cursor: text; }
-.AMKJump .AMKExtra .AMKCap {
-    transition-property: opacity;
-    transition-duration: 0.25s;
+/* Hide the old key immediately, including its backing and mouse icon. Keep
+   the input field, cursor and border in place while waiting for a key. */
+.AMKJump #BindingsContainer .Binding .InputField CitadelKeyboardGlyph {
+    transition-duration: 0s;
 }
-.AMKJump .AMKExtra.Active .AMKCap { opacity: 0.05; }
+.AMKJump #BindingsContainer .Binding .InputField CitadelKeyboardGlyph.Hide,
+.AMKJump #BindingsContainer .Binding.Active .InputField CitadelKeyboardGlyph,
+.AMKJump #BindingsContainer .Binding .InputField.ShowCursor CitadelKeyboardGlyph,
+.AMKJump .AMKExtra.Active .AMKCap,
+.AMKJump .AMKExtra .InputField.ShowCursor .AMKCap {
+    opacity: 0;
+    transition-duration: 0s;
+}
 .AMKJump .AMKConflict {
     horizontal-align: center;
     font-size: 16px;
@@ -120,12 +128,30 @@
 /* When editing extras, keep the recorded draft away from the native Confirm. */
 .AMKOriginal, #AMKConfirm,
 .AMKRecording #ConfirmBinding,
+.AMKRecording #AddSecondaryBindingPanel,
+.AMKRecording #PrimaryBindingContainer #InvalidInput,
+.AMKRecording #SecondaryBindingContainer #InvalidInput,
 .AMKRecording #PrimaryBindingContainer .KeybinderCursor,
 .AMKRecording #SecondaryBindingContainer .KeybinderCursor,
 .AMKRecording #DupeBindingContainer1, .AMKRecording #DupeBindingContainer2 { visibility: collapse; }
 .AMKRecording #BindingsContainer #PrimaryDisplayGlyph,
-.AMKRecording #BindingsContainer #SecondaryDisplayGlyph { opacity: 0.001; }
+.AMKRecording #BindingsContainer #SecondaryDisplayGlyph { opacity: 0; }
 .AMKRecording .AMKOriginal, .AMKRecording #AMKConfirm { visibility: visible; }
+.AMKRecording.AMKKeepSecondary #BindingsContainer #SecondaryBindingContainer.Hide { visibility: visible; }
+/* A rejection belongs to the extra field. The game's AlreadyBound class
+   also tints descendant glyphs, including our copies of the original pair. */
+.AMKRecording .AlreadyBound .AMKOriginal .KeyboardKeyGlyphContainer {
+    background-color: keybindHousingBGColor;
+}
+.AMKRecording .AlreadyBound .AMKOriginal .MouseGlyphBackground {
+    background-color: none;
+    wash-color: keybindHousingBGColor;
+}
+.AMKRecording .AlreadyBound .AMKOriginal.customBinding .KeyboardKeyGlyphContainer,
+.AMKRecording .AlreadyBound .AMKOriginal.customBinding .MouseGlyphBackground {
+    background-color: brandGreen;
+}
+.AMKRecording .AlreadyBound .AMKOriginal.customBinding .MouseGlyphBackground { wash-color: brandGreen&00; }
 .AMKRecording #BindingsContainer #PrimaryBindingContainer.Active,
 .AMKRecording #BindingsContainer #SecondaryBindingContainer.Active {
     background-color: offWhite&06;

@@ -4,10 +4,10 @@ const { ui, Panel, glyph } = require("./panorama.js");
 
 // The stock keyboard layout declares MainBind and SecondaryBind. Additional
 // glyphs are simulated here. Only the game can establish whether it emits them.
-function withPrompt(keys, configure) {
+function withPrompt(keys, configure, id = "AMKMantleKeys") {
     return { setup(root) {
-        const source = new Panel("AMKMantleKeys", root.FindChildTraverse("PopupSettings"));
-        source.visible = false;
+        const source = new Panel(id, root.FindChildTraverse("PopupSettings"));
+        source.visible = id === "AMKMantleMulti";
         const keyboard = new Panel("KeyboardBindingComponent", source);
         for (const [i, key] of keys.entries()) {
             const id = ["MainBind", "SecondaryBind"][i] || "Extra" + i;
@@ -18,6 +18,54 @@ function withPrompt(keys, configure) {
         configure?.(keyboard);
     }};
 }
+
+function bothPrompts(collapsed, multi) {
+    return { setup(root) {
+        withPrompt(collapsed).setup(root);
+        withPrompt(multi, null, "AMKMantleMulti").setup(root);
+    }};
+}
+
+test("multi-key Jump prompt can fill both editors on first open without a command or saved labels", () => {
+    const u = ui("", "J", bothPrompts(["SPACE", "J"], ["SPACE", "J", "P", "7"]));
+    assert.equal(u.extra.BHasClass("AMKAvailable"), false);
+    assert.equal(u.messages.some(m => m.includes("[Jump] Keys")), false);
+    for (let i = 0; i < 3; ++i) u.row.handlers.onmouseover();
+    assert.deepEqual(u.messages.filter(m => m.includes("[Jump] Keys")), [
+        "[Jump] Keys row=space,j collapsed=2[space,j] multi=4[space,j,p,7] extras=p,7"
+    ]);
+    const native = u.secondary.handlers.onactivate();
+    assert.deepEqual([native.face(3), native.face(4)], ["P", "7"]);
+    native.click("CancelBinding");
+    u.last.FindChild("AMKSlot3").handlers.onactivate();
+    u.tick();
+    assert.deepEqual([u.rowEditor.face(3), u.rowEditor.face(4)], ["P", "7"]);
+    u.rowEditor.click("AMKCancel");
+    assert.equal(u.root.GetAttributeString("amk_jump_keys"), "");
+    assert.deepEqual([...u.commands, ...u.nativeSaves, ...u.clearedDrafts], []);
+});
+
+test("the PR 12 two-key result never guesses I and L or imports unrelated text", () => {
+    const u = ui("", "J", bothPrompts(["SPACE", "J"], ["SPACE", "J"]));
+    u.row.handlers.onmouseover();
+    assert.match(u.messages.at(-1), /collapsed=2\[space,j\] multi=2\[space,j\] extras=-/);
+    assert.deepEqual([u.clickPlus().face(3), u.rowEditor.face(4)], [undefined, undefined]);
+    assert.deepEqual(u.commands, []);
+});
+
+test("ambiguous observations cannot create removable keys or log arbitrary label text", () => {
+    const pair = ["SPACE", "J"];
+    for (const [first, second] of [[["L"], ["I"]], [[], ["L", "L"]], [[], ["L", "I", "Q"]],
+        [[], ["I", "L", "unsupported"]], [[], ["L", "J"]]]) {
+        const u = ui("", "J", bothPrompts(pair.concat(first), pair.concat(second)));
+        u.row.handlers.onmouseover();
+        assert.doesNotMatch(u.messages.at(-1), /unsupported/);
+        const d = u.clickPlus();
+        assert.equal(d.find("AMKReset").enabled, false);
+        assert.deepEqual([d.face(3), d.face(4)], [undefined, undefined]);
+        assert.deepEqual(u.commands, []);
+    }
+});
 
 test("only the two stock glyphs provide no evidence of extra keys", () => {
     for (const cached of ["", "p|"]) {
