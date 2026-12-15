@@ -118,6 +118,15 @@
 .AMKJump #BindingsContainer .InputField.ShowCursor CitadelKeyboardGlyph {
     opacity: 0.05;
 }
+/* Idle keys use the stock gray even when customBinding is set or the
+   hidden recorder behind a locked copy has its own AlreadyBound flag. */
+.AMKJump .InputField .KeyboardKeyGlyphContainer {
+    background-color: keybindHousingBGColor;
+}
+.AMKJump .InputField .MouseGlyphBackground {
+    background-color: none;
+    wash-color: keybindHousingBGColor;
+}
 /* Match the native customBinding tint even for a default key like Space.
    The stock glyph can fade via Hide before the field gets ShowCursor. */
 .AMKJump .AMKExtra .ShowCursor .AMKCap .KeyboardKeyGlyphContainer,
@@ -131,13 +140,7 @@
     background-color: brandGreen;
     wash-color: brandGreen&00;
 }
-/* Apply to the visible keycap only. Leave the engine's AlreadyBound,
-   its conflict details and the cursor animation under native control. */
-.AMKJump #BindingsContainer .Binding .InputField .AMKConflictKey,
-.AMKJump #AMKRowBindings .InputField .AMKConflictKey {
-    opacity: 1;
-    transition-duration: 0s;
-}
+/* Conflict sets the color. Only the key under the cursor fades. */
 .AMKJump #BindingsContainer .AMKConflictKey .KeyboardKeyGlyphContainer,
 .AMKJump #AMKRowBindings .AMKConflictKey .KeyboardKeyGlyphContainer,
 .AMKJump #BindingsContainer .AMKConflictKey .MouseGlyphBackground,
@@ -176,20 +179,6 @@
 .AMKJump.AMKDuplicate #AMKConfirm,
 .AMKRecording .AMKOriginal, .AMKRecording #AMKConfirm { visibility: visible; }
 .AMKRecording.AMKKeepSecondary #BindingsContainer #SecondaryBindingContainer.Hide { visibility: visible; }
-/* A rejection belongs to the extra field. The game's AlreadyBound class
-   also tints descendant glyphs, including our copies of the original pair. */
-.AMKRecording .AlreadyBound .AMKOriginal .KeyboardKeyGlyphContainer {
-    background-color: keybindHousingBGColor;
-}
-.AMKRecording .AlreadyBound .AMKOriginal .MouseGlyphBackground {
-    background-color: none;
-    wash-color: keybindHousingBGColor;
-}
-.AMKRecording .AlreadyBound .AMKOriginal.customBinding .KeyboardKeyGlyphContainer,
-.AMKRecording .AlreadyBound .AMKOriginal.customBinding .MouseGlyphBackground {
-    background-color: brandGreen;
-}
-.AMKRecording .AlreadyBound .AMKOriginal.customBinding .MouseGlyphBackground { wash-color: brandGreen&00; }
 .AMKRecording #BindingsContainer #PrimaryBindingContainer.Active,
 .AMKRecording #BindingsContainer #SecondaryBindingContainer.Active {
     background-color: offWhite&06;

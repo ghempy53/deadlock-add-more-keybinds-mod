@@ -355,14 +355,23 @@ test("console tables never invoke accessors, accept inherited values or assume a
     assert.doesNotMatch(u.messages.join(" "), /private/);
 });
 
-test("all four active keycaps use the native green tint behind the cursor with conflict paint last", () => {
+test("Jump keycaps are gray at rest, green during capture and red on conflict in both editors", () => {
     const css = read("extra_jump.css");
     for (const part of ["KeyboardKeyGlyphContainer", "MouseGlyphBackground"]) {
+        const idle = css.indexOf(".AMKJump .InputField ." + part);
+        assert.ok(idle !== -1, part);
+        const rule = css.slice(idle, css.indexOf("}", idle));
+        if (part === "MouseGlyphBackground") {
+            assert.match(rule, /background-color: none;/);
+            assert.match(rule, /wash-color: keybindHousingBGColor;/);
+        } else assert.match(rule, /background-color: keybindHousingBGColor;/);
         for (const selector of [".AMKExtra .ShowCursor .AMKCap", ".ShowCursor CitadelKeyboardGlyph", "CitadelKeyboardGlyph.Hide"]) {
             const start = css.indexOf(".AMKJump " + selector + " ." + part);
-            assert.ok(start !== -1, selector + " " + part);
+            assert.ok(start > idle, selector + " " + part);
             assert.match(css.slice(start, css.indexOf("}", start)), /background-color: brandGreen;/);
             assert.ok(start < css.indexOf(".AMKConflictKey ." + part));
         }
     }
+    // A locked copy can share the hidden recorder's ShowCursor ancestor.
+    assert.doesNotMatch(css, /\.AMKOriginal[^{}]*\{[^}]*brandGreen|\.AMKJump \.ShowCursor \.AMKCap/);
 });

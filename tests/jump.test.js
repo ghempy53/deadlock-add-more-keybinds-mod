@@ -449,10 +449,11 @@ test("duplicate, occupied and reserved keys block extra confirmation", () => {
     assert.deepEqual(u.commands, []);
 });
 
-test("the existing blinking cursor overlays the full red conflict keycap", () => {
+test("the blinking cursor is a sibling of the faded red conflict keycap", () => {
     assert.match(read("editor.xml"), /class="AMKInputValue">\s*<Panel id="AMKDisplay\$slot" class="AMKCap" \/>\s*<Panel class="KeybinderCursor" \/>/);
     const d = ui("l|").clickPlus();
     d.type("L");
+    assert.ok(d.find("AMKField4").BHasClass("ShowCursor"));
     assert.ok(d.find("AMKDisplay4").BHasClass("AMKConflictKey"));
     assert.ok(d.find("AMKBinding4").BHasClass("AlreadyBound"));
 });

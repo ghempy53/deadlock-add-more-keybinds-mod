@@ -271,12 +271,40 @@ test("switching extra fields rejects late input from the previous recorder even 
     }
 });
 
-test("conflict paint overrides the faded key without moving the cursor or showing the disposable recorder", () => {
+test("only the cursor fades a conflicting cap, leaving warnings and the cursor itself visible", () => {
     const css = read("extra_jump.css");
-    assert.match(css, /\.AMKJump #AMKRowBindings \.InputField \.AMKConflictKey\s*\{\s*opacity: 1;/);
+    assert.match(css, /\.AMKJump \.AMKExtra \.InputField\.ShowCursor \.AMKCap,\s*\.AMKJump #BindingsContainer \.InputField\.ShowCursor CitadelKeyboardGlyph\s*\{\s*opacity: 0\.05;/);
+    assert.doesNotMatch(css, /\.AMKConflictKey[^{}]*\{[^}]*opacity\s*:/);
     assert.match(css, /#BindingsContainer \.AMKConflictKey \.KeyboardKeyGlyphContainer,[^{}]+\.MouseGlyphBackground\s*\{\s*background-color: colorEnemy;/);
     assert.match(css, /\.AMKRecording #BindingsContainer #SecondaryDisplayGlyph \{ opacity: 0;/);
     assert.match(css, /\.AMKJump\.AMKDuplicate #ConfirmBinding,/);
     assert.match(css, /\.AMKJump\.AMKDuplicate #AMKConfirm,/);
     assert.doesNotMatch(css, /\.AMKInputValue[^{}]*\{[^}]*flow-children|\.ShowCursor[^{}]*\{[^}]*margin-right/);
+});
+
+test("moving focus from J to an extra slot leaves its visible copy idle until a real conflict", () => {
+    const u = ui();
+    const d = u.secondary.handlers.onactivate();
+    d.find("SecondaryDisplayGlyph").AddClass("customBinding");
+    assert.ok(d.find("SecondaryBinding").BHasClass("ShowCursor"));
+    d.select(3);
+    const copy = d.find("AMKSecondary");
+    assert.ok(copy.BHasClass("customBinding"));
+    assert.equal(copy.FindChildTraverse("KeyboardLetter").text, "J");
+    assert.ok(d.find("AMKField3").BHasClass("ShowCursor"));
+    expectConflicts(d, []);
+    d.type("J");
+    expectConflicts(d, [2, 3]);
+    assert.ok(d.find("AMKField3").BHasClass("ShowCursor"));
+    d.select(4);
+    expectConflicts(d, [2, 3]);
+    assert.ok(!d.find("AMKField3").BHasClass("ShowCursor"));
+    assert.ok(d.find("AMKField4").BHasClass("ShowCursor"));
+    d.type("K");
+    d.select(3);
+    assert.ok(d.find("AMKField3").BHasClass("ShowCursor"));
+    d.type("Backspace");
+    expectConflicts(d, []);
+    d.click("CancelBinding");
+    assert.deepEqual([...u.nativeSaves, ...u.commands], []);
 });
