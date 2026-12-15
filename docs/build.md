@@ -17,7 +17,8 @@ The build downloads the pinned [settings layout](https://github.com/SteamTrackin
 - Clicking **+** or an assigned extra key opens `src/row-editor.xml` directly inside Settings. The editor sits outside the scrolling settings body so it cannot stretch the row. It uses the same field template as the native dialog. The script checks keyboard focus before showing a cursor and reads letters, digits and Space from a text entry. The original dialog handles mouse input.
 - `src/editor.xml` adds two fields to Bind Hotkey. The script reuses whichever native field is already listening or requests the [game's capture event](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L76). It watches both native keys for a changed value. A lost cursor alone cannot copy a stale key. The display uses the game's [keycap structure](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/citadel_ui_keyboard_glyph.xml) and stylesheet with explicit text or mouse icons.
 - Selecting an extra field locks the original pair and disables native Confirm before capture. Before recording another key, the script asks the popup to clear only the temporary key it just captured. This uses the popup's own Clear button event. A late or ignored clear switches the next capture to the same keyboard input as **+**. That input accepts letters, digits and Space. Verify that Cancel preserves the original pair on Windows.
-- Both editors check duplicates in the draft. Rejected input and keys outside the supported set use the selected field's existing warning label. The draft retains the prior key and Confirm stays blocked across field changes. The text entry can retry immediately. Losing focus alone never counts as a rejection.
+- Both editors check duplicates in the draft. Rejected input and keys outside the supported set use the selected field's existing warning label. Unsupported input leaves the prior draft intact and blocks Confirm across field changes. Losing focus alone never counts as a rejection.
+- On a conflict, the focused extra field keeps the rejected keycap red. The original blinking cursor follows its width. A one-character placeholder in the hidden text entry lets Backspace clear just that draft key, then resumes capture. Both paths keep the trash button. If the game signals a conflict before its keycap changes, the recorder waits several frames for the new key. If no key arrives, the warning and Backspace still work without showing a stale keycap.
 - Confirm sends only changed extra keys through `CitadelConCommand` and dismisses the temporary native draft through the same event as Cancel. Mixed edits require reopening the dialog.
 
 ## Standard package checks
@@ -36,18 +37,29 @@ Only confirming a changed extra binding sends a command to the game. The script 
 
 Each read has a 400 ms response window. Only two matching, complete replies can seed the existing extra fields. Opening an editor mid-query prevents changes to the draft. Removing a discovered binding requires a fresh check on Confirm. The package cannot verify whether a key belongs to another command that the Jump query does not list.
 
-The [PR #14 test](history.md#windows-test-after-pr-14) saw four queue callbacks. The follow-up checks plain strings and the queue's own string data fields named `text` or `message`, without calling getters. It accepts console color codes at line boundaries and requires the same argument position and field throughout each reply. Callback counts never populate a slot.
+The [Windows test after PR #16](history.md#windows-test-after-pr-16) printed two Jump assignments in F7. All four queue notifications arrived without arguments. The experimental build now checks several independent sources during the same short window.
 
-The one-line `[Jump] Lookup` report includes the result, reachable panels, listener and callback counts, and candidate API names. It summarizes queue delivery without printing console text.
+- Look for existing output panels in the current and parent layouts. Check fresh event arguments, the queue callback receiver's own message fields and the return value of the exact query separately. A returned string must contain only complete player 0 Jump assignments. Each event recipient must see a complete frame on one channel.
+- Render the game's [Jump tutorial](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/resource/localization/citadel_main/citadel_main_english.txt#L5278) and Mantle hints in temporary invisible labels outside the row. Compare the current action with the first-key and default-action controls. Try three speculative raw-command formats with matching unassigned controls. Single-key text results, hidden or partial glyphs, unresolved tokens and translated sentences cannot fill either slot. The labels are removed after each sample or cancellation.
+- If Settings exposes a KeyValues reader, check only the two player key file names and their binding tables. The player-supplied file used `config.bindings`. PR #7 found no such reader on Windows.
+- Print the current `citadel_use_ui_keybindings` value to F7 by querying its name once. The experiment never changes this setting.
 
-| Field | Meaning |
+All complete sources must agree, and the same source must return the same supported keys twice. A native conflict, changed pair or open editor prevents automatic population. File and hint data can be stale. Removing an automatically detected key requires two matching live command replies from a common source on Confirm. Without live verification the edit stays open and no commands change bindings.
+
+### Reading a J17 log
+
+Hover Jump once with F7 closed, wait two seconds and open F7. The game prints the engine assignments between unique `AMK_` markers. No console input or saved change is required. The unchanged client and a successful simulated read can produce different outcomes. Automatic recovery on Windows remains unverified.
+
+| Log line | Evidence |
 | --- | --- |
-| `queueArgs` | Up to four argument type combinations. `none` means a callback passed no arguments. A dash means no callback. |
-| `queueText` | Number of nonempty strings examined within the size limit, including metadata. |
-| `queueHits` | Lines containing the current start marker, command or end marker, in that order. |
-| `queueParsed` | Accepted start markers, binding rows and end markers, summed across reads. |
+| `[Jump] J17 start` and `hover` | Discovery or removal check, original pair and number of known extras on hover |
+| `[Jump] Lookup` | Listener and callback counts, argument and receiver types, text counts and recognized frame boundaries |
+| `[Jump] J17 targets` and `api` | Reachable console panel scopes and candidate method names on Settings, the binder, keyboard and game APIs. Discovery never calls unknown methods. |
+| `[Jump] J17 pass` | Command return type, localized and rendered hint results, unassigned controls, available binding tables and each complete reply |
+| `[Jump] J17 done` | `found-2` means both fields populated. `no-reply` means no reader supplied a complete answer. `disagreement` and `changed` discard uncertain results. |
+| `[Jump] Conflict` | Focus, availability of the new keycap and Backspace clearing the selected draft slot |
 
-A `no-reply` result means the script recognized no complete reply. In the [PR #15 Windows test](history.md#windows-test-after-pr-15), F7 printed both keys three times while Settings received only empty notifications. Tests that supply readable replies exercise a hypothetical delivery path. The next experiment needs a source that exposes the key names to Settings.
+Only the experimental package runs the lookup. The two builds share the conflict correction, popup layouts and stylesheet. Keep raw logs and player identifiers out of commits.
 
 ## After a game update
 

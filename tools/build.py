@@ -130,7 +130,8 @@ def script_source(binding_check=False):
     if binding_check:
         # The normal script stays byte-identical. In the experiment, share
         # the lookup between the row and both editors' existing Confirm path.
-        check = (SOURCE / "binding_check.js").read_text(encoding="utf-8")
+        check = "\n".join((SOURCE / name).read_text(encoding="utf-8")
+                          for name in ("lookup_sources.js", "binding_check.js"))
         code = insert_after(code, "    var slots = [3, 4];", textwrap.indent(check, " " * 4))
         code = insert_after(code, "            refreshRow(state.keys);",
                             "            checkExistingJumpKeys(row, layer, state, report);")

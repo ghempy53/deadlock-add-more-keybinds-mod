@@ -19,7 +19,9 @@ The row hides Reset while it shows fewer than four keys. Click an original key t
 
 The **+** opens a four-field editor with the first two keys locked. It accepts letters, digits and Space. Empty extra fields stay blank when you move between them.
 
-While a Jump field is listening, its old keycap disappears. Switching fields without typing restores the previous key. Entering the same key in both extra fields blocks Confirm until you change or clear one of them.
+When a Jump field starts listening, the previous keycap disappears. Switching fields without typing restores it.
+
+If two extra fields use the same key, both turn red and **Confirm** stays disabled. The cursor blinks just after the conflicting key in the selected field. Press **Backspace** and type a replacement without clicking again. The trash button still clears the field. Nothing is saved until you confirm.
 
 If the editor receives a key it can't use, **Unsupported key** appears under that field. **Confirm** stays disabled until you replace or clear every rejected selection. The **+** editor only sees typed characters. Keys that produce no text may give no feedback there.
 

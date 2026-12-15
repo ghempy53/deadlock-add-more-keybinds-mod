@@ -108,7 +108,10 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
     function addField(dialog, slot) {
         const binding = new Panel("AMKBinding" + slot, dialog);
         const f = new Panel("AMKField" + slot, binding);
-        new Panel("AMKDisplay" + slot, f);
+        const value = new Panel("", f);
+        value.AddClass("AMKInputValue");
+        new Panel("AMKDisplay" + slot, value);
+        new Panel("", value).AddClass("KeybinderCursor");
         new Panel("AMKClear" + slot, binding);
         const warning = new Panel("", binding);
         warning.AddClass("AMKConflict");
@@ -137,6 +140,14 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
             fn();
         }
         now = end;
+    }
+    function typeEntry(entry, key) {
+        assert.ok(entry.visible && entry.focused, "expected text focus in the editor");
+        const text = key === "Backspace" ? entry.text.slice(0, -1) : entry.text + key;
+        if (text === entry.text) return;
+        entry.text = text;
+        entry.handlers.ontextentrychange();
+        tick();
     }
     function load(panel) {
         vm.runInNewContext(source, { ...globals, $: {
@@ -242,10 +253,7 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
         function type(key) {
             const entry = find("AMKEntry");
             if (entry?.visible && entry.focused) {
-                entry.text = key;
-                entry.handlers.ontextentrychange();
-                tick();
-                return;
+                return typeEntry(entry, key);
             }
             const index = blur();
             if (dialog.rejectDuplicate && key === values()[1 - index]) {
@@ -278,13 +286,7 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
             tick();
         },
         select(slot) { this.click("AMKField" + slot); },
-        type(key) {
-            const entry = find("AMKEntry");
-            assert.ok(entry.visible && entry.focused, "expected text focus in the editor");
-            entry.text = key;
-            entry.handlers.ontextentrychange();
-            tick();
-        },
+        type(key) { typeEntry(find("AMKEntry"), key); },
         face(slot) {
             const text = find("AMKDisplay" + slot).FindChild("AMKText");
             return text?.visible ? text.FindChild("KeyboardLetter").text : undefined;

@@ -102,6 +102,10 @@ Each lookup reported `no-reply`, `queueArgs=none` and `queueText=0`. The two hov
 
 The console printed identical results even when the notification count changed. Counting notifications cannot identify bindings. Changing the parser cannot extract keys from an empty event. The simulation in `tests/binding_check.test.js` reproduces this split and checks that opening the editor and cancelling sends no binding changes.
 
+## Windows test after PR #16
+
+On build 10973, revision 11337474, F7 again listed I and L bound to `+in_mantle` between the query markers. Settings received four `AddQueuedConsoleText` notifications with no arguments and reported `no-reply`. The Jump row and both prompts showed only Space and J. The transcript ends when the editor opened on slot 3.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

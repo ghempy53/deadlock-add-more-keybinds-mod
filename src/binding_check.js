@@ -1,6 +1,10 @@
 // Test package only. Runs inside Settings. Never create,
 // show, or alter the console, read its history, or listen for player input.
 function checkExistingJumpKeys(row, layer, state, report) {
+    if (report) {
+        $.Msg("[Jump] J17 hover checked=" + !!row.GetAttributeString("amk_checked", "") +
+            " extras=" + state.keys.filter(Boolean).length);
+    }
     if (row.GetAttributeString("amk_checked", "") || state.keys.some(Boolean)) return;
     // A prepared but hidden Settings layout can exist at startup. Only query
     // once the row is on screen or the player has actually hovered it.
@@ -19,7 +23,7 @@ function checkExistingJumpKeys(row, layer, state, report) {
     if (!initial) return;
     row.SetAttributeString("amk_checked", "1");
 
-    queryJump(row, initial, function () { return pair() === initial; }, function (reason, keys) {
+    queryJump(row, initial, false, function () { return pair() === initial; }, function (reason, keys) {
         if (keys && pair() === initial && !bindings(row).keys.some(Boolean)) {
             var used = nativeKeys();
             if (keys.some(function (key) { return used[key]; })) reason = "native-conflict";
@@ -64,7 +68,7 @@ function checkJumpRemoval(row, opening, getDraft, confirm, activeDialog, commit)
             main === read(row.FindChildTraverse("keyboardMainGlyph")) &&
             alt === read(row.FindChildTraverse("keyboardSecondaryGlyph"));
     }
-    queryJump(row, main + "|" + alt, unchanged, function (reason, keys) {
+    queryJump(row, main + "|" + alt, true, unchanged, function (reason, keys) {
         if (!keys || !unchanged()) return reason;
         if (keys.join("|") !== opening.keys.filter(Boolean).sort().join("|")) return "changed";
         commit();
@@ -72,35 +76,7 @@ function checkJumpRemoval(row, opening, getDraft, confirm, activeDialog, commit)
     });
 }
 
-function queryJump(row, initial, valid, done) {
-    // A failed lookup should tell us which read APIs this particular
-    // Settings context offers. Inspect names only, never invoke getters.
-    function readers() {
-        var found = [];
-        function inspect(name, obj) {
-            try {
-                for (var i = 0; i < 3 && obj && obj !== Object.prototype && obj !== Function.prototype; i++) {
-                    Object.getOwnPropertyNames(obj).forEach(function (key) {
-                        if (key === "FindChildInLayoutFile" || key === "FindPanelInThisOrParentLayoutFile") return;
-                        if (/^(Get|Read|Load|Lookup|Find|List|Query|Enumerate)\w*(Bind|Key|Config|ConVar|Console|Command|CVar|File)\w*$/i.test(key) &&
-                                key.length <= 56 && found.indexOf(name + "." + key) < 0) found.push(name + "." + key);
-                    });
-                    obj = Object.getPrototypeOf(obj);
-                }
-            } catch (_) {}
-        }
-        inspect("$", $);
-        inspect("binder", row);
-        inspect("keyboard", panel.FindChildTraverse("KeyboardBindingComponent"));
-        if (typeof globalThis !== "undefined") {
-            ["Game", "GameUI", "GameInterfaceAPI", "InputAPI", "Convars", "panorama"].forEach(function (name) {
-                var descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
-                if (descriptor) inspect(name, descriptor.value);
-            });
-        }
-        return found.slice(0, 12).join(",") || "-";
-    }
-
+function queryJump(row, initial, removing, valid, done) {
     function keyName(value) {
         var key = value.toLowerCase();
         var scan = /^scancode(\d+)$/.exec(key);
@@ -111,11 +87,8 @@ function queryJump(row, initial, valid, done) {
         return allowed(key) ? key : "";
     }
 
-    var targets = ["EngineConsole", "ConsoleLog", "ConsoleText"].map(function (id) {
-        return root.FindChildTraverse(id);
-    }).filter(Boolean);
-    var owner = root.FindChildrenWithClassTraverse("ConsolePanel")[0];
-    if (owner && targets.indexOf(owner) < 0) targets.push(owner);
+    var sources = jumpSources(row, initial, keyName);
+    var targets = sources.targets;
     var paths = targets.map(function (p) { return p.id || "panel"; }).join(",") || "-";
     var streams = [];
     var closed = false;
@@ -123,10 +96,12 @@ function queryJump(row, initial, valid, done) {
     var token = "AMK_" + Date.now() + "_" + Math.floor(Math.random() * 1000000);
     var phase = 0;
     var previous = "";
+    var previousSources = [];
     var events = ["JSConsoleOutput", "PostConsoleText", "AddQueuedConsoleText"];
     // PR 14 saw four queue callbacks but no recognizable reply. Report only
     // argument types and counters, never payloads or arbitrary object fields.
     var shapes = [];
+    var receivers = [];
     var queueText = 0;
     var hits = [0, 0, 0];
     var parsed = [0, 0, 0];
@@ -163,6 +138,7 @@ function queryJump(row, initial, valid, done) {
         if (closed) return;
         closed = true;
         streams.forEach(function (s) { try { s.off(); } catch (_) {} });
+        sources.clear();
         reason = done(reason, keys);
         var counts = events.map(function (name) {
             var group = streams.filter(function (s) { return s.name === name; });
@@ -171,7 +147,12 @@ function queryJump(row, initial, valid, done) {
         $.Msg("[Jump] Lookup " + reason + " panels=" + paths + " js,post,queue=" + counts.join(",") +
             " queueArgs=" + (shapes.join(",") || "-") + " queueText=" + queueText +
             " queueHits=" + hits.join("/") + " queueParsed=" + parsed.join("/") +
-            " readers=" + (root.IsValid() && panel.IsValid() && row.IsValid() ? readers() : "-"));
+            " readers=" + sources.readers + " queueThis=" + (receivers.join(",") || "-"));
+        sources.report(reason);
+    }
+
+    function bindingLine(line) {
+        return /^\[Player 0\]\s*:\s*"([a-z0-9]+)"\s*=\s*"\+in_mantle"$/i.exec(line);
     }
 
     // Each recipient must deliver a complete, fresh response by itself.
@@ -206,7 +187,7 @@ function queryJump(row, initial, valid, done) {
                     s.result = s.keys.sort().join("|");
                     if (queued) parsed[2]++;
                 } else if (s.collecting) {
-                    var match = /^\[Player 0\]\s*:\s*"([a-z0-9]+)"\s*=\s*"\+in_mantle"$/i.exec(line);
+                    var match = bindingLine(line);
                     if (!match) {
                         if ((binding || /\[Player 0\]|key_findbinding/i.test(line)) &&
                                 !/^>\s*key_findbinding \+in_mantle$/.test(line)) malformed = true;
@@ -227,6 +208,19 @@ function queryJump(row, initial, valid, done) {
             s.count++;
             if (queued) describe(arguments);
             if (s.count > 128 || arguments.length > 16) { malformed = true; return; }
+            // On #16 the queue callback had no arguments. Check whether the
+            // event delivered a message as its receiver instead. Never walk
+            // a panel, the global object, or a prototype for message text.
+            if (queued && !arguments.length) {
+                var kind = this === null ? "null" : typeof this;
+                if (typeof globalThis !== "undefined" && this === globalThis) kind = "global";
+                else if (this === panel || this === row || this === root || targets.indexOf(this) >= 0) kind = "panel";
+                else if (this && typeof this === "object" && this !== $) {
+                    accept(messageField(this, "text"), "receiver.text");
+                    accept(messageField(this, "message"), "receiver.message");
+                }
+                if (receivers.indexOf(kind) < 0) receivers.push(kind);
+            }
             for (var i = 0; i < arguments.length; i++) {
                 var raw = arguments[i];
                 if (typeof raw === "string") accept(raw, i);
@@ -251,34 +245,87 @@ function queryJump(row, initial, valid, done) {
         } catch (_) {}
     }
 
+    // A return value is a different channel from an event. Only accept
+    // literal Player 0 assignment lines returned by this exact invocation.
+    function direct(result, reply) {
+        sources.note("dispatch=" + (result === null ? "null" : typeof result));
+        if (typeof result !== "string" || !result || result.length > 8192) return;
+        var lines = result.trim().split(/[\r\n]+/);
+        var keys = [];
+        for (var i = 0; i < lines.length; i++) {
+            var match = bindingLine(consoleLine(lines[i]));
+            if (!match) return;
+            keys.push(keyName(match[1]));
+        }
+        reply("return", keys, true);
+    }
+
     function query() {
         if (!valid()) return finish("changed");
         token += "_" + (++phase);
+        sources.begin(phase, token);
         streams.forEach(function (s) { s.collecting = false; s.result = null; });
-        try {
-            $.DispatchEvent("CitadelConCommand", "echo " + token + "_BEGIN");
-            $.DispatchEvent("CitadelConCommand", "key_findbinding +in_mantle");
-            $.DispatchEvent("CitadelConCommand", "echo " + token + "_END");
-        } catch (_) { return finish("unavailable"); }
+        var replies = [], ids = [], live = false;
+        function reply(id, keys, current) {
+            if (keys.some(function (k, i) { return !allowed(k) || keys.indexOf(k) !== i; })) {
+                sources.note(id + "=invalid");
+                malformed = true;
+                return;
+            }
+            var extra = keys.filter(function (k) { return initial.split("|").indexOf(k) < 0; }).sort();
+            if (extra.length > slots.length) {
+                sources.note(id + "=overflow");
+                malformed = true;
+                return;
+            }
+            sources.note(id + "=[" + extra.join(",") + "]");
+            replies.push(extra.join("|"));
+            if (!removing || current) ids.push(id);
+            if (current) live = true;
+        }
+        if (streams.length) {
+            if (phase === 1 && !removing) {
+                // Bare name only. Ask the engine to print the current input
+                // mode to F7, never toggle this archived setting.
+                try { $.DispatchEvent("CitadelConCommand", "citadel_use_ui_keybindings"); }
+                catch (_) { sources.note("mode=unavailable"); }
+            }
+            try {
+                $.DispatchEvent("CitadelConCommand", "echo " + token + "_BEGIN");
+                direct($.DispatchEvent("CitadelConCommand", "key_findbinding +in_mantle"), reply);
+                $.DispatchEvent("CitadelConCommand", "echo " + token + "_END");
+            } catch (_) { sources.note("dispatch=error"); }
+        } else sources.note("dispatch=no-listener");
         $.Schedule(0.4, function () {
             if (closed) return;
+            if (!valid()) return finish("changed");
+            try { sources.sample(reply); }
+            catch (_) { return finish("source-error"); }
+            streams.forEach(function (s, i) {
+                if (s.result !== null) reply(s.name + i, s.result ? s.result.split("|") : [], true);
+            });
             if (malformed || streams.some(function (s) { return s.collecting; })) return finish("incomplete");
-            var replies = streams.map(function (s) { return s.result; }).filter(function (r) { return r !== null; });
-            if (!replies.length) return finish("no-reply");
+            if (!replies.length) return finish(streams.length ? "no-reply" : "no-listener");
             if (replies.some(function (r) { return r !== replies[0]; })) return finish("disagreement");
             if (!replies[0]) return finish("empty");
+            // A cached config or rendered hint can describe yesterday's
+            // bindings. Neither can authorize removing a key on Confirm.
+            if (removing && !live) return finish("no-live-confirmation");
             if (phase === 2) {
-                if (previous !== replies[0]) return finish("changed");
+                if (previous !== replies[0] || !ids.some(function (id) {
+                    return previousSources.indexOf(id) !== -1;
+                })) return finish("changed");
                 return finish("discarded", previous.split("|"));
             }
             previous = replies[0];
+            previousSources = ids;
             query();
         });
     }
+    $.Msg("[Jump] J17 start=" + (removing ? "recheck" : "discover") + " native=" + initial);
     events.forEach(function (name) {
         listen(name, null);
         targets.forEach(function (target) { listen(name, target); });
     });
-    if (!streams.length) return finish("no-listener");
     query();
 }

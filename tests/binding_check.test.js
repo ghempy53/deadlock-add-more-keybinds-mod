@@ -13,8 +13,8 @@ const observed = [response("i"), response("l")];
 
 // Simulate possible recipients separately. Windows has only confirmed the
 // content printed in F7, not that an event sends it to any of these listeners.
-function client({output, available, setup, cached, extra, second = "J"} = {}) {
-    const listeners = new Set(), sent = [], history = [];
+function client({output, available, setup, cached, extra, api, result, second = "J"} = {}) {
+    const listeners = new Set(), sent = [], history = [], modeQueries = [];
     let requests = 0, start;
     function register(event, cb, panel) {
         const name = (panel ? panel.id + "." : "") + event;
@@ -44,9 +44,17 @@ function client({output, available, setup, cached, extra, second = "J"} = {}) {
             UnregisterForUnhandledEvent: (e, h) => listeners.delete(h),
             RegisterEventHandler: (e, p, cb) => register(e, cb, p),
             UnregisterEventHandler: (e, p, h) => listeners.delete(h),
+            ...api,
             DispatchEvent(name, command) {
+                if (command === "citadel_use_ui_keybindings") {
+                    modeQueries.push(name);
+                    return;
+                }
                 sent.push([name, command]);
-                if (command === "key_findbinding +in_mantle") requests++;
+                if (command === "key_findbinding +in_mantle") {
+                    requests++;
+                    return result?.(requests);
+                }
                 if (/_BEGIN$/.test(command)) start = "[Console] " + command.slice(5);
                 if (/_END$/.test(command)) {
                     const end = "[Console] " + command.slice(5);
@@ -55,7 +63,7 @@ function client({output, available, setup, cached, extra, second = "J"} = {}) {
             }
         }
     }, experiment);
-    return Object.assign(u, {sent, history, listeners, hover: () => u.row.handlers.onmouseover(),
+    return Object.assign(u, {sent, history, listeners, modeQueries, hover: () => u.row.handlers.onmouseover(),
         check() {
             assert.equal(listeners.size, 0);
             for (const [event, command] of sent) {
@@ -375,4 +383,241 @@ test("a rejected change to a detected key blocks Confirm before any removal quer
     assert.equal(c.sent.length, 6);
     assert.equal(c.check(), "i|l");
     d.click("AMKCancel");
+});
+
+// The PR #16 client only reported empty queue callbacks, even though the
+// corresponding four lines were readable in F7. Never pass those lines to JS.
+function notifications({fire}) {
+    for (let i = 0; i < 4; ++i) fire(queued);
+}
+
+function hints(render) {
+    let pass = 0;
+    return {
+        CreatePanel(type, parent, id) {
+            const p = new Panel(id || type, parent);
+            if (id?.endsWith("_Hints")) {
+                pass++;
+                p.style = {};
+            } else if (parent.id.endsWith("_Hints") && type === "Label") {
+                assert.equal(parent.hittest, false);
+                assert.equal(parent.hittestchildren, false);
+                assert.equal(parent.style.opacity, "0");
+                assert.equal(parent.style.ignoreParentFlow, "true");
+                let label;
+                Object.defineProperty(p, "text", {
+                    get() { return label; },
+                    set(value) {
+                        const keys = render(value, pass, id);
+                        if (!Array.isArray(keys)) { label = keys ?? value; return; }
+                        label = "";
+                        keys.forEach((key, i) => {
+                            glyph(p, "k" + i, key);
+                            p.FindChild("k" + i).AddClass("KeyboardGlyph");
+                        });
+                    }
+                });
+            }
+            return p;
+        },
+        Localize(token) { return token; }
+    };
+}
+
+function noHints(c) {
+    assert.equal(c.root.all().filter(p => /_Hints$/.test(p.id)).length, 0);
+}
+
+test("J17 reports the PR 16 split without leaking content, writing settings, or leaving hidden labels", () => {
+    let getter = 0;
+    const InputAPI = Object.create(Object.defineProperty({}, "LookupAction", {
+        get() { getter++; return "private"; }
+    }));
+    const c = client({
+        extra: {InputAPI}, output: notifications,
+        api: hints((text, pass, id) => {
+            if (id === "AMK_first") return ["SPACE"];
+            if (id === "AMK_hint") return ["SPACE", "J"];
+            if (id === "AMK_base") return "unrelated private localized prose";
+        })
+    });
+    assert.deepEqual(c.modeQueries, []);
+    c.hover(); c.tick(1); c.hover();
+    assert.deepEqual(c.modeQueries, ["CitadelConCommand"]);
+    assert.equal(c.sent.length, 3);
+    assert.equal(c.check(), "");
+    noHints(c);
+    const report = c.messages.join("\n");
+    assert.match(report, /J17 api InputAPI=LookupAction/);
+    assert.match(report, /J17 pass=1 .*dispatch=undefined.*first=glyphs-1\[space\].*hint=glyphs-2\[space,j\].*base=text.*config=unavailable/);
+    assert.match(report, /J17 done=no-reply passes=1/);
+    assert.doesNotMatch(report, /private|localized prose/);
+    assert.equal(getter, 0);
+});
+
+test("a Settings layout scope can reach an existing event target outside the popup tree", () => {
+    const outside = new Panel("ConsoleText");
+    Object.defineProperty(outside, "text", { get() { throw Error("history"); } });
+    const c = client({
+        api: {FindChildInContext: id => id === "#ConsoleText" && outside},
+        available: ["ConsoleText.PostConsoleText"],
+        output: batch(observed, "ConsoleText.PostConsoleText")
+    });
+    c.hover(); c.tick(1);
+    assert.equal(c.check(), "i|l");
+    assert.match(c.messages.join("\n"), /J17 targets=context.ConsoleText/);
+    noHints(c);
+});
+
+test("independent double reads seed both editors even if all console notifications are empty", () => {
+    for (const options of [
+        {result: () => observed.join("\r\n")},
+        {api: hints(text => text === "[%+in_mantle%]" ? ["I", "L"] : undefined)},
+        {api: hints(text => text === "[%+in_mantle%]" ? "[L, I]" : undefined)},
+        {api: hints(text => text === "$" + "{+in_mantle}" ? "L OR I" : undefined)},
+        {api: hints(text => text === "{g:citadel_binding:'+in_mantle'}" ? ["L", "I"] : undefined)},
+        {api: hints(text => text === "#citadel_hint_mantle" ? ["SPACE","J","L","I"] : undefined)},
+        {api: {LoadKeyValuesFile: path => path === "cfg/user_keys.vcfg" && {
+            config: {bindings: {scancode15: "+in_mantle", i: "+in_mantle", k: "private"}}
+        }}}
+    ]) {
+        const c = client({output: notifications, ...options});
+        c.hover();
+        c.tick(0.41);
+        assert.equal(c.root.GetAttributeString("amk_jump_keys"), "");
+        c.tick(0.5);
+        assert.equal(c.check(), "i|l", c.messages.join("\n"));
+        assert.equal(c.sent.length, 6);
+        assert.equal(c.modeQueries.length, 1);
+        assert.match(c.messages.join("\n"), /J17 done=found-2 passes=2/);
+        assert.doesNotMatch(c.messages.join("\n"), /private/);
+        noHints(c);
+        c.last.FindChild("AMKSlot4").handlers.onactivate();
+        assert.deepEqual([c.rowEditor.face(3), c.rowEditor.face(4)], ["I","L"]);
+        c.rowEditor.click("AMKCancel");
+        const d = c.primary.handlers.onactivate();
+        assert.deepEqual([d.face(3), d.face(4)], ["I","L"]);
+        d.click("CancelBinding");
+    }
+});
+
+test("no listener is required for the saved Jump map and a second read can reject stale data", () => {
+    for (const changed of [true, false]) {
+        let count = 0;
+        const c = client({available: [], api: {LoadKeyValuesFile(path) {
+            if (path !== "cfg/user_keys.vcfg") return undefined;
+            return {bindings: {[++count === 2 && changed ? "x" : "7"]: "+in_mantle"}};
+        }}});
+        c.hover(); c.tick(1);
+        assert.equal(c.check(), changed ? "" : "7|");
+        assert.equal(count, 2);
+        assert.deepEqual(c.sent, []);
+        assert.deepEqual(c.modeQueries, []);
+        noHints(c);
+    }
+});
+
+test("controls, ambiguous commands, partial hints, mixed sources, hidden keys and overflow fail closed", () => {
+    for (const options of [
+        {api: hints(text => text.startsWith("[%") ? "Y, Z" : undefined)},
+        {api: hints(text => text === "[%+in_mantle%]" ? "Y" : undefined)},
+        {api: hints(text => text === "[%+in_mantle%]" ? "SPACE / Y" : undefined)},
+        {api: hints(text => text === "#Sandbox_Tutorial_Zipline_desc" ? ["SPACE", "J", "R"] : undefined)},
+        {api: hints(text => text === "[%+in_mantle%]" ? ["Y", "unrecognized"] : undefined)},
+        {api: hints(text => text === "[%+in_mantle%]" ? ["Y", "Z", "R"] : undefined)},
+        {api: hints(text => text === "#citadel_hint_mantle" ? ["SPACE","K","R"] : undefined)},
+        {api: hints((text, pass) => text === "[%+in_mantle%]" && pass === 2 ? "I,L" : undefined),
+            result: pass => pass === 1 ? observed.join("\n") : undefined},
+        {api: {LoadKeyValuesFile: () => ({bindings: {k: "+in_mantle", p: "+in_mantle;other"}})}},
+        {api: {LoadKeyValuesFile: () => ({bindings: {k: "+in_mantle", f11: "+in_mantle"}})}},
+        {api: {LoadKeyValuesFile: () => ({bindings: {k: "+in_mantle"}})}, output: batch()},
+        {result: () => [response("p"),'bad data'].join("\n")},
+        {result: () => response("k").replace("Player 0","Player 1")}
+    ]) {
+        const c = client(options);
+        c.hover(); c.tick(1);
+        assert.equal(c.check(), "", c.messages.join("\n"));
+        noHints(c);
+    }
+});
+
+test("a saved or rendered key cannot authorize an unbind on its own", () => {
+    const c = client({api: hints(text => text === "[%+in_mantle%]" ? "7 / P" : undefined)});
+    c.hover(); c.tick(1);
+    assert.equal(c.check(), "7|p");
+    c.last.FindChild("AMKSlot3").handlers.onactivate();
+    c.rowEditor.click("AMKClear3");
+    c.rowEditor.click("AMKConfirm");
+    c.tick(1);
+    assert.equal(c.check(), "7|p");
+    assert.match(c.messages.join("\n"), /J17 done=no-live-confirmation/);
+    noHints(c);
+    c.rowEditor.click("AMKCancel");
+});
+
+test("temporary labels are cleaned on cancellation and renderer errors never disable other reads", () => {
+    for (const cancelled of [true, false]) {
+        const c = client({output: batch(), api: hints(() => { throw Error("private renderer error"); })});
+        c.hover(); c.tick(0.1);
+        if (cancelled) c.open();
+        c.tick(1);
+        assert.equal(c.check(), cancelled ? "" : "i|l");
+        assert.doesNotMatch(c.messages.join("\n"), /private/);
+        noHints(c);
+    }
+});
+
+test("a queue receiver must supply its own complete frame and never invokes a getter", () => {
+    let getters = 0;
+    for (const deliver of [true, false]) {
+        const c = client({output({start, end}) {
+            const handle = [...c.listeners].find(s => s.name === queued);
+            for (const message of [start, ...observed, end]) {
+                handle.cb.call(deliver ? {message} : {get message() { getters++; return message; }});
+            }
+        }});
+        c.hover(); c.tick(1);
+        assert.equal(c.check(), deliver ? "i|l" : "");
+        assert.match(lookupReport(c), /queueArgs=none .*queueThis=object/);
+    }
+    assert.equal(getters, 0);
+});
+
+test("a shared saved map cannot join two different live readers to approve removal", () => {
+    const c = client({
+        api: {LoadKeyValuesFile: () => ({bindings: {i: "+in_mantle", l: "+in_mantle"}})},
+        output(args) { batch(observed, args.requests === 4 ? queued : "JSConsoleOutput")(args); }
+    });
+    c.hover(); c.tick(1);
+    assert.equal(c.check(), "i|l");
+    c.last.FindChild("AMKSlot3").handlers.onactivate();
+    c.rowEditor.click("AMKClear3");
+    c.rowEditor.click("AMKConfirm");
+    c.tick(1);
+    assert.equal(c.check(), "i|l");
+    assert.match(c.messages.join("\n"), /J17 done=changed passes=2/);
+    noHints(c);
+    c.rowEditor.click("AMKCancel");
+});
+
+test("correcting a conflict in the experiment leaves the detected pair intact on Cancel", () => {
+    const c = client({output: notifications, result: () => observed.join("\n")});
+    c.hover(); c.tick(1);
+    assert.equal(c.check(), "i|l");
+    c.last.FindChild("AMKSlot4").handlers.onactivate();
+    c.tick();
+    const d = c.rowEditor;
+    d.type("I");
+    assert.equal(d.face(4), "I");
+    assert.ok(d.find("AMKField4").BHasClass("ShowCursor"));
+    d.type("Backspace");
+    assert.deepEqual([d.face(3), d.face(4)], ["I", undefined]);
+    d.type("P");
+    assert.equal(d.confirm.enabled, true);
+    d.click("AMKCancel");
+    c.tick(1);
+    assert.equal(c.check(), "i|l");
+    assert.equal(c.sent.length, 6);
+    assert.match(c.messages.join("\n"), /Conflict focus slot=4 editor=row keycap=visible ready=true/);
+    assert.match(c.messages.join("\n"), /Backspace in slot 4/);
 });

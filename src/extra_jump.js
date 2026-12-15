@@ -288,7 +288,8 @@
         var closed = false;
         function find(id) { return dialog.FindChildTraverse(id); }
         function activeDialog() {
-            return layer ? !closed && layer.BHasClass("AMKEditing") && !panel.BHasClass("Hidden") : isJump();
+            return !closed && panel.IsValid() && !panel.BHasClass("Hidden") &&
+                (layer ? layer.BHasClass("AMKEditing") : isJump());
         }
         opening = opening || bindings(row);
         refreshRow(opening.keys);
@@ -305,6 +306,9 @@
         var entry = null;
         var capture = null;
         var blocked = ["", ""];
+        // A native conflict can identify an occupied key outside the visible
+        // Settings rows. Retyping that key must not bypass the rejection.
+        var denied = {};
         var warnings = slots.map(function (slot) {
             return find("AMKBinding" + slot).FindChildrenWithClassTraverse("AMKConflict")[0];
         });
@@ -316,15 +320,17 @@
             var valid = true;
             slots.forEach(function (slot, i) {
                 var key = draft[i];
-                var conflict = !!blocked[i] || (!!key && (key === draft[1 - i] || !!used[key]));
+                var conflict = !!blocked[i] || (!!key && (key === draft[1 - i] || !!used[key] || !!denied[key]));
                 if (conflict) valid = false;
                 if (conflict && warnings[i]) {
                     warnings[i].text = blocked[i] === "unsupported" ? "Unsupported key" :
                         $.Localize("#Citadel_KeybindConflict");
                 }
                 find("AMKBinding" + slot).SetHasClass("AlreadyBound", conflict);
+                find("AMKBinding" + slot).SetHasClass("AMKConflictKey", conflict && !blocked[i]);
                 find("AMKClear" + slot).enabled = !!key || !!blocked[i];
-                show(find("AMKDisplay" + slot), key);
+                // A rejection with no new glyph cannot identify the attempted key.
+                show(find("AMKDisplay" + slot), blocked[i] === "conflict" ? "" : key);
             });
             if (resetExtras) resetExtras.enabled = draft.some(Boolean) || blocked.some(Boolean);
             confirm.enabled = valid && !capture && draft.join("|") !== opening.keys.join("|");
@@ -376,17 +382,45 @@
 
         function takeKey(key) {
             if (!capture || !activeDialog() || !allowed(key)) return;
-            blocked[capture.index] = "";
-            draft[capture.index] = key;
+            var i = capture.index;
+            blocked[i] = "";
+            draft[i] = key;
             stop();
             draw();
+            if (find("AMKBinding" + slots[i]).BHasClass("AMKConflictKey")) return focusEntry(i, true);
             if (confirm.enabled) confirm.SetFocus();
         }
 
+        // TextEntry only emits changes. A single placeholder makes Backspace
+        // observable even though the keycap itself is a separate panel.
+        var marker = "~";
+        var writing = false;
+        function setText(text) {
+            if (entry.text === text) return;
+            writing = true;
+            try { entry.text = text; } finally { writing = false; }
+        }
+
         function typeKey() {
-            if (!capture || !capture.input || !entry.text || !activeDialog()) return;
+            if (writing || !capture || !capture.ready || !activeDialog() ||
+                    (entry.BHasKeyFocus && !entry.BHasKeyFocus())) return;
+            var i = capture.index;
             var text = entry.text;
-            entry.text = "";
+            if (capture.correcting) {
+                if (text === marker) return;
+                if (!text) {
+                    draft[i] = blocked[i] = "";
+                    capture.correcting = false;
+                    draw();
+                    $.Msg("[Jump] Conflict cleared by Backspace in slot " + slots[i] + ".");
+                    // Keep typing in place on the plus path. In the stock
+                    // popup resume normal mouse and wheel capture as well.
+                    if (!layer) start(i);
+                    return;
+                }
+                text = text.replace(marker, "");
+            } else if (!text) return;
+            setText(capture.correcting ? marker : "");
             if (/^[a-zA-Z0-9 ]$/.test(text)) {
                 takeKey(text === " " ? "space" : text.toLowerCase());
             } else {
@@ -415,9 +449,14 @@
             try { entry.SetPanelEvent("onblur", blurEntry); } catch (_) {}
         }
 
-        function focusEntry(i) {
-            var current = capture = { index: i, input: true };
-            entry.text = "";
+        function focusEntry(i, correcting) {
+            if (!entry) {
+                var input = $.CreatePanel("TextEntry", dialog, "AMKEntry");
+                input.hittest = false;
+                useEntry(input);
+            }
+            var current = capture = { index: i, input: true, correcting: correcting };
+            setText("");
             entry.visible = true;
             if (entry.SetAcceptsFocus) entry.SetAcceptsFocus(true);
             confirm.enabled = false;
@@ -425,6 +464,12 @@
                 if (capture !== current || !panel.IsValid() || !activeDialog()) return;
                 var focused = entry.SetFocus();
                 if (entry.BHasKeyFocus ? entry.BHasKeyFocus() : focused !== false) {
+                    if (correcting) {
+                        setText(marker);
+                        $.Msg("[Jump] Conflict focus slot=" + slots[i] + " editor=" + (layer ? "row" : "native") +
+                            " keycap=" + (blocked[i] ? "unknown" : "visible") + " ready=" + (entry.text === marker));
+                    }
+                    current.ready = true;
                     find("AMKBinding" + slots[i]).AddClass("Active");
                     find("AMKField" + slots[i]).AddClass("ShowCursor");
                 } else if (attempt < 8) {
@@ -486,11 +531,6 @@
                     // A late clear can still move the original second key.
                     // Stop sampling glyphs and use the plus editor's input.
                     prior.timedOut = true;
-                    if (!entry) {
-                        var input = $.CreatePanel("TextEntry", dialog, "AMKEntry");
-                        input.hittest = false;
-                        useEntry(input);
-                    }
                     focusEntry(request.index);
                 } else {
                     stop();
@@ -503,9 +543,15 @@
         function start(i) {
             if (!editExtras()) return;
             stop();
-            if (layer) return focusEntry(i);
+            // An earlier Confirm may still be checking a removal. Editing
+            // again invalidates it even if the same value is re-entered.
+            draft = draft.slice();
             var slot = slots[i];
+            var correcting = blocked[i] === "conflict" || find("AMKBinding" + slot).BHasClass("AMKConflictKey");
+            if (layer || correcting) return focusEntry(i, correcting);
             var before, rejected, bound;
+            var conflictFrames = 0;
+            var pendingKey = "";
             var lastActive = -1;
             var request = capture = { index: i };
             confirm.enabled = false;
@@ -518,7 +564,16 @@
                 var current = recorders.map(function (r) { return read(r.glyph); });
                 var changed = current.findIndex(function (key, n) { return key && key !== before[n]; });
                 var failed = recorders.some(function (r, n) { return !rejected[n] && invalid(r); });
-                var conflict = recorders.some(function (r, n) { return !bound[n] && occupied(r); });
+                var conflict = conflictFrames > 0 || recorders.some(function (r, n) { return !bound[n] && occupied(r); });
+                // The native warning and its glyph can land on different
+                // frames. Give an occupied field time to supply a new glyph
+                // and check a new glyph once more before accepting it.
+                if (!failed && ((conflict && changed < 0 && ++conflictFrames < 5) ||
+                        (!conflict && changed >= 0 && current[changed] !== pendingKey))) {
+                    pendingKey = current[changed];
+                    $.Schedule(1 / 30, function () { sample(attempt + 1); });
+                    return;
+                }
                 if (failed || conflict || changed >= 0) {
                     var r = recorders[changed];
                     var key = current[changed];
@@ -526,8 +581,13 @@
                         blocked[i] = "unsupported";
                         $.Msg("[Jump] Deadlock rejected an unsupported key for slot " + slot + ".");
                     } else if (conflict || (r && occupied(r))) {
-                        blocked[i] = "conflict";
                         $.Msg("[Jump] Deadlock found a conflict for slot " + slot + ".");
+                        if (r && allowed(key)) {
+                            denied[key] = true;
+                            if (original.indexOf(key) < 0) temporary = { index: changed, key: key };
+                            return takeKey(key);
+                        }
+                        blocked[i] = "conflict";
                     } else {
                         if (original.indexOf(key) < 0) temporary = { index: changed, key: key };
                         takeKey(key);
@@ -537,6 +597,7 @@
                     }
                     stop();
                     draw();
+                    if (blocked[i] === "conflict") focusEntry(i, true);
                     return;
                 }
                 if (lastActive < 0 && (attempt === 0 || attempt === 6) && !recorders.some(active)) {
