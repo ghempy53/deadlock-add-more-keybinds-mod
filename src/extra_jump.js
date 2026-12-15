@@ -267,6 +267,7 @@
             row.BHasClass("hasSecondaryBinding") ? read(row.FindChildTraverse("keyboardSecondaryGlyph")) : ""
         ] : [read(primary), read(secondary)];
         var confirm = find("AMKConfirm");
+        var resetExtras = layer && find("AMKReset");
         var recording = !!layer;
         var entry = layer && find("AMKEntry");
         var capture = null;
@@ -283,6 +284,7 @@
                 find("AMKClear" + slot).enabled = !!key;
                 show(find("AMKDisplay" + slot), key);
             });
+            if (resetExtras) resetExtras.enabled = draft.some(Boolean);
             confirm.enabled = valid && !capture && draft.join("|") !== opening.keys.join("|");
         }
 
@@ -478,6 +480,14 @@
                 find("AMKClear" + slot).enabled = false;
                 find("AMKField" + slot).hittest = false;
                 show(find("AMKDisplay" + slot), original[i], glyph);
+            });
+            // Only the extra slots belong to this editor. Their default is
+            // empty. Stage the change like the trash buttons until Confirm.
+            if (resetExtras) resetExtras.SetPanelEvent("onactivate", function () {
+                if (!activeDialog() || !resetExtras.enabled) return;
+                stop();
+                draft = ["", ""];
+                draw();
             });
             find("AMKCancel").SetPanelEvent("onactivate", dismiss);
             find("AMKBackdrop").SetPanelEvent("onactivate", dismiss);

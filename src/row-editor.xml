@@ -1,15 +1,23 @@
 <Panel id="AMKRowEditor" class="AMKJump" acceptsinput="true" defaultfocus="AMKEntry">
     <Button id="AMKBackdrop" acceptsinput="true" />
-    <Panel id="AMKCard">
-        <Label class="AMKTitle" text="#citadel_keybind_popup_title" />
-        <Label class="AMKAction" text="#citadel_keybind_mantle" />
-        <Panel id="AMKRowBindings" class="LeftRightFlow">
-            $fields
-        </Panel>
-        <Panel class="AMKDivider" />
-        <Panel class="AMKButtons LeftRightFlow">
-            <CitadelButton id="AMKCancel" class="Medium Fill" text="#citadel_keybind_popup_cancel" />
-            <CitadelButton id="AMKConfirm" class="Medium Fill CTA" text="#citadel_keybind_popup_confirm" />
+    <Panel id="AMKCard" class="PopupPanel">
+        <Panel id="AMKShadow" hittest="false" />
+        <Panel id="AMKPaper" hittest="false" />
+        <Panel id="AMKContent" class="TopBottomFlow">
+            <Label class="PopupTitle" text="#citadel_keybind_popup_title" />
+            <Panel id="AMKName" class="LeftRightFlow">
+                <Image id="AMKGlobalIcon" src="s2r://panorama/images/icons/settings_global.vsvg" />
+                <Label class="AMKAction" text="#citadel_keybind_mantle" />
+            </Panel>
+            <Panel id="AMKRowBindings" class="LeftRightFlow">
+                $fields
+            </Panel>
+            <Panel class="AMKDivider" />
+            <Panel class="AMKButtons LeftRightFlow">
+                <CitadelButton id="AMKReset" class="Medium Fill" imagesrc="s2r://panorama/images/icons/reset.vsvg" onmouseover="UIShowTextTooltipStyled( #citadel_settings_reset_keybind , SettingsMenuTooltip)" onmouseout="UIHideTextTooltip()" />
+                <CitadelButton id="AMKCancel" class="Medium Fill" text="#citadel_keybind_popup_cancel" />
+                <CitadelButton id="AMKConfirm" class="Medium Fill CTA" text="#citadel_keybind_popup_confirm" />
+            </Panel>
         </Panel>
     </Panel>
     <TextEntry id="AMKEntry" maxchars="2" hittest="false" />

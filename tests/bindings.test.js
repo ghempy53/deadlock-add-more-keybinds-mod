@@ -99,6 +99,20 @@ test("losing evidence while editing prevents a stale unbind", () => {
     }
 });
 
+test("Reset cannot unbind an extra key that changed while the editor was open", () => {
+    const u = ui("", "J", withPrompt(["SPACE", "J", "L"]));
+    const d = u.clickPlus();
+    d.click("AMKReset");
+    u.settings.FindChildTraverse("Extra2").setKey("I");
+    d.click("AMKConfirm");
+    assert.deepEqual(u.commands, []);
+    assert.equal(d.confirm.enabled, false);
+    d.click("AMKCancel");
+    const reopened = u.clickPlus();
+    assert.equal(reopened.face(3), "I");
+    reopened.click("AMKCancel");
+});
+
 test("old prompt data cannot resurrect a cleared key after Confirm", () => {
     const u = ui("", "J", withPrompt(["SPACE", "J", "I", "L"]));
     const d = u.open();
