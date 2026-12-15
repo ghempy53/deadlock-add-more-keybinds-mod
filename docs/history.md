@@ -128,6 +128,12 @@ F7 recorded J in slot 3 and a native conflict in slot 4. F7 still listed I and L
 
 Two visual issues remained. Moving to another slot left J green, and the red key under the blinking cursor stayed at full opacity.
 
+## Windows test after PR #21
+
+J faded under the cursor and returned to gray after switching slots. The conflict, correction and Cancel checks passed. Opening Jump through J and clicking slot 3 left slots 1 and 2 unclickable. Slot 4 still responded.
+
+F7 showed slot 3 receiving J from native field 1. The mod blocked clicks on both original containers while borrowing the native listener. The simulation previously skipped that check. F7 still reported I and L for Jump, while Settings saw only Space and J.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

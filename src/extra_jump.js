@@ -410,7 +410,10 @@
         var recording = !!layer;
         var entry = null;
         var capture = null;
-        var blocked = ["", ""];
+        // After the popup starts recording, the selected field and the
+        // physical listener can differ. Keep all four visible values separate.
+        var pairDraft = original.slice();
+        var blocked = ["", "", "", ""];
         // A native conflict can identify an occupied key outside the visible
         // Settings rows. Retyping that key must not bypass the rejection.
         var denied = Object.create(null);
@@ -422,8 +425,7 @@
         });
         var pendingClear = null;
 
-        // Use only the four displayed values. Once the originals are locked,
-        // their hidden native glyphs are temporary recorders, never a fifth key.
+        // The hidden native glyphs are temporary recorders, never a fifth key.
         var copies = layer ? [find("AMKDisplay1"), find("AMKDisplay2")] :
             [find("AMKPrimary"), find("AMKSecondary")];
         function warningText(names) {
@@ -439,12 +441,21 @@
                 r.warning.SetHasClass("AMKShowOwner", !!text);
             }
         }
+        function pairChanged() {
+            return pairDraft[0] !== original[0] || pairDraft[1] !== original[1];
+        }
+        function nativeChanged() {
+            return read(primary) !== original[0] || read(secondary) !== original[1];
+        }
+        function extraChanged() {
+            return draft[0] !== opening.keys[0] || draft[1] !== opening.keys[1];
+        }
         function draw() {
-            var pair = recording ? original : [read(primary), read(secondary)];
-            var keys = pair.concat(draft.map(function (key, i) {
+            var pair = recording ? pairDraft : [read(primary), read(secondary)];
+            var keys = pair.concat(draft).map(function (key, i) {
                 // A native rejection with no new glyph cannot identify a key.
                 return blocked[i] === "conflict" ? "" : key;
-            }));
+            });
             var duplicates = keys.map(function (key) {
                 return !!key && key !== "?" && keys.indexOf(key) !== keys.lastIndexOf(key);
             });
@@ -472,40 +483,54 @@
             caps.forEach(function (cap, n) {
                 var recorder = recorders[n];
                 var stock = !recording && occupied(recorder);
-                var names = !recording && external(pair[n], true);
+                var names = external(keys[n], true);
                 // Keep the native owner's label and Bind Anyway behavior
                 // when the game is already handling this Settings conflict.
                 var supplement = names && (!stock || owners[pair[n]]);
-                if (supplement) blockedOriginal = true;
-                if (recorder) originalWarning(recorder, supplement ? warningText(names) : "");
+                if (supplement || blocked[n]) blockedOriginal = true;
+                var warning = blocked[n] === "unsupported" ? "Unsupported key" :
+                    (supplement || blocked[n] ? warningText(names || []) : "");
+                if (recorder) originalWarning(recorder, warning);
+                else {
+                    var group = find("AMKBinding" + (n + 1));
+                    group.FindChildrenWithClassTraverse("AMKConflict")[0].text = warning;
+                    group.SetHasClass("AlreadyBound", !!warning);
+                }
+                if (recording) show(cap, keys[n], n ? secondary : primary);
                 cap.SetHasClass("AMKConflictKey", !!(duplicates[n] || stock || supplement));
             });
 
-            var valid = !duplicate;
+            var valid = !duplicate && !blockedOriginal;
             slots.forEach(function (slot, i) {
                 var key = keys[i + 2];
                 var names = external(key, false);
                 var conflict = duplicates[i + 2] || !!names;
-                var unsupported = blocked[i] === "unsupported";
+                var unsupported = blocked[i + 2] === "unsupported";
                 var group = find("AMKBinding" + slot);
-                if (conflict || blocked[i]) valid = false;
+                if (conflict || blocked[i + 2]) valid = false;
                 if (warnings[i]) {
                     warnings[i].text = unsupported ? "Unsupported key" :
-                        (conflict || blocked[i] ? warningText(names || []) : "");
+                        (conflict || blocked[i + 2] ? warningText(names || []) : "");
                 }
-                group.SetHasClass("AlreadyBound", conflict || blocked[i] === "conflict");
+                group.SetHasClass("AlreadyBound", conflict || blocked[i + 2] === "conflict");
                 group.SetHasClass("AMKUnsupported", unsupported);
                 var cap = find("AMKDisplay" + slot);
                 cap.SetHasClass("AMKConflictKey", conflict);
-                find("AMKClear" + slot).enabled = !!key || !!blocked[i];
+                find("AMKClear" + slot).enabled = !!key || !!blocked[i + 2];
                 show(cap, key);
             });
-            if (resetExtras) resetExtras.enabled = draft.some(Boolean) || blocked.some(Boolean);
-            confirm.enabled = recording && valid && !capture && draft.join("|") !== opening.keys.join("|");
-            // Show the existing disabled Confirm while a native draft collides.
-            // Never force the game's own button enabled when a duplicate clears.
-            dialog.SetHasClass("AMKDuplicate", !recording && (duplicate || blockedOriginal));
-            return duplicate || blockedOriginal;
+            if (resetExtras) resetExtras.enabled = draft.some(Boolean) || blocked.slice(2).some(Boolean);
+            // A live stock draft can only be submitted through the game's
+            // own enabled Confirm. Never submit either disposable recorder.
+            // The + editor and a borrowed listener can preview an original
+            // replacement. Neither owns a stock pair that can safely save it.
+            var ready = recording || (!recorders.some(active) && !recorders.some(invalid) &&
+                !recorders.some(occupied) && (!nativeChanged() || find("ConfirmBinding").enabled));
+            confirm.enabled = valid && !capture && !pairChanged() && extraChanged() && ready;
+            // Borrow the stock button's position while the extras need validation.
+            var guard = !valid || extraChanged();
+            dialog.SetHasClass("AMKDuplicate", !recording && guard);
+            return guard;
         }
 
         // Only the first two indices exist in the game. Disable the stock save
@@ -513,21 +538,23 @@
         function editExtras() {
             if (!activeDialog()) return false;
             if (recording) return true;
-            if (read(primary) !== original[0] || read(secondary) !== original[1]) {
-                $.Msg("[Jump] Confirm or cancel changes to the original keys first.");
-                return false;
-            }
+            if (nativeChanged()) return false;
             var nativeConfirm = find("ConfirmBinding");
             nativeConfirm.enabled = false;
             nativeConfirm.visible = false;
             nativeConfirm.SetPanelEvent("onactivate", function () {});
-            ["PrimaryBindingContainer", "SecondaryBindingContainer", "AddSecondaryBindingPanel",
-                "ResetBinding"].forEach(function (id) {
+            // Keep stock Clear and Reset away from the temporary recorder.
+            ["ClearBinding1", "ClearBinding2", "AddSecondaryBindingPanel", "ResetBinding"].forEach(function (id) {
                 var control = find(id);
                 control.hittest = control.hittestchildren = false;
             });
-            show(find("AMKPrimary"), original[0], primary);
-            show(find("AMKSecondary"), original[1], secondary);
+            recorders.forEach(function (r, n) {
+                // Leave the XML capture action on the underlying field for
+                // delayed native activation. Only physical clicks hit this cover.
+                var hit = $.CreatePanel("Button", r.field, "AMKReturn" + (n + 1));
+                hit.AddClass("AMKReturn");
+                hit.SetPanelEvent("onactivate", function () { start(n); });
+            });
             panel.SetHasClass("AMKKeepSecondary", !!original[1]);
             panel.AddClass("AMKRecording");
             recording = true;
@@ -538,10 +565,25 @@
         function stop() {
             capture = null;
             if (entry) entry.visible = false;
-            slots.forEach(function (slot) {
-                find("AMKBinding" + slot).RemoveClass("Active");
-                find("AMKField" + slot).RemoveClass("ShowCursor");
-            });
+            for (var n = 0; n < 4; ++n) {
+                if (recorders[n]) recorders[n].group.RemoveClass("AMKSelected");
+                else {
+                    find("AMKBinding" + (n + 1)).RemoveClass("Active");
+                    find("AMKField" + (n + 1)).RemoveClass("ShowCursor");
+                }
+            }
+        }
+
+        function indicate(n) {
+            if (recorders[n]) recorders[n].group.AddClass("AMKSelected");
+            else {
+                find("AMKBinding" + (n + 1)).AddClass("Active");
+                find("AMKField" + (n + 1)).AddClass("ShowCursor");
+            }
+        }
+
+        function hasConflict(i) {
+            return (copies[i] || find("AMKDisplay" + (i + 1))).BHasClass("AMKConflictKey");
         }
 
         function dismiss() {
@@ -557,10 +599,11 @@
             if (!capture || !activeDialog() || !allowed(key)) return;
             var i = capture.index;
             blocked[i] = "";
-            draft[i] = key;
+            if (i < 2) pairDraft[i] = key;
+            else draft[i - 2] = key;
             stop();
             draw();
-            if (find("AMKDisplay" + slots[i]).BHasClass("AMKConflictKey")) return focusEntry(i);
+            if (hasConflict(i)) return focusEntry(i);
             if (confirm.enabled) confirm.SetFocus();
         }
 
@@ -616,12 +659,15 @@
             try { entry.SetPanelEvent("onblur", blurEntry); } catch (_) {}
         }
 
+        function ensureEntry() {
+            if (entry) return;
+            var input = $.CreatePanel("TextEntry", dialog, "AMKEntry");
+            input.hittest = false;
+            useEntry(input);
+        }
+
         function focusEntry(i) {
-            if (!entry) {
-                var input = $.CreatePanel("TextEntry", dialog, "AMKEntry");
-                input.hittest = false;
-                useEntry(input);
-            }
+            ensureEntry();
             var current = capture = { index: i, input: true };
             setText("");
             entry.visible = true;
@@ -641,14 +687,13 @@
                     setText(marker);
                     current.hasMarker = entry.text === marker;
                     current.ready = true;
-                    find("AMKBinding" + slots[i]).AddClass("Active");
-                    find("AMKField" + slots[i]).AddClass("ShowCursor");
+                    indicate(i);
                 } else if (attempt < 8) {
                     $.Schedule(1 / 30, function () { focus(attempt + 1); });
                 } else {
                     stop();
                     draw();
-                    $.Msg("[Jump] Could not focus slot " + slots[i] + ".");
+                    $.Msg("[Jump] Could not focus slot " + (i + 1) + ".");
                 }
             }
             $.Schedule(0, function () { focus(0); });
@@ -682,7 +727,7 @@
             // populate after the key. Only take a label for this exact key.
             function details(attempt) {
                 if (!activeDialog() || denied[key] !== refusal || !occupied(r) ||
-                        (attempt && draft.indexOf(key) < 0)) return;
+                        (attempt && pairDraft.concat(draft).indexOf(key) < 0)) return;
                 if (dupeKey(r) === key) refusal.name = actionName(r.group.FindChildTraverse("ExistingBinding"));
                 if (refusal.name) {
                     if (attempt) draw();
@@ -704,11 +749,26 @@
                         draw() || recorders.some(invalid)) return;
                 $.DispatchEvent("CitadelConfirmKeyBind", button);
             });
+            function returnToStock() {
+                if (recording || !activeDialog()) return;
+                draft = draft.slice();
+                stop();
+                draw();
+            }
+            recorders.forEach(function (r) {
+                r.field.SetPanelEvent("onmousedown", returnToStock);
+            });
             var last;
             function sample() {
                 if (recording || !activeDialog()) return;
-                var state = [read(primary), read(secondary), occupied(recorders[0]), occupied(recorders[1])];
-                if (last && state.some(function (value, i) { return value !== last[i]; })) draw();
+                if (capture && recorders.some(active)) returnToStock();
+                var state = [read(primary), read(secondary), occupied(recorders[0]), occupied(recorders[1]),
+                    recorders.some(active), recorders.some(invalid), button.enabled];
+                if (last && state.some(function (value, i) { return value !== last[i]; })) {
+                    // Invalidate a pending removal check on a native edit too.
+                    if (state[0] !== last[0] || state[1] !== last[1]) draft = draft.slice();
+                    draw();
+                }
                 last = state;
                 $.Schedule(1 / 30, sample);
             }
@@ -749,9 +809,11 @@
             // An earlier Confirm may still be checking a removal. Editing
             // again invalidates it even if the same value is re-entered.
             draft = draft.slice();
-            var slot = slots[i];
-            var correcting = blocked[i] === "conflict" || find("AMKDisplay" + slot).BHasClass("AMKConflictKey");
-            if (layer || correcting) return focusEntry(i);
+            var slot = i + 1;
+            var correcting = blocked[i] === "conflict" || hasConflict(i);
+            // Switching from a live recorder to a red slot must reuse that
+            // recorder. A TextEntry cannot take a key while it is listening.
+            if (layer || (correcting && !recorders.some(active))) return focusEntry(i);
             var rejected, bound, previousDupe;
             var conflictIndex = -1;
             var conflictFrames = 0;
@@ -844,8 +906,7 @@
                 if (selected >= 0) {
                     request.recorder = selected;
                     if (lastActive < 0) {
-                        find("AMKField" + slot).AddClass("ShowCursor");
-                        find("AMKBinding" + slot).AddClass("Active");
+                        indicate(i);
                     }
                     lastActive = attempt;
                 }
@@ -868,36 +929,70 @@
             });
         }
 
+        // Use the press before activation to give the stock listener a
+        // chance to release focus. Keyboard edits can then leave both real
+        // bindings in place. Re-selecting the active field requests the
+        // full native recorder for mouse buttons and the wheel.
+        function selectExtra(index, press) {
+            if (!activeDialog()) return;
+            if (recording) return start(index);
+            var repeat = capture && capture.ready && capture.index === index;
+            if ((!press || repeat) && !nativeChanged()) return start(index);
+            stop();
+            draft = draft.slice();
+            focusEntry(index);
+            draw();
+        }
+
         slots.forEach(function (slot, i) {
-            find("AMKField" + slot).SetPanelEvent("onactivate", function () { start(i); });
+            var field = find("AMKField" + slot);
+            var press;
+            if (!layer) field.SetPanelEvent("onmousedown", function () {
+                if (recording || !activeDialog()) return;
+                press = {};
+                if (capture || !recorders.some(active)) return;
+                ensureEntry();
+                entry.visible = true;
+                if (entry.SetAcceptsFocus) entry.SetAcceptsFocus(true);
+                entry.SetFocus();
+                // A drag out of the field can end without an activation.
+                var pending = press;
+                $.Schedule(0.5, function () {
+                    if (activeDialog() && press === pending && !capture) entry.visible = false;
+                });
+            });
+            field.SetPanelEvent("onactivate", function () {
+                var released = press && !recorders.some(active);
+                press = null;
+                selectExtra(i + 2, released);
+            });
             find("AMKClear" + slot).SetPanelEvent("onactivate", function () {
-                if (!editExtras()) return;
+                if (!activeDialog()) return;
                 stop();
-                blocked[i] = "";
+                blocked[i + 2] = "";
                 draft[i] = "";
                 draw();
             });
         });
         confirm.SetPanelEvent("onactivate", function () {
-            if (!recording || capture || !activeDialog()) return;
+            if (capture || !activeDialog()) return;
             draw();
             if (!confirm.enabled) return;
+            var commitNative = !recording && nativeChanged();
             confirm.enabled = false;
             if (!save(row, opening, draft, owners)) return;
             opening.keys = draft.slice();
             if (layer) return dismiss();
-            // Same dismissal as Cancel. Never commit the native recording.
-            $.DispatchEvent("UIPopupButtonClicked", "");
+            if (commitNative) $.DispatchEvent("CitadelConfirmKeyBind", find("ConfirmBinding"));
+            else $.DispatchEvent("UIPopupButtonClicked", "");
         });
         draw();
         dialog.AddClass("AMKJump");
         if (!layer) watchOriginals();
         if (layer) {
-            [primary, secondary].forEach(function (glyph, i) {
-                var slot = i + 1;
+            [1, 2].forEach(function (slot) {
                 find("AMKClear" + slot).enabled = false;
-                find("AMKField" + slot).hittest = false;
-                show(find("AMKDisplay" + slot), original[i], glyph);
+                find("AMKField" + slot).SetPanelEvent("onactivate", function () { start(slot - 1); });
             });
             // Only the extra slots belong to this editor. Their default is
             // empty. Stage the change like the trash buttons until Confirm.
@@ -905,7 +1000,7 @@
                 if (!activeDialog() || !resetExtras.enabled) return;
                 stop();
                 draft = ["", ""];
-                blocked = ["", ""];
+                blocked[2] = blocked[3] = "";
                 draw();
             });
             find("AMKCancel").SetPanelEvent("onactivate", dismiss);
@@ -921,7 +1016,7 @@
             }
             $.Schedule(0.15, checkVisibility);
             $.Msg("[Jump] Opened extra key editor for slot " + slots[requested] + ".");
-            start(requested);
+            start(requested + 2);
         }
     }
 

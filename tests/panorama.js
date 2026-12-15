@@ -246,8 +246,15 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
         fields.forEach((f, i) => f.SetPanelEvent("onactivate", () => dialog.record(i)));
         load(dialog);
         const click = id => {
-            const p = find(id);
+            const field = find(id);
+            // A real pointer hits a visible full-field button before its
+            // parent. Programmatic Activated events still target the parent.
+            const p = field.children.find(child => child.visible && child.BHasClass("AMKReturn")) || field;
             assert.ok(p.enabled && p.visible, id + " must be available");
+            assert.notEqual(p.hittest, false, id + " must receive clicks");
+            for (let parent = p.GetParent(); parent; parent = parent.GetParent()) {
+                assert.notEqual(parent.hittestchildren, false, parent.id + " must allow clicks on " + id);
+            }
             p.handlers.onactivate();
         };
         function select(slot) {

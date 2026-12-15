@@ -649,3 +649,21 @@ test("experimental lookup accepts named Backspace or scan 42 independently of De
         assert.equal(c.check(), key === "scancode76" ? "" : "backspace|");
     }
 });
+
+test("the experimental Jump script also routes J → 3 → 1 → 4 → 2 and discards the draft", () => {
+    const u = ui("", "J", {}, experiment);
+    const d = u.secondary.handlers.onactivate();
+    for (const id of ["AMKField3", "PrimaryBinding", "AMKField4", "SecondaryBinding"]) {
+        d.click(id);
+        u.tick(0.15);
+    }
+    assert.ok(d.find("SecondaryBindingContainer").BHasClass("AMKSelected"));
+    d.type("Backspace");
+    assert.equal(d.find("AMKSecondary").FindChildTraverse("KeyboardLetter").text, "BACKSPACE");
+    assert.equal(d.face(3), undefined);
+    assert.equal(d.face(4), undefined);
+    d.click("CancelBinding");
+    u.tick(1);
+    assert.deepEqual(u.nativeSaves, []);
+    assert.deepEqual(u.commands.filter(command => /^(?:un)?bind\s/.test(command)), []);
+});

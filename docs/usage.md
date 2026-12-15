@@ -17,7 +17,7 @@ The row hides Reset while it shows fewer than four keys. Click an original key t
 2. Press a free key. Its label should appear in the selected field.
 3. Choose **Confirm** to apply the change or **Cancel** to discard it.
 
-The **+** opens a four-field editor with the first two keys locked. It accepts letters, digits, Space and Backspace. Empty extra fields stay blank when you move between them.
+The **+** opens a four-field editor that accepts letters, digits, Space and Backspace. You can select all four fields here. Changes to the first two are previews and block Confirm until those keys match the originals. To save a change to slot 1 or 2, open Jump through an original key. Empty extra fields stay blank when you move between them.
 
 Select a filled field to edit it. The current key appears faint green behind the blinking cursor and goes gray when you move to another field. Press a new key to replace it. **Backspace** assigns Backspace. Use the trash button to clear the field.
 
@@ -29,7 +29,9 @@ If the editor receives a key it can't use, **Unsupported key** appears under tha
 
 In this editor, **Reset** clears the visible extra fields and any warnings for review. **Cancel** discards the change. **Confirm** removes the previously displayed extra bindings and leaves the first two keys alone.
 
-Click either original key to open Deadlock’s binding dialog. Use this route to edit the original pair or to capture mouse buttons 3–5 or a wheel direction in an extra field. Selecting an extra field locks the original keys and Reset until you close the dialog.
+Click either original key to open Deadlock’s binding dialog. You can switch back and forth between the original and extra fields. To record a mouse button (3–5) or wheel direction in an extra field, click that field again while the cursor is blinking, before changing the original keys.
+
+If the game keeps its native listener active, the mod borrows it for capture. You can still move the cursor and test replacements. In that mode the first two fields have the same preview limit as **+**. To change an original key if Confirm stays disabled, cancel and reopen through that key.
 
 **Use a free key for extra slots.** Deadlock can give a native binding priority over a console binding without a warning. On the tested Windows build, Settings cannot read console-only assignments. Confirming a key can replace a hidden console command. Switching heroes can also change which actions share a key.
 
@@ -41,7 +43,7 @@ A key without a label may still work after restarting. Avoid replacing a key who
 
 ## Test without saving
 
-With Space and J assigned, click **J** in the Jump row. Click slot 3 and check that J goes gray. Press **J**. Slot 3 should show faint red behind the cursor while slot 2 shows solid red. Press **Backspace** in slot 3. If Backspace is only used for Shop search, the warning should clear. If W is assigned to Move forward, click slot 4 and press **W**. The warning should name Move forward. Choose **Cancel**. The row should still show Space and J.
+Click **J** in the Jump row. Without typing, click slots **3 → 1 → 4 → 2**. Only the selected slot should show the cursor. Press **Backspace** in slot 2. Only J should change. Click **Cancel** and verify that the row still shows Space and J.
 
 ## Verify that the editor works
 
