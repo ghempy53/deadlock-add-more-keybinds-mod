@@ -37,7 +37,7 @@ test("multi-key Jump prompt can fill both editors on first open without a comman
     const native = u.secondary.handlers.onactivate();
     assert.deepEqual([native.face(3), native.face(4)], ["P", "7"]);
     native.click("CancelBinding");
-    u.last.FindChild("AMKSlot3").handlers.onactivate();
+    u.row.FindChildTraverse("AMKKey3").handlers.onactivate();
     u.tick();
     assert.deepEqual([u.rowEditor.face(3), u.rowEditor.face(4)], ["P", "7"]);
     u.rowEditor.click("AMKCancel");
@@ -99,7 +99,7 @@ test("additional Mantle glyphs populate the row and both editors without a comma
             assert.equal(native.face(index + 3), key);
         }
         native.click("CancelBinding");
-        u.last.FindChild("AMKSlot4").handlers.onactivate();
+        u.row.FindChildTraverse("AMKKey4").handlers.onactivate();
         u.tick();
         assert.ok(u.rowEditor.find("AMKField4").BHasClass("ShowCursor"));
         assert.deepEqual([u.rowEditor.face(3), u.rowEditor.face(4)], pair);

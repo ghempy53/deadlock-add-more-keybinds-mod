@@ -2,37 +2,93 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { ui, Panel, glyph, read } = require("./panorama.js");
 
-test("the four outer Jump keys use neutral housings until the whole row is highlighted", () => {
-    for (const input of ["J", "MouseButton4"]) {
-        let other;
-        const u = ui("i|l", input, {setup(root) {
-            const row = root.FindChildTraverse("MantleBinder");
-            for (const id of ["keyboardMainGlyph", "keyboardSecondaryGlyph"]) {
-                row.FindChildTraverse(id).AddClass("customBinding");
-            }
-            other = new Panel("OtherBinder", row.GetParent());
-            glyph(other, "keyboardSecondaryGlyph", "J");
-            other.FindChild("keyboardSecondaryGlyph").AddClass("customBinding");
-        }});
-        const primary = u.primary.FindChildTraverse("KeyboardKey");
-        const second = u.secondary.FindChildTraverse(input === "J" ? "KeyboardKey" : "MouseButtonBG");
-        for (const hover of [false, true, false, true, false]) {
-            u.wrapper.handlers[hover ? "onmouseover" : "onmouseout"]();
-            if (hover) u.row.handlers.onmouseover();
-            u.tick(0.3);
-            for (const face of [primary, second]) {
-                assert.equal(face.style.backgroundColor, hover ? undefined : "#ACA395");
-            }
-            assert.ok(u.secondary.FindChildTraverse("keyboardSecondaryGlyph").BHasClass("customBinding"));
-            assert.deepEqual(other.FindChildTraverse("KeyboardKey").style, {});
-            for (const slot of [3, 4]) {
-                const cap = u.row.FindChildTraverse("AMKKey" + slot);
-                assert.ok(cap.BHasClass("light") && !cap.BHasClass("customBinding"));
-                assert.equal(cap.FindChildTraverse("KeyboardLetter").text, slot === 3 ? "I" : "L");
-            }
-        }
-        assert.deepEqual(u.commands, []);
+test("only the pointed Jump key fills green, including stock Space and custom J", () => {
+    let other;
+    const u = ui("i|l", "J", {setup(root) {
+        const row = root.FindChildTraverse("MantleBinder");
+        row.FindChildTraverse("keyboardSecondaryGlyph").AddClass("customBinding");
+        other = new Panel("OtherBinder", row.GetParent());
+        glyph(other, "keyboardSecondaryGlyph", "J");
+        other.FindChild("keyboardSecondaryGlyph").AddClass("customBinding");
+    }});
+    const keys = [u.primary, u.secondary, u.row.FindChildTraverse("AMKKey3"), u.row.FindChildTraverse("AMKKey4")];
+    function check(active) {
+        keys.forEach((key, i) => {
+            const face = key.FindChildrenWithClassTraverse("KeyboardKeyGlyphContainer")[0];
+            assert.equal(face.style.backgroundColor, i === active ? "#5FE69E" : "#ACA395");
+            assert.equal(face.style.transitionDuration, "0s");
+            const letter = face.FindChildTraverse("KeyboardLetter");
+            assert.equal(letter.style.color, "#10130D");
+            assert.equal(letter.text, ["SPACE","J","I","L"][i]);
+        });
     }
+    check(-1);
+    u.row.handlers.onmouseover();
+    check(-1);
+    for (const panel of [u.wrapper, u.first, u.last, u.reset, u.extra, ...u.row.FindChildrenWithClassTraverse("AMKOr")]) {
+        assert.equal(panel.handlers.onmouseover, undefined);
+    }
+    for (const key of keys.slice(2)) {
+        const group = key.GetParent();
+        assert.ok(!group.hittest && group.hittestchildren && !key.hittestchildren);
+        assert.equal(group.handlers.onactivate, undefined);
+        assert.equal(group.FindChildrenWithClassTraverse("AMKOr")[0].hittest, false);
+    }
+    for (const [i, key] of keys.entries()) {
+        key.handlers.onmouseover();
+        u.row.handlers.onmouseover();
+        u.tick(0.3);
+        check(i);
+        key.handlers.onmouseout();
+        check(-1);
+    }
+    keys[1].handlers.onmouseover();
+    keys[0].handlers.onmouseover();
+    keys[1].handlers.onmouseout(); // A late leave must not clear Space.
+    check(0);
+    keys[0].handlers.onmouseout();
+    check(-1);
+    assert.ok(u.secondary.FindChildTraverse("keyboardSecondaryGlyph").BHasClass("customBinding"));
+    assert.deepEqual(other.FindChildTraverse("KeyboardKey").style, {});
+    assert.deepEqual(u.commands, []);
+});
+
+test("native and extra mouse keys use a dark icon on the same per-key fill", () => {
+    const u = ui("mouse5|mwheelup", "MouseButton4");
+    const keys = [u.secondary, u.row.FindChildTraverse("AMKKey3"), u.row.FindChildTraverse("AMKKey4")];
+    for (const current of keys) {
+        current.handlers.onmouseover();
+        for (const key of keys) {
+            const bg = key.FindChildTraverse("MouseButtonBG");
+            assert.equal(bg.style.backgroundColor, key === current ? "#5FE69E" : "#ACA395");
+            assert.equal(bg.style.washColor, "none");
+            assert.equal(key.FindChildTraverse("MouseButtonImage").style.washColor, "#10130D");
+        }
+        current.handlers.onmouseout();
+        assert.equal(current.FindChildTraverse("MouseButtonBG").style.backgroundColor, "#ACA395");
+    }
+});
+
+test("late extra key targets attach once and open only their own slot on a full click", () => {
+    let key;
+    const u = ui("i|l", "J", {setup(root) {
+        key = root.FindChildTraverse("AMKKey4");
+        key.id = "";
+    }});
+    assert.equal(key.handlers.onactivate, undefined);
+    key.id = "AMKKey4";
+    u.tick(0.1);
+    for (const slot of [3, 4]) {
+        const cap = u.row.FindChildTraverse("AMKKey" + slot);
+        for (const event of ["onmouseover", "onmousedown", "onmouseup", "onactivate", "onmouseout"]) {
+            cap.handlers[event]();
+        }
+        u.tick();
+        assert.ok(u.rowEditor.find("AMKField" + slot).BHasClass("ShowCursor"));
+        u.rowEditor.click("AMKCancel");
+    }
+    assert.equal(u.messages.filter(line => line.includes("Opened extra key editor")).length, 2);
+    assert.deepEqual(u.commands, []);
 });
 
 test("extra row glyphs are in Settings before moving, keep their padding, and switch in place", () => {
@@ -49,31 +105,25 @@ test("extra row glyphs are in Settings before moving, keep their padding, and sw
     assert.equal(text.FindChild("KeyboardLetter").text, "BACKSPACE");
     const css = read("extra_jump.css");
     assert.match(css, /\.AMKSlot \.KeyboardKeyGlyphContainer Label\s*\{[^}]*padding: 4px 16px 2px 16px;[^}]*font-family: block;/);
-    assert.match(css, /\.SettingsRow:hover #MantleBinder \.AMKSlot \.KeyboardKeyGlyphContainer Label \{ color: brandGreen;/);
+    assert.doesNotMatch(css, /\.SettingsRow:hover[^{}]*\.AMKSlot[^{]*\{[^}]*brandGreen/);
 });
 
-test("a late Settings wrapper and a replacement snippet both receive Jump's idle color", () => {
-    const u = ui("", "J", {setup(root) {
-        root.FindChildrenWithClassTraverse("SettingsRow")[0].RemoveClass("SettingsRow");
-        root.FindChildTraverse("keyboardSecondaryGlyph").AddClass("customBinding");
-    }});
+test("a replacement native snippet picks up hover and returns to gray on leave", () => {
+    const u = ui();
     const face = u.secondary.FindChildTraverse("KeyboardKey");
-    assert.deepEqual(face.style, {});
-    u.wrapper.AddClass("SettingsRow");
-    u.tick(0.2);
-    assert.equal(face.style.backgroundColor, "#ACA395");
-    u.wrapper.handlers.onmouseover();
-    assert.deepEqual(face.style, {});
+    u.secondary.handlers.onmouseover();
+    assert.equal(face.style.backgroundColor, "#5FE69E");
     const main = face.GetParent();
     face.DeleteAsync();
-    const replacement = new Panel("MouseButtonBG", main);
-    replacement.AddClass("MouseGlyphBackground");
-    u.tick(0.5);
-    assert.deepEqual(replacement.style, {});
-    u.wrapper.handlers.onmouseout();
+    const replacement = new Panel("", main);
+    replacement.AddClass("KeyboardKeyGlyphContainer");
+    const arrow = new Panel("KeyboardButtonImage", replacement);
+    arrow.AddClass("KeyboardButtonGlyph");
+    u.tick(0.6);
+    assert.equal(replacement.style.backgroundColor, "#5FE69E");
+    assert.equal(arrow.style.washColor, "#10130D");
+    u.secondary.handlers.onmouseout();
     assert.equal(replacement.style.backgroundColor, "#ACA395");
-    u.wrapper.handlers.onmouseover();
-    assert.deepEqual(replacement.style, {});
 });
 
 test("a single fixed-size plus follows the extra keys and leaves Reset in its native wrapper", () => {
@@ -213,7 +263,7 @@ test("filled fields keep the original key behind the centered cursor when switch
     for (const direct of [true, false]) {
         const u = ui("l|i");
         if (direct) {
-            u.last.FindChild("AMKSlot3").handlers.onactivate();
+            u.row.FindChildTraverse("AMKKey3").handlers.onactivate();
             u.tick();
         }
         const d = direct ? u.rowEditor : u.secondary.handlers.onactivate();
@@ -279,7 +329,7 @@ test("reset during capture leaves saved keys intact through Cancel, Escape and b
 
 test("confirming a reset clears only saved extras, leaving the native Reset alone", () => {
     const u = ui("l|i");
-    u.last.FindChild("AMKSlot4").handlers.onactivate();
+    u.row.FindChildTraverse("AMKKey4").handlers.onactivate();
     u.tick();
     const d = u.rowEditor;
     d.click("AMKReset");
@@ -346,12 +396,12 @@ test("disabled, read-only and full rows cannot start another binding", () => {
     const u = ui("l");
     u.row.enabled = false;
     u.extra.handlers.onmouseup();
-    u.last.FindChild("AMKSlot3").handlers.onactivate();
+    u.row.FindChildTraverse("AMKKey3").handlers.onactivate();
     assert.ok(!u.rowEditor.dialog.BHasClass("AMKEditing"));
     u.row.enabled = true;
     u.container.AddClass("CannotEdit");
     u.extra.handlers.onactivate();
-    u.last.FindChild("AMKSlot3").handlers.onactivate();
+    u.row.FindChildTraverse("AMKKey3").handlers.onactivate();
     assert.ok(!u.rowEditor.dialog.BHasClass("AMKEditing"));
     assert.deepEqual(u.commands, []);
     const full = ui("i|l");
@@ -670,7 +720,7 @@ test("native conflict feedback can precede or follow its key without showing the
 test("reopening either assigned extra and correcting the duplicate leaves Cancel safe", () => {
     for (const slot of [3, 4]) {
         const u = ui("l|i");
-        u.last.FindChild("AMKSlot" + slot).handlers.onactivate();
+        u.row.FindChildTraverse("AMKKey" + slot).handlers.onactivate();
         u.tick();
         const d = u.rowEditor;
         d.type(d.face(7 - slot));
@@ -906,7 +956,7 @@ test("assigned extra caps request their own slot and follow the last visible nat
     const u = ui("l|");
     const cap = u.last.FindChild("AMKSlot3");
     assert.equal(cap.FindChildTraverse("KeyboardLetter").text, "L");
-    cap.handlers.onactivate();
+    cap.FindChild("AMKKey3").handlers.onactivate();
     u.tick();
     assert.deepEqual(u.requests, []);
     const d = u.rowEditor;
@@ -1078,7 +1128,7 @@ test("an invalid native recording with no glyph belongs to the requested extra s
 
 test("unsupported warnings clear independently, on Reset and on reopening a saved extra", () => {
     const u = ui("i|l");
-    u.last.FindChild("AMKSlot4").handlers.onactivate();
+    u.row.FindChildTraverse("AMKKey4").handlers.onactivate();
     u.tick();
     const d = u.rowEditor;
     d.type(";");
@@ -1094,7 +1144,7 @@ test("unsupported warnings clear independently, on Reset and on reopening a save
     d.select(3);
     d.type(";");
     d.click("AMKCancel");
-    u.last.FindChild("AMKSlot3").handlers.onactivate();
+    u.row.FindChildTraverse("AMKKey3").handlers.onactivate();
     u.tick();
     assert.equal(warning(d, 3), "");
     assert.equal(warning(d, 4), "");

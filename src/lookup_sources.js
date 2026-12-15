@@ -4,6 +4,7 @@ function jumpSources(row, initial, keyName) {
     var pair = initial.split("|");
     var host, labels, notes;
     var reports = [];
+    var formats = [];
     var targetPaths = [];
     var surface = [];
     var readers = [];
@@ -213,7 +214,8 @@ function jumpSources(row, initial, keyName) {
                 var value = item.keys.length ? "[" + item.keys.join(",") + "]" : "";
                 return item.state + value;
             });
-            $.Msg("[Jump] J24 format=" + route + " native=" + fields[0] +
+            // JSConsoleOutput can echo our own diagnostics during a lookup.
+            formats.push("[Jump] J24 format=" + route + " native=" + fields[0] +
                 " command=" + fields[1] + " control=" + fields[2]);
         });
         // Default.Mantle and the explicitly first-only label are controls.
@@ -241,6 +243,7 @@ function jumpSources(row, initial, keyName) {
 
     function report(reason) {
         clear();
+        formats.forEach(function (line) { $.Msg(line); });
         $.Msg("[Jump] J17 targets=" + (targetPaths.join(",") || "-") + " native=" + initial);
         surface.forEach(function (line) { $.Msg("[Jump] J17 api " + line); });
         reports.forEach(function (line) { $.Msg("[Jump] J17 " + line.join(" ")); });

@@ -21,8 +21,9 @@ function reportJumpRow(row, phase, keys, observed) {
         var native = ["keyboardMainGlyph", "keyboardSecondaryGlyph"].map(function (id) {
             var glyph = row.FindChildTraverse(id);
             if (!glyph || !glyph.BHasClass("customBinding")) return "stock";
-            var face = glyph.FindChildTraverse("KeyboardKey") || glyph.FindChildTraverse("MouseButtonBG");
-            return !face ? "missing" : typeof face.ClearPropertyFromCode === "function" ? "custom" : "no-clear";
+            var face = glyph.FindChildrenWithClassTraverse("KeyboardKeyGlyphContainer")[0] ||
+                glyph.FindChildrenWithClassTraverse("MouseGlyphBackground")[0];
+            return !face ? "missing" : face.style ? "custom" : "no-style";
         });
         $.Msg("[Jump] J24 " + phase + " widthsPx=" + widths.join(",") +
             " scale=" + (Number(row.actualuiscale_x) || "?") + " native=" + native.join(","));

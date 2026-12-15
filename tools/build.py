@@ -183,7 +183,10 @@ def verify(archive, expected, code):
         if name == "popup_settings":
             verify_editor(layout, ET.fromstring(expected["citadel_popup_keybind"]))
             for n in (3, 4):
-                cap = layout.find(f".//Panel[@id='AMKSlot{n}'][@hittestchildren='false']/Panel[@id='AMKKey{n}']")
+                group = layout.find(f".//Panel[@id='AMKSlot{n}'][@hittest='false'][@hittestchildren='true']")
+                if group is None or group.find("Label[@class='AMKOr'][@hittest='false']") is None:
+                    raise ValueError(f"Slot {n} must leave its OR separator outside the key target")
+                cap = group.find(f"Panel[@id='AMKKey{n}'][@hittestchildren='false']")
                 if cap is None or cap.find("Panel[@id='AMKText'][@class='KeyboardKeyGlyphContainer']/Label[@id='KeyboardLetter']") is None:
                     raise ValueError(f"Missing Settings keyboard snippet for slot {n}")
                 mouse = cap.find("Panel[@id='AMKMouse'][@class='MouseButtonGlyphContainer']")
