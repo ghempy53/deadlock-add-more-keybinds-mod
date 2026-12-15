@@ -1,0 +1,27 @@
+# Four keys for Jump
+
+The player tested Jump alone in a private Deadlock match on Windows. They set Space and J in Settings. Console queries showed K was occupied, so they skipped it. Both `bind l` and `bind i` returned empty. The player then ran these commands.
+
+```text
+bind "l" "+in_mantle"
+bind "i" "+in_mantle"
+```
+
+The console reported scancode 15 for L and 12 for I.
+
+## Eight observations
+
+1. Space, J, L and I each triggered Jump independently.
+2. Settings displayed only Space and J. All four still worked after closing Settings.
+3. All four worked after restarting Deadlock.
+4. Clearing J in Settings disabled J. Space, L and I still worked.
+5. After restoring J in Settings, `bind space` and `bind j` returned empty. Both `bind l` and `bind i` returned `+in_mantle`.
+6. Assigning L to an empty Toggle Crouch slot in Settings produced no conflict warning.
+7. After confirmation, L toggled crouch instead of jumping. The console still reported `+in_mantle` for L.
+8. Clearing L from Toggle Crouch restored Jump on L automatically.
+
+## What remains open
+
+The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf). The player's exact build is unknown.
+
+One restart confirmed persistence on this setup. The test didn't establish which configuration file saved the bindings, whether an autoexec was involved, or how Steam Cloud handles them. Other actions, per-hero overrides and the [mod's interface](usage.md#verify-that-the-editor-works) still need separate testing.
