@@ -19,6 +19,9 @@ class Panel {
         this.enabled = this.visible = true;
         if (parent) parent.children.push(this);
     }
+    SetFocus() { this.focused = true; return true; }
+    SetAcceptsFocus(value) { this.acceptsFocus = value; }
+    BHasKeyFocus() { return !!this.focused; }
     IsValid() { return !this.closed; }
     GetParent() { return this.parent; }
     GetAttributeString(name, fallback) { return this.attributes[name] ?? fallback; }
@@ -87,8 +90,15 @@ function ui(keys = "", second = "J", globals = {}) {
     const label = new Panel("ExpandSecondary", extra);
     label.text = "+";
     label.hittest = false;
-    const compact = mantleBinder("AMKOpen", extra);
-    compact.row.AddClass("hero_testing_keybinder");
+    function addField(dialog, slot) {
+        const binding = new Panel("AMKBinding" + slot, dialog);
+        const f = new Panel("AMKField" + slot, binding);
+        new Panel("AMKPlus" + slot, new Panel("AMKDisplay" + slot, f));
+        new Panel("AMKClear" + slot, binding);
+    }
+    const layer = new Panel("AMKRowEditor", settings);
+    for (const slot of [1, 2, 3, 4]) addField(layer, slot);
+    for (const id of ["AMKEntry", "AMKConfirm", "AMKCancel", "AMKBackdrop"]) new Panel(id, layer);
     const reset = new Panel("Reset", container);
     for (const slot of [3, 4]) {
         new Panel("AMKKey" + slot, new Panel("AMKSlot" + slot, body));
@@ -117,6 +127,7 @@ function ui(keys = "", second = "J", globals = {}) {
             CreatePanel: (type, parent, id) => new Panel(id || type, parent),
             DispatchEvent(event, target, index) {
                 if (event === "CitadelConCommand") commands.push(target);
+                else if (event === "ClientUI_FireOutput") globals.output?.(target);
                 else if (event === "UIPopupButtonClicked") panel.close();
                 else if (event === "CitadelCaptureBinding") {
                     assert.equal(target.id, ["PrimaryBinding", "SecondaryBinding"][index]);
@@ -150,12 +161,7 @@ function ui(keys = "", second = "J", globals = {}) {
         const fields = [field, secondField];
         const groups = [primary, secondary];
         for (const id of ["ResetBinding", "AddSecondaryBindingPanel", "AMKConfirm"]) new Panel(id, dialog);
-        for (const slot of [3, 4]) {
-            const binding = new Panel("AMKBinding" + slot, dialog);
-            const f = new Panel("AMKField" + slot, binding);
-            new Panel("AMKPlus" + slot, new Panel("AMKDisplay" + slot, f));
-            new Panel("AMKClear" + slot, binding);
-        }
+        for (const slot of [3, 4]) addField(dialog, slot);
         const native = new Panel("ConfirmBinding", dialog);
         native.SetPanelEvent("onactivate", () => { nativeSaves.push(name); dialog.close(); });
         new Panel("CancelBinding", dialog).SetPanelEvent("onactivate", dialog.close);
@@ -200,18 +206,37 @@ function ui(keys = "", second = "J", globals = {}) {
     }
     globals.setup?.(root);
     load(settings);
-    function pressPlus(target = compact.primary) {
-        // A physical press reaches one target. No simulated parent bubbling.
-        target.handlers.onmousedown();
-    }
+    const find = id => layer.FindChildTraverse(id);
+    const rowEditor = {
+        dialog: layer, find, confirm: find("AMKConfirm"),
+        click(id) {
+            const control = find(id);
+            assert.ok(control.enabled && control.visible && control.hittest !== false, id + " must be available");
+            control.handlers.onactivate();
+            tick();
+        },
+        select(slot) { this.click("AMKField" + slot); },
+        type(key) {
+            const entry = find("AMKEntry");
+            assert.ok(entry.visible && entry.focused, "expected text focus in the editor");
+            entry.text = key;
+            entry.handlers.ontextentrychange();
+            tick();
+        },
+        face(slot) {
+            const text = find("AMKDisplay" + slot).FindChild("AMKText");
+            return text?.visible ? text.FindChild("KeyboardLetter").text : undefined;
+        }
+    };
     function clickPlus() {
         if (!row.BHasClass("hasSecondaryBinding")) return add.handlers.onactivate();
         assert.ok(extra.BHasClass("AMKAvailable"));
-        pressPlus();
-        compact.primary.handlers.onmouseup();
-        return compact.primary.handlers.onactivate();
+        extra.handlers.onactivate();
+        tick();
+        assert.ok(layer.BHasClass("AMKEditing"));
+        return rowEditor;
     }
-    return {root, settings, ...stock, compact, extra, reset, body, open, dialogs, pressPlus, clickPlus,
+    return {root, settings, ...stock, extra, reset, body, open, dialogs, rowEditor, clickPlus,
         commands, messages, requests, nativeSaves, tick};
 }
 

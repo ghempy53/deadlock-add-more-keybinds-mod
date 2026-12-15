@@ -1,6 +1,6 @@
 # Jump with four keys
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. The VPK checks for existing Jump bindings automatically.
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. The VPK checks for existing Jump bindings automatically. This feature still needs a Windows test.
 
 | Keys shown | What to expect |
 | --- | --- |
@@ -15,7 +15,9 @@ Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. Th
 2. Press a free key. Its label should appear in the selected field.
 3. Choose **Confirm** to apply the change or **Cancel** to discard it.
 
-The extra fields support single letters, digits, Space, mouse buttons 3–5 and both wheel directions when the game exposes their labels. Edit the original pair and the extra pair in separate visits to the dialog. Selecting an extra field locks the original keys and Reset until you close the dialog.
+The **+** opens a four-field editor with the first two keys locked. It accepts letters, digits and Space. Support for mouse buttons 3–5 in this editor is experimental.
+
+Click either original key to open Deadlock’s binding dialog. Use this route to edit the original pair or to capture a mouse wheel direction in an extra field. Selecting an extra field locks the original keys and Reset until you close the dialog.
 
 Deadlock can give a native binding priority over a console binding without a warning. The editor checks visible keys and can miss conflicts. Assigning a key replaces its previous console command.
 
@@ -23,7 +25,7 @@ Deadlock can give a native binding priority over a console binding without a war
 
 Open Jump, select an extra field and press a replacement key, or click its trash icon. **Confirm** removes the old console command. If one extra remains, it moves into field 3. Disabling the VPK leaves saved console bindings in place.
 
-Automatic detection still needs verification on Windows. If Settings cannot read the bindings, the mod keeps the labels it knows for this session. A key without a label may still work after restarting. Avoid replacing a key whose console command has changed since the label appeared.
+If Settings cannot read the bindings, the mod keeps the labels it knows for this session. A key without a label may still work after restarting. Avoid replacing a key whose console command has changed since the label appeared.
 
 ## Test without saving
 

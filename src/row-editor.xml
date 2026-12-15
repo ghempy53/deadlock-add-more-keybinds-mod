@@ -1,0 +1,16 @@
+<Panel id="AMKRowEditor" class="AMKJump" acceptsinput="true" defaultfocus="AMKEntry">
+    <Button id="AMKBackdrop" acceptsinput="true" />
+    <Panel id="AMKCard">
+        <Label class="AMKTitle" text="#citadel_keybind_popup_title" />
+        <Label class="AMKAction" text="#citadel_keybind_mantle" />
+        <Panel id="AMKRowBindings" class="LeftRightFlow">
+            $fields
+        </Panel>
+        <Panel class="AMKDivider" />
+        <Panel class="AMKButtons LeftRightFlow">
+            <CitadelButton id="AMKCancel" class="Medium Fill" text="#citadel_keybind_popup_cancel" />
+            <CitadelButton id="AMKConfirm" class="Medium Fill CTA" text="#citadel_keybind_popup_confirm" />
+        </Panel>
+    </Panel>
+    <TextEntry id="AMKEntry" inputnamespace="AMKJumpEntry" maxchars="2" hittest="false" />
+</Panel>

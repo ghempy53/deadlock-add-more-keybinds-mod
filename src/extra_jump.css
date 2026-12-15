@@ -15,30 +15,12 @@
     visibility: collapse;
 }
 #AMKAdd {
-    flow-children: none;
+    width: 34px;
+    padding: 0px;
     background-color: offWhite&0a;
     transition-property: background-color, box-shadow;
     transition-duration: 0.3s;
 }
-/* Give the compact native Jump button exactly the plus's hit area.
-   Settings would otherwise expand its second key and the Space glyph. */
-#SettingsBody #MantleBinder #AMKAdd #AMKOpen {
-    ignore-parent-flow: true;
-    opacity: 0.001;
-    overflow: clip;
-}
-#SettingsBody #MantleBinder #AMKOpen,
-#SettingsBody #MantleBinder #AMKOpen #KeybindContainer,
-#SettingsBody #MantleBinder #AMKOpen #LabelFXContainer,
-#SettingsBody #MantleBinder #AMKOpen #BindingLabelContainer {
-    width: 100%;
-    height: 100%;
-    margin: 0px;
-    flow-children: none;
-}
-#SettingsBody #MantleBinder #AMKOpen #LabelFXContainer2,
-#SettingsBody #MantleBinder #AMKOpen #AddSecondaryBindingContainer,
-#SettingsBody #MantleBinder #AMKOpen .SettingLabel { visibility: collapse; }
 #AMKAdd:hover {
     background-color: offWhite&22;
     box-shadow: 0px 1px 8px rgba(0, 0, 0, 0.25);
@@ -131,4 +113,81 @@
     animation-name: none;
     wash-color: offWhite;
     opacity: 0.15;
+}
+
+/* The extra-key editor is a sibling of SettingsContainer, outside the scroll
+   area. Only the fixed-size button contributes to the Jump row's width. */
+#AMKRowEditor {
+    visibility: collapse;
+    ignore-parent-flow: true;
+    width: 100%;
+    height: 100%;
+    z-index: 10000;
+}
+#AMKRowEditor.AMKEditing, #AMKRowEditor #AMKConfirm { visibility: visible; }
+#AMKBackdrop {
+    width: 100%;
+    height: 100%;
+    background-color: #00000077;
+}
+#AMKCard, #AMKRowBindings, #AMKRowBindings .BindingRow { width: fit-children; }
+#AMKRowBindings .BindingRow { flow-children: right; }
+#AMKCard {
+    horizontal-align: center;
+    vertical-align: center;
+    flow-children: down;
+    padding: 24px 48px;
+    background-image: url("s2r://panorama/images/textures/paper_tile_1k_01_psd.vtex");
+    background-color: #3e3933;
+    box-shadow: 0px 4px 32px #00000099;
+    border-radius: 4px;
+}
+#AMKCard .AMKTitle {
+    horizontal-align: center;
+    font-size: 16px;
+    text-transform: uppercase;
+    color: offWhite&44;
+}
+#AMKCard .AMKAction {
+    horizontal-align: center;
+    font-family: sans;
+    font-size: 22px;
+    font-weight: semi-bold;
+    color: offWhite;
+}
+#AMKRowBindings { padding: 16px 0px; horizontal-align: center; }
+#AMKRowBindings .ColGap { width: 8px; height: 1px; }
+#AMKRowBindings .Binding {
+    flow-children: down;
+    padding: 16px;
+    background-color: offWhite&06;
+    opacity-mask: url("s2r://panorama/images/masks/rough_edge_02.png");
+}
+#AMKRowBindings .Binding.Active {
+    background-color: offWhite&0c;
+    box-shadow: 0px 2px 16px #00000055;
+}
+#AMKRowBindings .InputField { width: 205px; height: 48px; margin-right: 8px; }
+#AMKRowBindings .ButtonWrapper { vertical-align: center; }
+#AMKRowBindings .Active .Border { wash-color: brandGreen; opacity: 1; }
+#AMKRowBindings .KeybinderCursor { visibility: collapse; }
+#AMKRowBindings .ShowCursor .KeybinderCursor {
+    visibility: visible;
+    height: 24px;
+    width: 2px;
+    horizontal-align: center;
+    vertical-align: center;
+    background-color: brandGreen;
+}
+#AMKCard .AMKDivider { width: 100%; height: 1px; background-color: offWhite&0a; }
+#AMKCard .AMKButtons { horizontal-align: center; margin-top: 16px; }
+#AMKCard .AMKButtons CitadelButton { margin: 0px 8px; }
+#AMKEntry {
+    ignore-parent-flow: true;
+    width: 60px;
+    height: 32px;
+    padding: 0px;
+    opacity: 0.001;
+    horizontal-align: center;
+    vertical-align: center;
 }

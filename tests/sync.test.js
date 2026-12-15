@@ -1,66 +1,101 @@
-// Feed the real Jump script simulated Panorama output. These tests check
-// parsing and UI behavior, not which readers a specific game build exposes.
+// Run Settings and F7 in separate Panorama contexts. Only the message channel
+// and the simulated console output connect them, never a shared panel tree.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { ui, Panel } = require("./panorama.js");
+const vm = require("node:vm");
+const { ui, Panel, read } = require("./panorama.js");
 
+const channel = "ClientUI_FireOutput";
 const result = key => '[Console] [Player 0] : "' + key + '" = "+in_mantle"';
-const label = (u, slot) => u.row.FindChildTraverse("AMKKey" + slot).FindChildTraverse("KeyboardLetter")?.text;
 
-function lookup(initial = "", options = {}) {
-    let output;
-    const listeners = new Map();
-    const clock = {time: 0, now() { return this.time; }};
-    const u = ui(initial, "J", {
-        Date: clock,
-        setup(root) {
-            if (options.events) return;
-            output = new Panel("ConsoleText", root);
-            output.text = result("k") + "\n"; // old history is never authoritative
+function lookup(initial = "", consoleLoaded = true) {
+    const listeners = new Set();
+    const handlers = new Map();
+    const timers = [];
+    const traffic = [];
+    let now = 0;
+    function output(message) {
+        traffic.push(message);
+        for (const fn of [...listeners]) fn(message);
+    }
+    const bus = {
+        RegisterForUnhandledEvent(event, fn) {
+            assert.equal(event, channel);
+            listeners.add(fn);
+            return fn;
         },
-        $: options.events ? {
-            RegisterForUnhandledEvent(name, handler) {
-                listeners.set(name, handler);
-                return handler;
+        UnregisterForUnhandledEvent(event, fn) {
+            assert.equal(event, channel);
+            listeners.delete(fn);
+        }
+    };
+    if (consoleLoaded) {
+        const consolePanel = new Panel("ConsolePanel", new Panel("EngineConsole"));
+        const log = new Panel("ConsoleLog", new Panel("MainContents", consolePanel));
+        new Panel("ConsoleText", log).text = undefined;
+        vm.runInNewContext(read("jump_console.js"), {$: {
+            ...bus,
+            GetContextPanel: () => consolePanel,
+            RegisterEventHandler(event, target, fn) {
+                handlers.set(target.id + event, fn);
+                return fn;
             },
-            UnregisterForUnhandledEvent(name, handler) {
-                assert.equal(handler, listeners.get(name));
-                listeners.delete(name);
+            UnregisterEventHandler(event, target, fn) {
+                if (handlers.get(target.id + event) === fn) handlers.delete(target.id + event);
+            },
+            Schedule(delay, fn) { timers.push({when: now + delay, fn}); },
+            DispatchEvent(event, message) {
+                assert.equal(event, channel);
+                output(message);
             }
-        } : {}
-    });
-    function respond(lines, complete = true) {
-        const [begin, query, end] = u.commands.slice(-3);
-        assert.equal(query, "key_findbinding +in_mantle");
-        assert.match(begin, /^echo AMK_\d+_\d+_BEGIN$/);
-        assert.equal(end, begin.replace("_BEGIN", "_END"));
-        const chunk = ["[Console] " + begin.slice(5), ...lines];
-        if (complete) chunk.push("[Console] " + end.slice(5));
-        if (output) output.text += chunk.join("\r\n") + "\n";
-        else for (const line of chunk) listeners.get("PostConsoleText")?.(0, line);
-        u.tick(0.45);
+        }});
+    }
+    const u = ui(initial, "J", { $: bus, output, Date: {now: () => Math.round(now * 1000)} });
+    function advance(seconds) {
+        now += seconds;
+        u.tick(seconds);
+        while (timers.length && timers[0].when <= now) timers.shift().fn();
     }
     function hover() {
-        clock.time += 6000;
+        advance(6);
         u.row.handlers.onmouseover();
     }
-    return { ...u, respond, listeners, hover };
+    function respond(lines, complete = true) {
+        const [begin, query, end] = u.commands.filter(cmd => /^(echo |key_findbinding )/.test(cmd)).slice(-3);
+        assert.match(begin, /^echo AMK_\d+_\d+_BEGIN$/);
+        assert.equal(query, "key_findbinding +in_mantle");
+        assert.equal(end, begin.replace("_BEGIN", "_END"));
+        const emit = handlers.get("ConsoleTextPostConsoleText");
+        emit(0, "[Console] " + begin.slice(5));
+        emit(0, lines.join("\r\n"));
+        if (complete) emit(0, "[Console] " + end.slice(5));
+    }
+    const label = slot => {
+        const text = u.row.FindChildTraverse("AMKKey" + slot).FindChild("AMKText");
+        return text?.visible ? text.FindChild("KeyboardLetter").text : undefined;
+    };
+    const keys = () => u.root.GetAttributeString("amk_jump_keys", "");
+    return {...u, advance, hover, respond, label, keys, output, traffic, handlers, listeners};
 }
 
-test("the Windows F7 result fills the row and popup automatically and hides both pluses", () => {
+test("Windows F7 I and L fill the row and native popup without writing any keys", () => {
     const u = lookup();
+    const id = u.root.GetAttributeString("amk_jump_lookup", "");
+    assert.deepEqual(u.traffic, ["amk.jump.ask:" + id, "amk.jump.ready:" + id]);
     u.respond(['[Console] [Player 0] : "i" = "+in_mantle"', '[Console] [Player 0] : "l" = "+in_mantle"']);
-    assert.deepEqual([label(u, 3), label(u, 4)], ["I", "L"]);
+    assert.equal(u.traffic.at(-1), "amk.jump.keys:" + id + ":i|l");
+    assert.deepEqual([u.label(3), u.label(4)], ["I", "L"]);
     assert.equal(u.extra.BHasClass("AMKAvailable"), false);
     const d = u.open();
     assert.deepEqual([d.face(3), d.face(4)], ["I", "L"]);
     assert.equal(d.find("AMKPlus3").visible || d.find("AMKPlus4").visible, false);
-    assert.equal(d.dialog.BHasClass("AMKRecording"), false);
     d.click("CancelBinding");
     assert.equal(u.commands.length, 3);
+    assert.equal(u.handlers.size, 0);
+    assert.equal(u.listeners.size, 1, "only the console request listener remains");
 });
 
-test("one extra jumps straight to slot four and only the newly confirmed key is bound", () => {
+test("one imported key leaves slot four ready for the next confirmed edit", () => {
     const u = lookup();
     u.respond([result("l")]);
     assert.equal(u.extra.GetAttributeString("slot"), "4");
@@ -70,139 +105,96 @@ test("one extra jumps straight to slot four and only the newly confirmed key is 
     d.type("I");
     d.click("AMKConfirm");
     assert.deepEqual(u.commands.slice(3), ['bind "i" "+in_mantle"']);
-    assert.deepEqual([label(u, 3), label(u, 4)], ["L", "I"]);
+    assert.deepEqual([u.label(3), u.label(4)], ["L", "I"]);
 });
 
-test("live events only accept exact local Jump commands and release listeners after lookup", () => {
-    const u = lookup("", {events: true});
-    u.respond([
-        result("j"), result("SPACE"), result("k").replace("Player 0", "Player 1"),
-        result("q").replace('mantle"', 'mantle; quit"'), "chat " + result("p"),
-        'bind "z" "+in_mantle"', result("w").replace("mantle", "mantle_extra"),
-        result("scancode15"), result("l"), result("MOUSE4"), result("x")
-    ]);
+test("no acknowledgement means no F7 commands, even if a matching reply arrives", () => {
+    const u = lookup("l|", false);
+    const id = u.root.GetAttributeString("amk_jump_lookup", "");
+    u.output("amk.jump.ready:AMK_123_456");
+    u.output("amk.jump.keys:" + id + ":i|x");
+    u.advance(1);
+    u.output("amk.jump.ready:" + id);
+    assert.deepEqual(u.commands, []);
+    assert.equal(u.keys(), "l|");
     assert.equal(u.listeners.size, 0);
-    assert.equal(u.root.GetAttributeString("amk_jump_keys"), "l|mouse4");
+});
+
+test("empty, incomplete or late F7 output never erases session keys", () => {
+    for (const mode of ["empty", "incomplete", "late"]) {
+        const u = lookup("l|i");
+        if (mode === "late") u.advance(0.8);
+        u.respond(mode === "empty" ? [] : [result("x")], mode !== "incomplete");
+        u.advance(1.1);
+        assert.equal(u.keys(), "l|i");
+        assert.equal(u.handlers.size, 0);
+        assert.equal(u.listeners.size, 1);
+        assert.equal(u.commands.length, 3);
+    }
+});
+
+test("invalid replies and untrusted console lines cannot become keys or commands", () => {
+    const u = lookup();
+    const id = u.root.GetAttributeString("amk_jump_lookup", "");
+    u.output("amk.jump.ready:" + id);
+    for (const payload of ["", "k|", "i|l|k|f|q", "mouse1", "l;quit", "scancode98", "l|unknown"]) {
+        u.output("amk.jump.keys:" + id + ":" + payload);
+    }
+    assert.equal(u.keys(), "");
+    u.respond([
+        result("k").replace("Player 0", "Player 1"), result("q").replace('mantle"', 'mantle; quit"'),
+        "chat " + result("p"), 'bind "z" "+in_mantle"', result("w").replace("mantle", "mantle_extra"),
+        result("scancode15"), result("l"), result("MOUSE4")
+    ]);
+    assert.equal(u.keys(), "l|mouse4");
     assert.ok(u.row.FindChildTraverse("AMKKey4").FindChildTraverse("MouseButtonImage").BHasClass("MouseButton4"));
     assert.equal(u.commands.length, 3);
 });
 
-test("an empty result is distinct from incomplete, unsupported, or failed lookup", () => {
-    const u = lookup("l|i");
-    u.respond([result("x")], false);
-    assert.equal(u.root.GetAttributeString("amk_jump_keys"), "l|i");
-    u.hover();
-    u.respond(["Unknown command: key_findbinding"]);
-    assert.equal(u.root.GetAttributeString("amk_jump_keys"), "l|i");
-    u.hover();
-    u.respond([]);
-    assert.equal(u.root.GetAttributeString("amk_jump_keys"), "|");
-    assert.equal(u.extra.GetAttributeString("slot"), "3");
-    assert.ok(!u.commands.some(cmd => /^(un)?bind /.test(cmd)));
-    const missing = ui("l|", "J", {$: {
-        RegisterForUnhandledEvent() { throw Error("no such event"); },
-        UnregisterForUnhandledEvent() {},
-        LoadKeyValuesFile() { throw Error("no such file"); }
-    }});
-    assert.equal(label(missing, 3), "L");
-    assert.deepEqual(missing.commands, []);
-});
-
-test("saved KeyValues are optional and restricted to the player's Jump bindings", () => {
-    const paths = [];
-    const u = ui("", "J", {$: {
-        LoadKeyValuesFile(path) {
-            paths.push(path);
-            return {config: {bindings: {j: "+in_mantle", k: "+use", scancode12: "+in_mantle",
-                scancode15: "+in_mantle", q: "+in_mantle;quit"}}};
-        }
-    }});
-    assert.deepEqual(paths, ["cfg/user_keys_0_slot0.vcfg"]);
-    assert.deepEqual([label(u, 3), label(u, 4)], ["I", "L"]);
-    assert.deepEqual(u.commands, []);
-});
-
-test("refresh retains slot order and tracks console changes without writing keys", () => {
+test("refresh preserves order, excludes native bindings and ignores stale replies", () => {
     const u = lookup("l|i");
     u.respond([result("i"), result("l")]);
-    assert.equal(u.root.GetAttributeString("amk_jump_keys"), "l|i");
+    assert.equal(u.keys(), "l|i");
+    const stale = u.traffic.at(-1);
     u.hover();
-    u.respond([result("i")]);
-    assert.equal(u.root.GetAttributeString("amk_jump_keys"), "i|");
-    assert.equal(label(u, 3), "I");
+    u.output(stale);
+    u.respond([result("SPACE"), result("i")]);
+    assert.equal(u.keys(), "i|");
     assert.equal(u.extra.GetAttributeString("slot"), "4");
-    assert.equal(u.commands.length, 6);
+    u.hover();
+    u.respond([result("J"), result("l")]);
+    assert.equal(u.keys(), "l|");
+    assert.equal(u.commands.length, 9);
+    u.hover();
+    u.respond([result("SPACE"), result("j"), result("i"), result("l")]);
+    assert.equal(u.keys(), "l|i", "native duplicates cannot crowd out I and L");
 });
 
-test("a late lookup never replaces a draft, nor a newer confirmed edit", () => {
+test("a late response cannot replace an open draft or a newer confirmed edit", () => {
     for (const confirm of [true, false]) {
-        const u = lookup("l|", {events: true});
+        const u = lookup("l|");
         const d = u.clickPlus();
         d.type("I");
-        const commands = u.commands.slice();
         if (confirm) d.click("AMKConfirm");
-        const emit = u.listeners.get("PostConsoleText");
-        emit(commands[0].slice(5), result("k"), commands[2].slice(5));
-        u.tick(0.4);
-        assert.equal(u.listeners.size, 0);
-        assert.equal(u.root.GetAttributeString("amk_jump_keys"), confirm ? "l|i" : "l|");
+        u.respond([result("k")]);
+        u.advance(1);
+        assert.equal(u.keys(), confirm ? "l|i" : "l|");
         if (!confirm) {
             assert.equal(d.face(4), "I");
-            d.click("CancelBinding");
+            d.click("AMKCancel");
         }
+        assert.deepEqual(u.commands.slice(3), confirm ? ['bind "i" "+in_mantle"'] : []);
+        assert.equal(u.listeners.size, 1);
     }
 });
 
-test("no console output stops listening and preserves the current labels", () => {
-    const u = lookup("l|", {events: true});
-    u.tick(1);
-    assert.equal(u.listeners.size, 0);
-    assert.equal(label(u, 3), "L");
+test("a console response during native editing leaves the draft and cached keys alone", () => {
+    const u = lookup("l|");
+    const d = u.open();
+    d.press(4, "I");
+    u.respond([result("k")]);
+    assert.equal(u.keys(), "l|");
+    assert.deepEqual([d.face(3), d.face(4)], ["L", "I"]);
+    d.click("CancelBinding");
     assert.equal(u.commands.length, 3);
-});
-
-test("a native console panel can deliver results without a readable text property", () => {
-    const handlers = new Map();
-    const u = ui("", "J", {
-        setup(root) {
-            const owner = new Panel("DevConsole", root);
-            owner.AddClass("ConsolePanel");
-            const main = new Panel("MainContents", owner);
-            new Panel("ConsoleText", new Panel("ConsoleLog", main)).text = undefined;
-        },
-        $: {
-            RegisterEventHandler(name, target, callback) {
-                handlers.set(target.id + name, callback);
-                return callback;
-            },
-            UnregisterEventHandler(name, target, callback) {
-                assert.equal(handlers.get(target.id + name), callback);
-                handlers.delete(target.id + name);
-            }
-        }
-    });
-    const emit = handlers.get("DevConsolePostConsoleText");
-    emit(u.commands[0].slice(5), "> key_findbinding +in_mantle", result("i"), u.commands[2].slice(5));
-    u.tick(1);
-    assert.equal(handlers.size, 0);
-    assert.equal(label(u, 3), "I");
-    assert.equal(u.extra.GetAttributeString("slot"), "4");
-});
-
-test("a stale saved file never wins over session edits or a successful live result", () => {
-    const paths = [];
-    const u = ui("", "J", {$: {
-        LoadKeyValuesFile(path) {
-            paths.push(path);
-            if (path.includes("slot0")) throw Error("unavailable");
-            return {bindings: {l: "+in_mantle"}};
-        }
-    }, Date: {now: () => paths.length * 10000}});
-    assert.deepEqual(paths, ["cfg/user_keys_0_slot0.vcfg", "cfg/user_keys.vcfg"]);
-    const d = u.clickPlus();
-    d.type("I");
-    d.click("AMKConfirm");
-    u.row.handlers.onmouseover();
-    assert.equal(paths.length, 2);
-    assert.equal(u.root.GetAttributeString("amk_jump_keys"), "l|i");
 });
