@@ -18,7 +18,9 @@ The build downloads the pinned [settings layout](https://github.com/SteamTrackin
 - `src/editor.xml` adds two fields to Bind Hotkey. The script reuses whichever native field is already listening or requests the [game's capture event](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L76). It watches both native keys for a changed value. A lost cursor alone cannot copy a stale key. The display uses the game's [keycap structure](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/citadel_ui_keyboard_glyph.xml) and stylesheet with explicit text or mouse icons.
 - Selecting an extra field locks the original pair and disables native Confirm before capture. Before recording another key, the script asks the popup to clear only the temporary key it just captured. This uses the popup's own Clear button event. A late or ignored clear switches the next capture to the same keyboard input as **+**. That input accepts letters, digits and Space. Verify that Cancel preserves the original pair on Windows.
 - Both editors check duplicates in the draft. Rejected input and keys outside the supported set use the selected field's existing warning label. Unsupported input leaves the prior draft intact and blocks Confirm across field changes. Losing focus alone never counts as a rejection.
-- On a conflict, the focused extra field keeps the rejected keycap red. The original blinking cursor follows its width. A one-character placeholder in the hidden text entry lets Backspace clear just that draft key, then resumes capture. Both paths keep the trash button. If the game signals a conflict before its keycap changes, the recorder waits several frames for the new key. If no key arrives, the warning and Backspace still work without showing a stale keycap.
+- The Jump popup groups each keycap with the game's blinking cursor. The cursor follows the width of a filled key, including a mouse icon or red conflict. An empty field centers the cursor. The hidden text entry uses a one-character placeholder so Backspace clears only the selected draft.
+- The native recorder can assign Backspace as a key. The script looks for a newly captured, unmodified Backspace label after capture stops. In an original field it invokes the game's Clear action and waits for a stable vacancy before restarting capture. If the remaining key moves into slot 1, capture resumes in slot 2. Unrecognized glyphs, rejected input and a changed neighboring key prevent this automatic clear.
+- In an extra field, Backspace clears only the extra draft and restarts capture. If the game signals a conflict before its keycap changes, the recorder waits several frames for the new key. If no key arrives, the warning and Backspace still work without showing a stale keycap.
 - Confirm sends only changed extra keys through `CitadelConCommand` and dismisses the temporary native draft through the same event as Cancel. Mixed edits require reopening the dialog.
 
 ## Standard package checks
@@ -48,7 +50,7 @@ All complete sources must agree, and the same source must return the same suppor
 
 ### Reading a J17 log
 
-Hover Jump once with F7 closed, wait two seconds and open F7. The game prints the engine assignments between unique `AMK_` markers. No console input or saved change is required. The unchanged client and a successful simulated read can produce different outcomes. Automatic recovery on Windows remains unverified.
+Hover Jump once with F7 closed, wait two seconds and open F7. The game prints the engine assignments between unique `AMK_` markers. No console input or saved change is required. In the [Windows test after PR #17](history.md#windows-test-after-pr-17), the player saw both assignments in F7 and neither reached Settings. Successful reader tests are simulations.
 
 | Log line | Evidence |
 | --- | --- |
@@ -57,9 +59,10 @@ Hover Jump once with F7 closed, wait two seconds and open F7. The game prints th
 | `[Jump] J17 targets` and `api` | Reachable console panel scopes and candidate method names on Settings, the binder, keyboard and game APIs. Discovery never calls unknown methods. |
 | `[Jump] J17 pass` | Command return type, localized and rendered hint results, unassigned controls, available binding tables and each complete reply |
 | `[Jump] J17 done` | `found-2` means both fields populated. `no-reply` means no reader supplied a complete answer. `disagreement` and `changed` discard uncertain results. |
-| `[Jump] Conflict` | Focus, availability of the new keycap and Backspace clearing the selected draft slot |
+| `[Jump] Conflict` and `[Jump] Draft` | Focus, availability of the keycap and Backspace clearing the selected extra slot |
+| `[Jump] Backspace requested` and `[Jump] Requested capture` | Original slot sent to Clear and the vacancy selected for recapture |
 
-Only the experimental package runs the lookup. The two builds share the conflict correction, popup layouts and stylesheet. Keep raw logs and player identifiers out of commits.
+Only the experimental package runs the lookup. The two builds share the same editing behavior, popup layouts and stylesheet. Keep raw logs and player identifiers out of commits.
 
 ## After a game update
 

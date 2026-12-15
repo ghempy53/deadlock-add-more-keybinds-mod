@@ -19,9 +19,9 @@ The row hides Reset while it shows fewer than four keys. Click an original key t
 
 The **+** opens a four-field editor with the first two keys locked. It accepts letters, digits and Space. Empty extra fields stay blank when you move between them.
 
-When a Jump field starts listening, the previous keycap disappears. Switching fields without typing restores it.
+Click a filled Jump field to edit it. The current key stays visible with the cursor blinking to its right. Type a replacement directly, or press **Backspace** to clear the field and keep typing. The trash button still works. Nothing is saved until you confirm.
 
-If two extra fields use the same key, both turn red and **Confirm** stays disabled. The cursor blinks just after the conflicting key in the selected field. Press **Backspace** and type a replacement without clicking again. The trash button still clears the field. Nothing is saved until you confirm.
+If two extra fields use the same key, both turn red and **Confirm** stays disabled. Use **Backspace** in the selected field and type a different key.
 
 If the editor receives a key it can't use, **Unsupported key** appears under that field. **Confirm** stays disabled until you replace or clear every rejected selection. The **+** editor only sees typed characters. Keys that produce no text may give no feedback there.
 
@@ -39,7 +39,7 @@ A key without a label may still work after restarting. Avoid replacing a key who
 
 ## Test without saving
 
-With two or three keys shown, click **+** and check that the next field turns green. Press a free key and click **Cancel**. Reopen Jump and check that the original keys are unchanged. With four keys shown, open an existing key and check that all four labels agree with the row.
+Click the second key in the Jump row. Check that the key stays visible with the cursor on its right. Press **Backspace** once. The field should clear and accept a replacement without another click. Choose **Cancel** and check that the original keys are unchanged.
 
 ## Verify that the editor works
 

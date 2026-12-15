@@ -132,17 +132,11 @@ test("opening either original key keeps both native fields and their Confirm", (
     assert.deepEqual(u.commands, []);
 });
 
-test("capture hides the previous cap immediately and leaves the field and cursor intact", () => {
+test("filled fields keep the keycap and adjacent cursor throughout selection changes", () => {
     const css = read("extra_jump.css");
-    const hidden = css.split("}").filter(rule => /\bopacity:\s*0;/.test(rule) &&
-        /transition-duration:\s*0s;/.test(rule)).flatMap(rule => rule.split("{")[0].split(",").map(s => s.trim()));
-    for (const state of [".Binding.Active .InputField", ".Binding .InputField.ShowCursor"]) {
-        assert.ok(hidden.includes(".AMKJump #BindingsContainer " + state + " CitadelKeyboardGlyph"));
-    }
-    assert.ok(hidden.includes(".AMKJump #BindingsContainer .Binding .InputField CitadelKeyboardGlyph.Hide"));
-    assert.ok(hidden.includes(".AMKJump .AMKExtra.Active .AMKCap"));
-    assert.ok(hidden.includes(".AMKJump .AMKExtra .InputField.ShowCursor .AMKCap"));
-    assert.doesNotMatch(css, /\.AMKExtra\.Active \.AMKCap\s*\{\s*opacity: 0\.05/);
+    assert.match(css, /\.AMKHasValue \.InputField\.ShowCursor \.AMKInputValue\s*\{\s*flow-children: right;/);
+    assert.match(css, /\.AMKHasValue \.InputField\.ShowCursor \.AMKCap,\s*[^{}]*CitadelKeyboardGlyph\s*\{\s*opacity: 1;\s*margin-right: 3px;/);
+    assert.doesNotMatch(css, /\.ShowCursor (?:CitadelKeyboardGlyph|\.AMKCap)\s*\{\s*opacity:\s*0;/);
     for (const direct of [true, false]) {
         const u = ui("l|i");
         if (direct) {
@@ -156,7 +150,7 @@ test("capture hides the previous cap immediately and leaves the field and cursor
                 assert.equal(d.find("AMKBinding" + slot).BHasClass("Active"), slot === n);
                 assert.equal(d.find("AMKField" + slot).BHasClass("ShowCursor"), slot === n);
             }
-            // The draft survives under the style, even when switching without typing.
+            assert.ok(d.find("AMKBinding" + n).BHasClass("AMKHasValue"));
             assert.deepEqual([d.face(3), d.face(4)], ["L", "I"]);
         }
         d.click(direct ? "AMKCancel" : "CancelBinding");
@@ -457,9 +451,10 @@ test("duplicate, occupied and reserved keys block extra confirmation", () => {
 
 test("the existing blinking cursor flows after the focused conflict keycap", () => {
     assert.match(read("editor.xml"), /class="AMKInputValue">\s*<Panel id="AMKDisplay\$slot" class="AMKCap" \/>\s*<Panel class="KeybinderCursor" \/>/);
-    const css = read("extra_jump.css");
-    assert.match(css, /\.AMKConflictKey \.InputField\.ShowCursor \.AMKInputValue\s*\{\s*flow-children: right;/);
-    assert.match(css, /\.AMKConflictKey \.InputField\.ShowCursor \.AMKCap\s*\{\s*opacity: 1;/);
+    const d = ui("l|").clickPlus();
+    d.type("L");
+    assert.ok(d.find("AMKBinding4").BHasClass("AMKHasValue"));
+    assert.ok(d.find("AMKBinding4").BHasClass("AlreadyBound"));
 });
 
 test("Backspace fixes the last duplicate or the selected sibling in place through all three routes", () => {

@@ -84,6 +84,27 @@ test("normal build excludes the lookup experiment byte for byte", () => {
     assert.doesNotMatch(script, /key_findbinding|JSConsoleOutput/);
 });
 
+test("experimental build can clear, replace and cancel both original and extra Jump drafts", () => {
+    const c = ui("i|l", "J", {}, experiment);
+    const d = c.secondary.handlers.onactivate();
+    d.type("BACKSPACE");
+    c.tick(0.22);
+    assert.ok(d.find("SecondaryBinding").BHasClass("ShowCursor"));
+    assert.deepEqual(c.clearedDrafts, [1]);
+    d.type("Q");
+    d.click("CancelBinding");
+    c.last.FindChild("AMKSlot3").handlers.onactivate();
+    c.tick();
+    assert.equal(c.rowEditor.face(3), "I");
+    c.rowEditor.type("Backspace");
+    assert.equal(c.rowEditor.face(3), undefined);
+    c.rowEditor.type("N");
+    assert.equal(c.rowEditor.face(3), "N");
+    c.rowEditor.click("AMKCancel");
+    assert.equal(c.root.GetAttributeString("amk_jump_keys"), "i|l");
+    assert.deepEqual([...c.nativeSaves, ...c.commands.filter(cmd => /^(un)?bind /.test(cmd))], []);
+});
+
 test("visible Settings automatically queries once and shows verified extras in the row and both editors", () => {
     const c = client({
         setup(root) {
