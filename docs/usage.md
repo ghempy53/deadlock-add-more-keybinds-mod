@@ -1,11 +1,11 @@
 # Jump with four keys
 
-Open **Settings → Keybinds → Movement** and click **Jump / Mantle**. The first two fields work as usual. The two extra fields use console bindings shared across heroes.
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. Assigned keys have **OR** between them. Each empty slot shows a **+** on hover. The two extra fields use console bindings shared across heroes.
 
 ## Set extra keys
 
 1. Check the Keybind Map and the F7 console. For L and I, run `bind l` and `bind i` separately. Choose free keys or keys already bound to `+in_mantle`. Assigning a key replaces its previous console command.
-2. In the Jump dialog, click the third field and press **L**. Click the fourth field and press **I**. You can substitute other letters, digits or Space. Mouse buttons 3–5 and wheel scrolling depend on client support.
+2. Click a **+** or an assigned key to open **Bind Hotkey**. Check which field has the blinking cursor before pressing a key. For this test, select the third field and press **L**, then the fourth and press **I**. Other letters, digits and Space work as inputs. Mouse buttons 3–5 and wheel scrolling depend on client support.
 3. Choose **Confirm** to apply changes or **Cancel** to discard them. Check each key in a private match.
 
 A native binding can take priority without a warning. The editor checks visible keys and may miss conflicts. An empty console result alone cannot rule out a native binding.

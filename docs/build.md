@@ -13,7 +13,8 @@ The build downloads the pinned [settings layout](https://github.com/SteamTrackin
 
 ## How it works
 
-- `src/jump-row.xml` adds two passive key labels to the native Jump row. Clicking the row opens the game's binding dialog.
+- `src/jump-row.xml` adds two buttons to the [Jump row](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/settings_keybinder.xml). Assigned keys come first, then the [hover-only plus buttons](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/popups/popup_settings.css#L2653-L2723) and Reset.
+- A click requests the existing Bind Hotkey dialog using [Panorama's Activated event](https://github.com/Predi-i/Deadlock-UI-Mods/blob/f908abd80e4a95e84f95b93f15b20bf5fc8f9fe1/Commend-Everyone-Button/panorama/scripts/auto_commend.js#L157). The Jump dialog reads which button was clicked and focuses that field. The game handles the original controls internally, so the exact click target still needs in-game verification.
 - `src/editor.xml` supplies fields 3 and 4, shown only for Jump. `src/extra_jump.js` captures input in the active field, checks visible conflicts and stages changes. The trash icon stages a removal. Native **Confirm** triggers the changed bind and unbind commands through `CitadelConCommand`. **Cancel** discards the draft.
 - Labels live on the root panel for the UI session. The script cannot read saved console bindings or verify whether the game accepted a command.
 - [Modlock](https://paralin.github.io/modlock/reference/cli#game-files) compiles four resources. The build checks the archive listing, decompiles both layouts and compares their structure, checks the JavaScript and looks for the expected CSS selectors.

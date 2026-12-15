@@ -55,16 +55,18 @@ def insert_after(xml, marker, text):
 
 def patch(name):
     xml = reference(name)
+    template = "jump-row.xml" if name == "popup_settings" else "editor.xml"
+    field = string.Template((SOURCE / template).read_text(encoding="utf-8"))
+    extras = "".join(field.substitute(slot=n) for n in (3, 4))
     if name == "popup_settings":
         marker = '<CitadelSettingsKeyBinder id="MantleBinder" bind="Mantle" />'
-        xml = insert_after(xml, marker, (SOURCE / "jump-row.xml").read_text(encoding="utf-8"))
+        xml = insert_after(xml, marker, extras)
     else:
         # Append two fields to BindingsContainer, before the existing footer.
         marker = '\n\t\t\t</Panel>\n\t\t\t<Panel class="HR1px"'
         if xml.count(marker) != 1:
             raise ValueError("Cannot locate the end of BindingsContainer")
-        fields = string.Template((SOURCE / "editor.xml").read_text(encoding="utf-8"))
-        xml = xml.replace(marker, "\n" + "".join(fields.substitute(slot=n) for n in (3, 4)) + marker)
+        xml = xml.replace(marker, "\n" + extras + marker)
 
     # Snippets instantiate only the requested native keycap at runtime.
     keys = list(string.ascii_lowercase + string.digits)
@@ -102,7 +104,7 @@ def verify(archive, expected):
     if decompile(SCRIPT + ".vjs_c").rstrip(b"\n") != code.rstrip(b"\n"):
         raise ValueError("JavaScript changed during compilation")
     css = decompile(STYLE + ".vcss_c")
-    if b"#AMKInline" not in css or b".AMKJump" not in css:
+    if b".AMKSlot" not in css or b".AMKJump" not in css:
         raise ValueError("Style rules missing from VPK")
 
 

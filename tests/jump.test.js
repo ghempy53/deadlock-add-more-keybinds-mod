@@ -32,12 +32,13 @@ class Panel {
     FindChild(id) { return this.children.find(p => p.id === id); }
     DeleteAsync() { this.parent.children = this.parent.children.filter(p => p !== this); }
     SetParent(parent) { this.DeleteAsync(); this.parent = parent; parent.children.push(this); }
-    MoveChildBefore(child, before) {
+    MoveChildBefore(child, before, offset = 0) {
         assert.equal(child.parent, this);
         assert.equal(before.parent, this);
         child.DeleteAsync();
-        this.children.splice(this.children.indexOf(before), 0, child);
+        this.children.splice(this.children.indexOf(before) + offset, 0, child);
     }
+    MoveChildAfter(child, after) { this.MoveChildBefore(child, after, 1); }
     BLoadLayoutSnippet(name) { this.snippet = name; return true; }
     SetAcceptsFocus() {}
     SetFocus() {}
@@ -55,20 +56,31 @@ function ui(resetInContainer = true) {
     const container = new Panel("KeybindContainer", mantle);
     new Panel("LabelFXContainer", container);
     new Panel("LabelFXContainer2", container);
-    new Panel("AddSecondaryBindingContainer", container);
     const reset = new Panel("", resetInContainer ? container : body);
     reset.AddClass("SettingsRowResetButton");
-    const inline = new Panel("AMKInline", body);
-    for (const slot of [3, 4]) new Panel("plus", new Panel("AMKKey" + slot, inline));
+    new Panel("AddSecondaryBindingContainer", container);
+    for (const slot of [3, 4]) {
+        const group = new Panel("AMKSlot" + slot, body);
+        new Panel("plus", new Panel("AMKKey" + slot, group));
+    }
+    const activations = [];
     const commands = [];
     const load = panel => vm.runInNewContext(script, { $: {
         GetContextPanel: () => panel,
+        Msg: msg => assert.match(msg, /^\[Jump\] No Bind Hotkey dialog detected/),
         Schedule: (_, fn) => fn(),
         Localize: () => "Saut",
         CreatePanel: (type, parent, id) => new Panel(id || type, parent),
         RegisterKeyBind: (p, key, fn) => p.SetPanelEvent(key, fn),
         RegisterEventHandler: (event, p, fn) => p.SetPanelEvent(event, fn),
-        DispatchEvent: (event, cmd) => commands.push([event, cmd])
+        DispatchEvent(event, target, source) {
+            if (event === "SetInputFocus") target.focused = true;
+            else if (event === "Activated") {
+                assert.equal(source, "mouse");
+                activations.push(target.id);
+                target.handlers.onactivate?.();
+            } else commands.push([event, target]);
+        }
     } });
     load(settings);
 
@@ -103,35 +115,79 @@ function ui(resetInContainer = true) {
         const press = (slot, event) => capture(slot).handlers[event]();
         return { dialog, find, click, capture, press, confirm };
     }
-    return { root, body, inline, container, reset, open, commands };
+    const key = slot => container.FindChildTraverse("AMKKey" + slot);
+    return { root, body, container, reset, open, commands, activations, key };
 }
 
-test("Reset follows both extra keys when empty and after assigning wide keys", () => {
+test("assigned keys precede the plus buttons and Reset stays last", () => {
     const u = ui();
-    const checkOrder = () => {
-        assert.deepEqual(u.container.children.map(p => p.id),
-            ["LabelFXContainer", "LabelFXContainer2", "AddSecondaryBindingContainer", "AMKInline", ""]);
-        assert.equal(u.container.children.at(-1), u.reset);
-    };
-    checkOrder();
+    const order = () => u.container.children.slice(2, -1).map(p => p.id);
+    assert.deepEqual(order(), ["AddSecondaryBindingContainer", "AMKSlot3", "AMKSlot4"]);
+    assert.equal(u.container.children.at(-1), u.reset);
+    assert.ok(!u.key(4).GetParent().BHasClass("AMKBound"));
     const d = u.open();
-    d.press(3, "key_w");
     d.press(4, "mouse_5");
     d.click("ConfirmBinding");
-    assert.equal(u.commands.length, 2);
-    checkOrder();
+    assert.deepEqual(order(), ["AMKSlot4", "AddSecondaryBindingContainer", "AMKSlot3"]);
+    assert.ok(u.key(4).GetParent().BHasClass("AMKBound"));
+    assert.ok(!u.key(3).GetParent().BHasClass("AMKBound"));
+    const next = u.open();
+    next.press(3, "key_w");
+    next.click("ConfirmBinding");
+    assert.deepEqual(order(), ["AMKSlot3", "AMKSlot4", "AddSecondaryBindingContainer"]);
+    assert.ok(u.key(4).GetParent().BHasClass("AMKAfterExtra"));
+    assert.equal(u.container.children.at(-1), u.reset);
+});
+
+test("clicking either plus opens the stock dialog once and focuses its field", () => {
+    const u = ui();
+    let dialog;
+    u.container.FindChild("LabelFXContainer").SetPanelEvent("onactivate", () => { dialog = u.open(); });
+    for (const slot of [3, 4]) {
+        u.key(slot).handlers.onactivate();
+        const input = dialog.find("TextEntry");
+        assert.ok(input.focused);
+        assert.equal(input.GetParent(), dialog.find("AMKField" + slot));
+        input.handlers.key_l();
+        dialog.click("CancelBinding");
+    }
+    assert.deepEqual(u.activations, ["LabelFXContainer", "LabelFXContainer"]);
+    assert.deepEqual(u.commands, []);
+    assert.equal(u.open().find("TextEntry"), undefined);
+});
+
+test("a parent handling the click opens one dialog and a filled cap can be edited", () => {
+    const u = ui();
+    let d;
+    u.container.SetPanelEvent("onactivate", () => { d = u.open(); });
+    u.key(4).handlers.onactivate();
+    d.find("TextEntry").handlers.key_i();
+    d.click("ConfirmBinding");
+    assert.deepEqual(u.activations, ["LabelFXContainer", "KeybindContainer"]);
+    assert.deepEqual(u.commands, [["CitadelConCommand", 'bind "i" "+in_mantle"']]);
+    u.key(4).handlers.onactivate();
+    assert.equal(d.find("TextEntry").GetParent(), d.find("AMKField4"));
+    d.click("CancelBinding");
+    assert.equal(u.commands.length, 1);
+});
+
+test("an unhandled click cannot redirect a later normal Jump edit", () => {
+    const u = ui();
+    u.key(3).handlers.onactivate();
+    assert.equal(u.open().find("TextEntry"), undefined);
+    assert.deepEqual(u.commands, []);
 });
 
 test("a Reset outside the key container stays in its original row", () => {
     const u = ui(false);
     assert.equal(u.reset.GetParent(), u.body);
-    assert.equal(u.container.children.at(-1), u.inline);
+    assert.equal(u.container.children.at(-1).id, "AMKSlot4");
     assert.deepEqual(u.commands, []);
 });
 
 test("two extra caps join the Jump row and only the Jump dialog gains controls", () => {
     const u = ui();
-    assert.equal(u.inline.GetParent(), u.container);
+    assert.equal(u.key(3).GetParent().GetParent(), u.container);
     const other = u.open("Dash");
     assert.equal(other.dialog.BHasClass("AMKJump"), false);
     assert.equal(other.confirm.handlers.Activated, undefined);
@@ -162,7 +218,7 @@ test("Confirm commits both keys, updates the row and remembers the caps on reope
         ["CitadelConCommand", 'bind "l" "+in_mantle"'],
         ["CitadelConCommand", 'bind "i" "+in_mantle"']
     ]);
-    assert.equal(u.inline.FindChild("AMKKey3").FindChild("AMKFace").snippet, "AMK_l");
+    assert.equal(u.key(3).FindChild("AMKFace").snippet, "AMK_l");
     const next = u.open();
     assert.equal(next.find("AMKDisplay4").FindChild("AMKFace").snippet, "AMK_i");
     next.click("AMKClear3");
@@ -170,7 +226,7 @@ test("Confirm commits both keys, updates the row and remembers the caps on reope
     next.click("ConfirmBinding");
     assert.equal(u.commands.length, 3);
     assert.deepEqual(u.commands[2], ["CitadelConCommand", 'unbind "l"']);
-    assert.ok(u.inline.FindChild("AMKKey3").BHasClass("Empty"));
+    assert.ok(u.key(3).BHasClass("Empty"));
 });
 
 test("detects duplicates, both native slots, and other visible bindings", () => {

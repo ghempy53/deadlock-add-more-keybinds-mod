@@ -4,6 +4,7 @@
     var panel = $.GetContextPanel();
     var root = panel;
     var cache = "amk_jump_keys";
+    var pending = "amk_jump_open_slot";
     var keys = "abcdefghijklmnopqrstuvwxyz0123456789".split("").concat(
         ["space", "mouse3", "mouse4", "mouse5", "mwheelup", "mwheeldown"]);
     var slots = [3, 4];
@@ -38,10 +39,54 @@
 
     function refreshRow(values) {
         var row = root.FindChildTraverse("MantleBinder");
-        if (!row) return;
+        var container = row && row.FindChildTraverse("KeybindContainer");
+        var add = container && container.FindChild("AddSecondaryBindingContainer");
+        if (!add) return;
+        // Keep all assigned keys together, followed by the native +, extra +s, and Reset.
+        var lastPlus = add;
         slots.forEach(function (slot, i) {
-            show(row.FindChildTraverse("AMKKey" + slot), values[i]);
+            var group = container.FindChild("AMKSlot" + slot);
+            if (!group) return;
+            var key = values[i];
+            show(group.FindChild("AMKKey" + slot), key);
+            group.SetHasClass("AMKBound", !!key);
+            group.SetHasClass("AMKAfterExtra", i > 0 && !!values[0]);
+            if (key) {
+                container.MoveChildBefore(group, add);
+            } else {
+                container.MoveChildAfter(group, lastPlus);
+                lastPlus = group;
+            }
         });
+        var reset = container.FindChildrenWithClassTraverse("SettingsRowResetButton")[0];
+        if (reset && reset.GetParent() === container) container.MoveChildAfter(reset, lastPlus);
+    }
+
+    function openSlot(row, container, slot) {
+        if (!row.enabled || container.BHasClass("CannotEdit") || root.GetAttributeString(pending, "")) return;
+        var request = String(slot);
+        root.SetAttributeString(pending, request);
+        // Try the native keycap first. Only try a parent if the dialog hasn't opened.
+        var targets = [container.FindChild("LabelFXContainer"), container, row];
+        function activate(index) {
+            if (!root.IsValid() || root.GetAttributeString(pending, "") !== request) return;
+            if (!row.IsValid() || (index > 0 && root.FindChildTraverse("AMKField3"))) {
+                root.SetAttributeString(pending, "");
+                return;
+            }
+            if (index === targets.length) {
+                root.SetAttributeString(pending, "");
+                $.Msg("[Jump] No Bind Hotkey dialog detected for slot " + slot);
+                return;
+            }
+            var target = targets[index];
+            if (target && target.IsValid()) {
+                try { $.DispatchEvent("Activated", target, "mouse"); }
+                catch (error) { $.Msg("[Jump] Cannot activate " + target.id + ". " + error); }
+            }
+            $.Schedule(0.3, function () { activate(index + 1); });
+        }
+        activate(0);
     }
 
     function isJump() {
@@ -87,7 +132,6 @@
         var draft = initial.slice();
         var confirm = find("ConfirmBinding");
         var capture = null;
-        panel.AddClass("AMKJump");
 
         function stop() {
             if (!capture) return;
@@ -165,7 +209,11 @@
             input.SetPanelEvent("onblur", function () { if (capture === input) stop(); });
             input.SetPanelEvent("oncancel", stop);
             input.SetAcceptsFocus(true);
-            input.SetFocus();
+            $.Schedule(0, function () {
+                if (capture !== input || !input.IsValid()) return;
+                input.SetFocus();
+                $.DispatchEvent("SetInputFocus", input);
+            });
             // Keep text capture usable if a client doesn't expose a mouse/scroll event.
             var mouse = { mouse3: "mouse_middle", mouse4: "mouse_4", mouse5: "mouse_5" };
             keys.forEach(function (key) {
@@ -182,13 +230,18 @@
             });
         }
 
-        // Observe Confirm without replacing the game's native onactivate callback.
-        $.RegisterEventHandler("Activated", confirm, applyExtras);
         slots.forEach(function (slot, i) {
             find("AMKField" + slot).SetPanelEvent("onactivate", function () { listen(slot, i); });
             find("AMKClear" + slot).SetPanelEvent("onactivate", function () { stage(i, ""); });
         });
+        // Observe Confirm without replacing the game's native onactivate callback.
+        $.RegisterEventHandler("Activated", confirm, applyExtras);
         draw();
+        panel.AddClass("AMKJump");
+        var requested = Number(root.GetAttributeString(pending, ""));
+        root.SetAttributeString(pending, "");
+        var index = slots.indexOf(requested);
+        if (index !== -1) listen(requested, index);
     }
 
     function init(attempt) {
@@ -197,13 +250,14 @@
         while (root.GetParent()) root = root.GetParent();
         var row = find("MantleBinder");
         var container = row && row.FindChildTraverse("KeybindContainer");
-        var inline = find("AMKInline");
-        if (inline && container) {
-            // Deadlock can add Reset to this flow before the script runs.
-            // Keep it after all four keys, even when a keycap changes width.
-            inline.SetParent(container);
-            var reset = container.FindChildrenWithClassTraverse("SettingsRowResetButton")[0];
-            if (reset && reset.GetParent() === container) container.MoveChildBefore(inline, reset);
+        if (container && container.FindChild("AddSecondaryBindingContainer") && find("AMKSlot3") && find("AMKSlot4")) {
+            slots.forEach(function (slot) {
+                var group = find("AMKSlot" + slot);
+                group.FindChild("AMKKey" + slot).SetPanelEvent("onactivate", function () {
+                    openSlot(row, container, slot);
+                });
+                group.SetParent(container);
+            });
             refreshRow(saved());
         } else if (find("AMKField3") && isJump()) {
             extendPopup();
