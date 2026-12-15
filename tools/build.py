@@ -1,9 +1,10 @@
-"""Build and round-trip the Jump VPK without a local game installation."""
+"""Patch the two stock settings layouts and round-trip the Jump VPK."""
 
 import hashlib
 import os
 from pathlib import Path
 import shutil
+import string
 import subprocess
 import tempfile
 import urllib.request
@@ -14,14 +15,14 @@ SOURCE = ROOT / "src"
 BUILD = ROOT / "build"
 DEST = ROOT / "add-more-keybinds-jump.vpk"
 REV = "f01138fa6ce761352d3e3cc76661d6b9731602ad"
-DIGEST = "d5cbaa1120a7dd5e7f58849c4521b185a772835f4f55e81329c47a9a8078b4ee"
-LAYOUT = "panorama/layout/popups/popup_settings.xml"
-URL = f"https://raw.githubusercontent.com/SteamTracking/GameTracking-Deadlock/{REV}/game/citadel/pak01_dir/{LAYOUT}"
+LAYOUTS = {
+    "popup_settings": "d5cbaa1120a7dd5e7f58849c4521b185a772835f4f55e81329c47a9a8078b4ee",
+    "citadel_popup_keybind": "85375912dc326e500ef7eef66346bd11cb77f789b84cce16a3843e2aa53f6ace",
+}
+POPUPS = "panorama/layout/popups"
 CLI = os.environ.get("MODLOCK") or shutil.which("modlock") or str(ROOT / ".tools" / "modlock")
 SCRIPT = "panorama/scripts/extra_jump"
 STYLE = "panorama/styles/extra_jump"
-PACKED_LAYOUT = LAYOUT.replace(".xml", ".vxml_c")
-FILES = [PACKED_LAYOUT, SCRIPT + ".vjs_c", STYLE + ".vcss_c"]
 
 
 def run(*args):
@@ -30,42 +31,53 @@ def run(*args):
     )
 
 
-def reference():
-    cached = BUILD / "reference" / "popup_settings.xml"
+def reference(name):
+    cached = BUILD / "reference" / f"{name}.xml"
     if cached.exists():
         data = cached.read_bytes()
     else:
-        with urllib.request.urlopen(URL, timeout=40) as response:
+        url = f"https://raw.githubusercontent.com/SteamTracking/GameTracking-Deadlock/{REV}/game/citadel/pak01_dir/{POPUPS}/{name}.xml"
+        with urllib.request.urlopen(url, timeout=40) as response:
             data = response.read()
-    if hashlib.sha256(data).hexdigest() != DIGEST:
-        raise ValueError("Unexpected settings layout. Review the new game version first.")
+    if hashlib.sha256(data).hexdigest() != LAYOUTS[name]:
+        raise ValueError(f"Unexpected {name} layout. Review the new game version first.")
     if not cached.exists():
         cached.parent.mkdir(parents=True, exist_ok=True)
         cached.write_bytes(data)
     return data.decode("utf-8")
 
 
-def patch(xml):
-    # Retain the original source, including the casing of Panorama attributes.
-    def replace_once(text, needle, replacement):
-        if text.count(needle) != 1:
-            raise ValueError(f"Expected one occurrence of {needle}")
-        return text.replace(needle, replacement)
-
-    row = (SOURCE / "jump-row.xml").read_text(encoding="utf-8")
-    overlay = (SOURCE / "editor.xml").read_text(encoding="utf-8")
-    marker = '<CitadelSettingsKeyBinder id="MantleBinder" bind="Mantle" />'
+def insert_after(xml, marker, text):
     if xml.count(marker) != 1:
-        raise ValueError("Cannot locate the Jump row")
-    end_tag = "</PopupSettingsSettingsRow>"
-    end = xml.index(end_tag, xml.index(marker)) + len(end_tag)
-    xml = xml[:end] + "\n" + row + xml[end:]
-    xml = replace_once(xml, "</PopupSettings>", overlay + "</PopupSettings>")
-    includes = (
-        '<include src="s2r://' + STYLE + '.vcss" />\n</styles>\n'
-        '<scripts><include src="s2r://' + SCRIPT + '.vjs" /></scripts>'
+        raise ValueError(f"Expected one occurrence of {marker}")
+    return xml.replace(marker, marker + "\n" + text)
+
+
+def patch(name):
+    xml = reference(name)
+    if name == "popup_settings":
+        marker = '<CitadelSettingsKeyBinder id="MantleBinder" bind="Mantle" />'
+        xml = insert_after(xml, marker, (SOURCE / "jump-row.xml").read_text(encoding="utf-8"))
+    else:
+        # Append two fields to BindingsContainer, before the existing footer.
+        marker = '\n\t\t\t</Panel>\n\t\t\t<Panel class="HR1px"'
+        if xml.count(marker) != 1:
+            raise ValueError("Cannot locate the end of BindingsContainer")
+        fields = string.Template((SOURCE / "editor.xml").read_text(encoding="utf-8"))
+        xml = xml.replace(marker, "\n" + "".join(fields.substitute(slot=n) for n in (3, 4)) + marker)
+
+    # Snippets instantiate only the requested native keycap at runtime.
+    keys = list(string.ascii_lowercase + string.digits)
+    keys += ["space", "mouse3", "mouse4", "mouse5", "mwheelup", "mwheeldown"]
+    snippets = "\n".join(
+        f'<snippet name="AMK_{key}"><CitadelKeyboardGlyph class="light customBinding" '
+        f'buttoncode="{key.upper()}" /></snippet>' for key in keys
     )
-    return replace_once(xml, "</styles>", includes)
+    xml = insert_after(xml, "<snippets>", snippets) if "<snippets>" in xml else insert_after(
+        xml, "</styles>", f"<snippets>{snippets}</snippets>"
+    )
+    xml = xml.replace("</styles>", f'<include src="s2r://{STYLE}.vcss" />\n</styles>')
+    return insert_after(xml, "</styles>", f'<scripts><include src="s2r://{SCRIPT}.vjs" /></scripts>')
 
 
 def structure(element):
@@ -73,23 +85,24 @@ def structure(element):
 
 
 def verify(archive, expected):
-    # Round-trip the package, including the original game's entire settings tree.
     def decompile(path):
         return run("panorama", "decompile", "--archive", archive, path)
 
     listing = run("vpk", "list", archive).decode()
     print(listing.strip())
     entries = [line.split(maxsplit=1)[-1] for line in listing.splitlines() if line.strip()]
-    if sorted(entries) != sorted(FILES):
+    files = [f"{POPUPS}/{name}.vxml_c" for name in LAYOUTS] + [SCRIPT + ".vjs_c", STYLE + ".vcss_c"]
+    if sorted(entries) != sorted(files):
         raise ValueError(f"Unexpected package contents: {entries}")
-    layout = ET.fromstring(decompile(PACKED_LAYOUT))
-    if structure(layout) != structure(ET.fromstring(expected)):
-        raise ValueError("Compiled layout no longer matches patched settings")
+    for name, xml in expected.items():
+        layout = ET.fromstring(decompile(f"{POPUPS}/{name}.vxml_c"))
+        if structure(layout) != structure(ET.fromstring(xml)):
+            raise ValueError(f"Compiled {name} does not match patched layout")
     code = (SOURCE / "extra_jump.js").read_bytes()
     if decompile(SCRIPT + ".vjs_c").rstrip(b"\n") != code.rstrip(b"\n"):
         raise ValueError("JavaScript changed during compilation")
     css = decompile(STYLE + ".vcss_c")
-    if b"#AMKCard" not in css or b"#AMKJumpStrip" not in css:
+    if b"#AMKInline" not in css or b".AMKJump" not in css:
         raise ValueError("Style rules missing from VPK")
 
 
@@ -98,19 +111,20 @@ def main():
     if run("version").decode().split()[-1] != "v0.1.150":
         raise ValueError("Use Modlock v0.1.150 to reproduce this build")
     subprocess.run(["node", "--check", SOURCE / "extra_jump.js"], check=True)
-    xml = patch(reference())
-    ET.fromstring(xml)
-    # A fresh staging area prevents stray files from being packed.
+    layouts = {name: patch(name) for name in LAYOUTS}
     with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
         stage = Path(tmp) / "extra_jump"
-        for path in [LAYOUT, SCRIPT + ".js", STYLE + ".css"]:
+        (stage / POPUPS).mkdir(parents=True)
+        for name, xml in layouts.items():
+            ET.fromstring(xml)
+            (stage / POPUPS / f"{name}.xml").write_bytes(xml.encode())
+        for path in [SCRIPT + ".js", STYLE + ".css"]:
             target = stage / path
             target.parent.mkdir(parents=True, exist_ok=True)
-            content = xml.encode("utf-8") if path == LAYOUT else (SOURCE / target.name).read_bytes()
-            target.write_bytes(content)
+            target.write_bytes((SOURCE / target.name).read_bytes())
         archive = Path(tmp) / DEST.name
         run("panorama", "compile", "-o", archive, stage)
-        verify(archive, xml)
+        verify(archive, layouts)
         archive.replace(DEST)
         print(hashlib.sha256(DEST.read_bytes()).hexdigest(), DEST.name)
 
