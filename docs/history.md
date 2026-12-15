@@ -40,6 +40,12 @@ Space and J worked, and the hover layout showed one plus between J and Reset. Cl
 
 The player ran `key_findbinding +in_mantle`. F7 listed I then L for player 0 while the row still showed only Space and J. Neither `user_keys_default.vcfg` nor `user_keys_dev_default.vcfg` contained those assignments. The [next Windows check](usage.md#verify-that-the-editor-works) is whether the row and dialog detect both existing keys on their own.
 
+## Windows test after PR #7
+
+Reset moved to the right edge of the row. The log recorded eight requests for slot 3. None opened Bind Hotkey. The game printed I and L between the query markers, but the Settings script received neither key. The event list from `dump_panorama_events` contained no action for opening the keybind dialog.
+
+The next build removes the second binder, opens a four-field editor directly inside Settings and listens for the query results inside the console layout. Both changes need a Windows test.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

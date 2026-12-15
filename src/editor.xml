@@ -1,4 +1,3 @@
-<Panel class="ColGap AMKExtra" />
 <Panel id="AMKBinding$slot" class="Binding AMKExtra">
     <Panel class="BindingRow LeftRightFlow">
         <Panel id="AMKField$slot" class="InputField" hittestchildren="false">

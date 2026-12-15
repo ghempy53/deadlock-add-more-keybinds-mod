@@ -1,12 +1,13 @@
-// Extend Jump's native row and popup. Nothing on the settings row records keys.
+// The stock keys open Deadlock's popup. Extra keys can also be edited directly
+// from the row without synthesizing a click on a native control.
 (function () {
     "use strict";
     var panel = $.GetContextPanel();
     var root = panel;
     var cache = "amk_jump_keys";
-    var pending = "amk_jump_open_slot";
     var lookup = "amk_jump_lookup";
     var slots = [3, 4];
+    var entryMouse = null;
     var mouse = {
         MouseButton3: "mouse3", MouseButton4: "mouse4", MouseButton5: "mouse5",
         MouseWheelUp: "mwheelup", MouseWheelDown: "mwheeldown"
@@ -23,37 +24,6 @@
     }
     function saved() {
         return compact(root.GetAttributeString(cache, "").split("|"));
-    }
-
-    function consoleKey(name) {
-        var key = name.toLowerCase();
-        // A saved binding can name a physical key rather than a letter.
-        var scan = /^scancode(\d+)$/.exec(key);
-        if (scan) {
-            var n = Number(scan[1]);
-            if (n === 44) return "space";
-            return "abcdefghijklmnopqrstuvwxyz1234567890".charAt(n - 4);
-        }
-        return allowed(key) ? key : "";
-    }
-
-    // Only use the player's config if the UI exposes a KeyValues reader.
-    // Neither of the shipped *_default files contains player assignments.
-    function configKeys() {
-        if (typeof $.LoadKeyValuesFile !== "function") return null;
-        var paths = ["cfg/user_keys_0_slot0.vcfg", "cfg/user_keys.vcfg"];
-        for (var i = 0; i < paths.length; ++i) {
-            try {
-                var file = $.LoadKeyValuesFile(paths[i]);
-                var bindings = file && (file.config || file).bindings;
-                if (bindings && typeof bindings === "object") {
-                    return Object.keys(bindings).filter(function (key) {
-                        return bindings[key] === "+in_mantle";
-                    }).map(consoleKey);
-                }
-            } catch (_) {}
-        }
-        return null;
     }
 
     // Read only the main key, never the modifier or a previous, hidden label.
@@ -124,29 +94,25 @@
         });
     }
 
-    // F7 returns a set of console binds, with no slot numbers. Keep the
-    // player's order within this session and skip the two native keys.
-    function syncRow(row) {
+    // F7 is a separate layout. Only issue the read-only query if the
+    // console has acknowledged this request and installed its listeners.
+    function syncRow(row, layer) {
+        var event = "ClientUI_FireOutput";
         var id = "AMK_" + Date.now() + "_" + Math.floor(Math.random() * 1000000);
-        var listeners = [];
+        var prefix = "amk.jump.keys:" + id + ":";
+        var handle;
+        var ready = false;
         var finished = false;
-        root.SetAttributeString(lookup, id);
-
         function finish(keys) {
             if (finished) return;
             finished = true;
-            listeners.forEach(function (unsubscribe) {
-                try { unsubscribe(); } catch (_) {}
-            });
+            try { $.UnregisterForUnhandledEvent(event, handle); } catch (_) {}
             if (!root.IsValid() || root.GetAttributeString(lookup, "") !== id) return;
             root.SetAttributeString(lookup, "");
-            if (!row.IsValid() || root.FindChildTraverse("AMKField3") || root.GetAttributeString(pending, "")) return;
-            // A saved file can lag behind the live session after Confirm.
-            if (keys === null && !root.GetAttributeString(cache, "")) keys = configKeys();
-            if (keys === null) {
-                $.Msg("[Jump] Unable to read console bindings in Settings. Keeping session keys. " +
-                    "Text: " + !!output + ", listeners: " + listeners.length +
-                    ", KeyValues: " + (typeof $.LoadKeyValuesFile === "function") + ".");
+            if (!row.IsValid() || layer.BHasClass("AMKEditing") || root.FindChildTraverse("BindingCommandName")) return;
+            if (!keys) {
+                $.Msg("[Jump] " + (ready ? "No matching keys returned." : "Console reader unavailable.") +
+                    " Keeping session keys.");
                 return;
             }
             var primary = read(row.FindChildTraverse("keyboardMainGlyph"));
@@ -158,81 +124,33 @@
             refreshRow(values);
             $.Msg("[Jump] Found " + values.filter(Boolean).length + " extra Jump keys.");
         }
-
-        // Accept only this query's output. Never reuse past console history,
-        // interpret commands, or emit binds when opening Settings.
-        function reader() {
-            var keys = null;
-            return function (text) {
-                if (finished || typeof text !== "string") return;
-                text.split(/\r?\n/).forEach(function (raw) {
-                    var line = raw.trim().replace(/^\[Console\]\s*/, "");
-                    if (line === id + "_BEGIN") keys = [];
-                    else if (keys && line === id + "_END") finish(keys);
-                    else if (keys) {
-                        var match = /^\[Player 0\]\s*:\s*"([a-z0-9]+)"\s*=\s*"\+in_mantle"$/i.exec(line);
-                        if (match) keys.push(consoleKey(match[1]));
-                        else if (/key_findbinding/i.test(line) && !/^>\s*key_findbinding \+in_mantle$/i.test(line)) keys = null;
-                    }
-                });
-            };
-        }
-
-        // Console availability varies between Panorama contexts. Only
-        // listen for the duration of a single, bounded, read-only query.
-        var consolePanel = root.FindChildTraverse("ConsoleText");
-        var output = consolePanel;
-        var owner = consolePanel;
-        while (owner && !owner.BHasClass("ConsolePanel")) owner = owner.GetParent();
-        try {
-            if (!output || typeof output.text !== "string") output = null;
-        } catch (_) { output = null; }
-        function receiver() {
-            var consume = reader();
-            return function () {
-                for (var i = 0; i < arguments.length; ++i) consume(arguments[i]);
-            };
-        }
-        ["PostConsoleText", "AddQueuedConsoleText"].forEach(function (name) {
-            if (consolePanel && typeof $.RegisterEventHandler === "function" && typeof $.UnregisterEventHandler === "function") {
-                [consolePanel, owner].forEach(function (target) {
-                    if (!target) return;
-                    try {
-                        var local = $.RegisterEventHandler(name, target, receiver());
-                        listeners.push(function () { $.UnregisterEventHandler(name, target, local); });
-                    } catch (_) {}
-                });
-            }
-            if (typeof $.RegisterForUnhandledEvent === "function" && typeof $.UnregisterForUnhandledEvent === "function") {
+        function receive(message) {
+            if (finished || typeof message !== "string" || !root.IsValid() ||
+                    root.GetAttributeString(lookup, "") !== id) return;
+            if (!ready && message === "amk.jump.ready:" + id) {
+                ready = true;
                 try {
-                    var handle = $.RegisterForUnhandledEvent(name, receiver());
-                    listeners.push(function () { $.UnregisterForUnhandledEvent(name, handle); });
-                } catch (_) {}
+                    $.DispatchEvent("CitadelConCommand", "echo " + id + "_BEGIN");
+                    $.DispatchEvent("CitadelConCommand", "key_findbinding +in_mantle");
+                    $.DispatchEvent("CitadelConCommand", "echo " + id + "_END");
+                } catch (_) { finish(null); }
+            } else if (ready && message.indexOf(prefix) === 0) {
+                var keys = message.slice(prefix.length).split("|");
+                if (keys.length <= 4 && keys.every(allowed)) finish(keys);
             }
-        });
-        if (!output && !listeners.length) return finish(null);
-        try {
-            $.DispatchEvent("CitadelConCommand", "echo " + id + "_BEGIN");
-            $.DispatchEvent("CitadelConCommand", "key_findbinding +in_mantle");
-            $.DispatchEvent("CitadelConCommand", "echo " + id + "_END");
-        } catch (_) { return finish(null); }
-        function poll(attempt) {
-            if (finished) return;
-            if (output && output.IsValid()) {
-                try { reader()(output.text.slice(-8192)); } catch (_) { output = null; }
-            }
-            if (finished) return;
-            if (attempt >= 6) finish(null);
-            else $.Schedule(0.05, function () { poll(attempt + 1); });
         }
-        $.Schedule(0, function () { poll(0); });
+        root.SetAttributeString(lookup, id);
+        try {
+            handle = $.RegisterForUnhandledEvent(event, receive);
+            $.DispatchEvent(event, "amk.jump.ask:" + id);
+            $.Schedule(0.65, function () { finish(null); });
+        } catch (_) { finish(null); }
     }
 
     function extendRow(row, second, add) {
-        // Keep the stock control for an empty slot 2. The extra plus contains
-        // a compact native Mantle button with its own activation handler.
+        // Keep the original binder and Reset together in the stock row.
         var first = row.FindChildTraverse("LabelFXContainer");
-        var opener = add.FindChild("AMKOpen");
+        var layer = find("AMKRowEditor");
         var groups = slots.map(function (slot) { return find("AMKSlot" + slot); });
         function place() {
             var host = row.BHasClass("hasSecondaryBinding") ? second : first;
@@ -244,72 +162,51 @@
         }
         add.SetParent(second);
         place();
-        // The player can clear or restore J without reopening Settings.
+        function open(index) {
+            if (index < 0 || layer.BHasClass("AMKEditing") || !row.enabled ||
+                    row.FindChildTraverse("KeybindContainer").BHasClass("CannotEdit")) return;
+            root.SetAttributeString(lookup, "");
+            extendPopup(row, layer, index);
+        }
+        function plus() {
+            if (row.BHasClass("hasPrimaryBinding") && row.BHasClass("hasSecondaryBinding")) {
+                open(saved().indexOf(""));
+            }
+        }
+        // The row can send a physical press without an activation. The layer
+        // guard makes the release and activation of that press idempotent.
+        function listen(control, action) {
+            control.SetPanelEvent("onmousedown", action);
+            control.SetPanelEvent("onmouseup", action);
+            control.SetPanelEvent("onactivate", action);
+        }
+        listen(add, plus);
+        groups.forEach(function (group, i) {
+            listen(group, function () { if (saved()[i]) open(i); });
+        });
+
+        // Install only on this editor's input namespace, once per layout.
+        var input = layer.FindChildTraverse("AMKEntry");
+        if (typeof $.RegisterKeyBind === "function") {
+            ["mouse_middle", "mouse_4", "mouse_5"].forEach(function (name, i) {
+                try {
+                    $.RegisterKeyBind(input, name, function () {
+                        if (entryMouse && input.BHasKeyFocus && input.BHasKeyFocus()) entryMouse("mouse" + (3 + i));
+                    });
+                } catch (_) {} // Native capture remains available through the original keys.
+            });
+        }
         var lastCheck = Date.now();
         row.SetPanelEvent("onmouseover", function () {
             place();
-            if (Date.now() - lastCheck > 5000) {
+            if (!layer.BHasClass("AMKEditing") && Date.now() - lastCheck > 5000) {
                 lastCheck = Date.now();
-                syncRow(row);
+                syncRow(row, layer);
             }
         });
         refreshRow(saved());
-        $.Msg("[Jump] Extra slots attached to Jump / mantle.");
-        syncRow(row);
-
-        var serial = 0;
-        var scheduled = 0;
-        function request(slot) {
-            if (!slot || !row.enabled || row.FindChildTraverse("KeybindContainer").BHasClass("CannotEdit")) return;
-            if (root.GetAttributeString(pending, "") === slot) return serial;
-            var id = ++serial;
-            root.SetAttributeString(pending, slot);
-            $.Msg("[Jump] Requested slot " + slot + " from the Jump row.");
-            $.Schedule(1, function () {
-                if (serial === id && root.IsValid() && root.GetAttributeString(pending, "") === slot) {
-                    root.SetAttributeString(pending, "");
-                    $.Msg("[Jump] No Bind Hotkey dialog opened for slot " + slot + ".");
-                }
-            });
-            return id;
-        }
-        function activate(id, delay) {
-            if (!id || scheduled === id) return;
-            scheduled = id;
-            $.Schedule(delay, function () {
-                if (serial !== id || !row.IsValid() || !root.IsValid() || !root.GetAttributeString(pending, "")) return;
-                if (root.FindChildTraverse("AMKField3")) return;
-                var target = first.FindChild("BindingLabelContainer");
-                if (target) $.DispatchEvent("Activated", target, "mouse");
-            });
-        }
-        function plusDown() {
-            if (row.BHasClass("hasPrimaryBinding") && row.BHasClass("hasSecondaryBinding")) {
-                return request(add.GetAttributeString("slot", ""));
-            }
-        }
-        function observe(control) {
-            if (!control) return;
-            control.SetPanelEvent("onmousedown", function () { plusDown(); });
-            control.SetPanelEvent("onmouseup", function () {
-                // Don't start a backup click while the player holds the mouse.
-                if (!root.FindChildTraverse("AMKField3")) activate(plusDown(), 0.15);
-            });
-        }
-        // The game can target the glyph or its housing. Observe the press
-        // without replacing the binder's native onactivate callback.
-        observe(add);
-        if (opener) {
-            observe(opener);
-            ["KeybindContainer", "LabelFXContainer", "BindingLabelContainer", "keyboardMainGlyph"].forEach(function (id) {
-                var child = opener.FindChildTraverse(id);
-                if (child && id === "keyboardMainGlyph") child.hittestchildren = false;
-                observe(child);
-            });
-        }
-        groups.forEach(function (group, i) {
-            group.SetPanelEvent("onactivate", function () { activate(request(String(slots[i])), 0); });
-        });
+        $.Msg("[Jump] Four-field editor attached to Jump / mantle.");
+        syncRow(row, layer);
     }
 
     function isJump() {
@@ -326,7 +223,6 @@
         var used = {};
         var settings = root.FindChildTraverse("SettingsBody");
         if (settings) settings.FindChildrenWithClassTraverse("BindingRow").forEach(function (row) {
-            if (row.id === "AMKOpen") return;
             used[read(row.FindChildTraverse("keyboardMainGlyph"))] = true;
             if (row.BHasClass("hasSecondaryBinding")) used[read(row.FindChildTraverse("keyboardSecondaryGlyph"))] = true;
         });
@@ -354,24 +250,31 @@
         return true;
     }
 
-    function extendPopup(row) {
+    function extendPopup(row, layer, requested) {
+        var dialog = layer || panel;
+        var closed = false;
+        function find(id) { return dialog.FindChildTraverse(id); }
+        function activeDialog() {
+            return layer ? !closed && layer.BHasClass("AMKEditing") && !panel.BHasClass("Hidden") : isJump();
+        }
         var initial = saved();
         var draft = initial.slice();
-        var primary = find("PrimaryDisplayGlyph");
-        var secondary = find("SecondaryDisplayGlyph");
+        var primary = layer ? row.FindChildTraverse("keyboardMainGlyph") : find("PrimaryDisplayGlyph");
+        var secondary = layer ? row.FindChildTraverse("keyboardSecondaryGlyph") : find("SecondaryDisplayGlyph");
         var original = row ? [
             row.BHasClass("hasPrimaryBinding") ? read(row.FindChildTraverse("keyboardMainGlyph")) : "",
             row.BHasClass("hasSecondaryBinding") ? read(row.FindChildTraverse("keyboardSecondaryGlyph")) : ""
         ] : [read(primary), read(secondary)];
         var confirm = find("AMKConfirm");
-        var recording = false;
+        var recording = !!layer;
+        var entry = layer && find("AMKEntry");
         var capture = null;
 
         function draw() {
             var used = nativeKeys();
             used[original[0]] = used[original[1]] = true;
             var valid = true;
-            var empty = find("SecondaryBindingContainer").BHasClass("Hide") ? -1 : draft.indexOf("");
+            var empty = !layer && find("SecondaryBindingContainer").BHasClass("Hide") ? -1 : draft.indexOf("");
             slots.forEach(function (slot, i) {
                 var key = draft[i];
                 var conflict = !!key && (key === draft[1 - i] || !!used[key]);
@@ -387,7 +290,7 @@
         // Only the first two indices exist in the game. Disable the stock save
         // path BEFORE using either native draft as a disposable recorder.
         function editExtras() {
-            if (!isJump()) return false;
+            if (!activeDialog()) return false;
             if (recording) return true;
             if (read(primary) !== original[0] || read(secondary) !== original[1]) {
                 $.Msg("[Jump] Confirm or cancel changes to the original keys first.");
@@ -411,13 +314,65 @@
 
         function stop() {
             capture = null;
+            if (entry) {
+                entryMouse = null;
+                entry.visible = false;
+            }
             slots.forEach(function (slot) {
                 find("AMKBinding" + slot).RemoveClass("Active");
                 find("AMKField" + slot).RemoveClass("ShowCursor");
             });
         }
 
-        var recorders = [primary, secondary].map(function (glyph, n) {
+        function dismiss() {
+            if (closed || !layer.BHasClass("AMKEditing")) return;
+            closed = true;
+            stop();
+            layer.RemoveClass("AMKEditing");
+            entry.text = "";
+            if (row.IsValid() && !panel.BHasClass("Hidden")) row.SetFocus();
+        }
+
+        function takeKey(key) {
+            if (!capture || !activeDialog() || !allowed(key)) return;
+            draft[capture.index] = key;
+            stop();
+            draw();
+            if (confirm.enabled) confirm.SetFocus();
+        }
+
+        function typeKey() {
+            if (!entry.text) return;
+            var key = entry.text === " " ? "space" : entry.text.toLowerCase();
+            entry.text = "";
+            if (/^[a-z0-9]$/.test(key) || key === "space") takeKey(key);
+        }
+
+        function focusEntry(i) {
+            var current = capture = { index: i };
+            entry.text = "";
+            entry.visible = true;
+            if (entry.SetAcceptsFocus) entry.SetAcceptsFocus(true);
+            confirm.enabled = false;
+            function focus(attempt) {
+                if (capture !== current || !panel.IsValid() || !activeDialog()) return;
+                var focused = entry.SetFocus();
+                if (entry.BHasKeyFocus ? entry.BHasKeyFocus() : focused !== false) {
+                    entryMouse = takeKey;
+                    find("AMKBinding" + slots[i]).AddClass("Active");
+                    find("AMKField" + slots[i]).AddClass("ShowCursor");
+                } else if (attempt < 8) {
+                    $.Schedule(1 / 30, function () { focus(attempt + 1); });
+                } else {
+                    stop();
+                    draw();
+                    $.Msg("[Jump] Could not focus slot " + slots[i] + ".");
+                }
+            }
+            $.Schedule(0, function () { focus(0); });
+        }
+
+        var recorders = layer ? [] : [primary, secondary].map(function (glyph, n) {
             var id = n ? "SecondaryBinding" : "PrimaryBinding";
             return { glyph: glyph, field: find(id), group: find(id + "Container") };
         });
@@ -433,6 +388,7 @@
         function start(i) {
             if (!editExtras()) return;
             stop();
+            if (layer) return focusEntry(i);
             var slot = slots[i];
             var before = recorders.map(function (r) { return read(r.glyph); });
             var rejected = recorders.map(invalid);
@@ -509,19 +465,51 @@
             });
         });
         confirm.SetPanelEvent("onactivate", function () {
-            if (!recording || capture || !isJump()) return;
+            if (!recording || capture || !activeDialog()) return;
             draw();
             if (!confirm.enabled || !save(initial, draft)) return;
             confirm.enabled = false;
             initial = draft.slice();
+            if (layer) return dismiss();
             // Same dismissal as Cancel. Never commit the native recording.
             $.DispatchEvent("UIPopupButtonClicked", "");
         });
         draw();
-        panel.AddClass("AMKJump");
-        var requested = slots.indexOf(Number(root.GetAttributeString(pending, "")));
-        root.SetAttributeString(pending, "");
-        if (requested !== -1) start(requested);
+        dialog.AddClass("AMKJump");
+        if (layer) {
+            [primary, secondary].forEach(function (glyph, i) {
+                var slot = i + 1;
+                find("AMKPlus" + slot).visible = false;
+                find("AMKClear" + slot).enabled = false;
+                find("AMKField" + slot).hittest = false;
+                show(find("AMKDisplay" + slot), original[i], glyph);
+            });
+            find("AMKCancel").SetPanelEvent("onactivate", dismiss);
+            find("AMKBackdrop").SetPanelEvent("onactivate", dismiss);
+            layer.SetPanelEvent("oncancel", dismiss);
+            entry.SetPanelEvent("ontextentrychange", typeKey);
+            entry.SetPanelEvent("oncancel", dismiss);
+            function blurEntry() {
+                var prior = capture;
+                if (!prior) return;
+                $.Schedule(0, function () {
+                    if (capture !== prior || !panel.IsValid() || (entry.BHasKeyFocus && entry.BHasKeyFocus())) return;
+                    stop();
+                    draw();
+                });
+            }
+            try { entry.SetPanelEvent("onblur", blurEntry); } catch (_) {}
+            layer.AddClass("AMKEditing");
+            // Settings can be hidden without destroying its panel tree.
+            function checkVisibility() {
+                if (closed || !panel.IsValid() || !layer.BHasClass("AMKEditing")) return;
+                if (panel.BHasClass("Hidden")) return dismiss();
+                $.Schedule(0.15, checkVisibility);
+            }
+            $.Schedule(0.15, checkVisibility);
+            $.Msg("[Jump] Opened extra key editor for slot " + slots[requested] + ".");
+            start(requested);
+        }
     }
 
     function waitingForGlyphs(row) {
@@ -537,7 +525,7 @@
         while (root.GetParent()) root = root.GetParent();
         var row = find("MantleBinder");
         var second = row && row.FindChildTraverse("LabelFXContainer2");
-        if (second && find("AMKAdd") && find("AMKSlot3") && find("AMKSlot4")) {
+        if (second && find("AMKRowEditor") && find("AMKAdd") && find("AMKSlot3") && find("AMKSlot4")) {
             extendRow(row, second, find("AMKAdd"));
         } else if (find("AMKField3") && isJump()) {
             var jump = root.FindChildTraverse("MantleBinder");

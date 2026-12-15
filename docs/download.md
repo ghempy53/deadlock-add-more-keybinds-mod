@@ -7,5 +7,5 @@ This build adds two slots to the existing **Jump / Mantle** row and binding dial
 The [four-key experiment](history.md) worked in a Windows private match using console commands. The new dialog still needs an in-game test.
 
 - Follow the [installation steps](../README.md#install), then [test the editor](usage.md#verify-that-the-editor-works).
-- Disable other mods that replace either `popup_settings.vxml_c` or `citadel_popup_keybind.vxml_c` in `panorama/layout/popups/`. A conflict can hide part of the interface.
-- If a game update changes either layout, disable this package until both layouts have been checked.
+- Other mods may replace `popup_settings.vxml_c`, `citadel_popup_keybind.vxml_c` or `panorama/layout/console.vxml_c`. A conflict can hide part of the interface.
+- If a game update changes any of these layouts, disable this package until all three layouts have been checked.

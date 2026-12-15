@@ -5,21 +5,31 @@ Use Python 3.11 or newer, Node.js 20 or newer and [Modlock v0.1.150](https://git
 Run both commands from the repository root.
 
 ```sh
-node --test tests/jump.test.js tests/sync.test.js
+node --test tests/*.test.js
 python3 tools/build.py
 ```
 
-The build downloads the pinned [settings layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings.xml#L390-L410) and [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml) if missing from `build/reference/`. It verifies their SHA-256 hashes and writes `add-more-keybinds-jump.vpk` to the repository root.
+The build downloads the pinned [settings layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings.xml#L390-L410), [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml) and [console layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/core/pak01_dir/panorama/layout/console.xml) if missing from `build/reference/`. It verifies their SHA-256 hashes and writes `add-more-keybinds-jump.vpk` to the repository root.
 
 ## How it works
 
-- The [stock row](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/settings_keybinder.xml) hides its add control when both original keys are assigned. The extra plus shares the second key's container, after any assigned extra keys. It appears on hover while an extra slot is free. The plus contains a [compact native binder](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/hud_hero_testing.xml#L404-L407) for Mantle. The press records the requested field for up to one second. If the native popup has not appeared 150 ms after release, the script tries the original primary key housing once.
+- The [stock row](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/settings_keybinder.xml) hides its add control when both original keys are assigned. The extra plus shares the second key's container, after any assigned extra keys. It appears on hover while an extra slot is free.
+- Clicking **+** or an assigned extra key opens `src/row-editor.xml` directly inside Settings. The editor sits outside the scrolling settings body so it cannot stretch the row. It uses the same field template as the native dialog. The script checks keyboard focus before showing a cursor, reads letters, digits and Space from a text entry and requests mouse buttons 3–5 on that entry alone.
 - `src/editor.xml` adds two fields to Bind Hotkey. The script reuses whichever native field is already listening or requests the [game's capture event](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L76). It watches both native keys for a changed value. A lost cursor alone cannot copy a stale key. The display uses the game's [keycap structure](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/citadel_ui_keyboard_glyph.xml) and stylesheet with explicit text or mouse icons.
 - Selecting an extra field locks the original pair and disables native Confirm before capture. A matching Confirm button sends only changed extra keys through `CitadelConCommand` and dismisses the temporary native draft through the same event as Cancel. Mixed edits require reopening the dialog. The Node tests simulate the game events. Verify capture, dismissal and the original keys in Deadlock after each change.
-- On Settings load and on subsequent hovers at least five seconds apart, the script checks for a readable [console panel](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/core/pak01_dir/panorama/layout/console.xml#L9-L18) or console events. If available, it brackets a [key_findbinding](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/DumpSource2/commands.txt#L2554-L2558) query with unique markers and waits up to 300 ms. Only direct Player 0 assignments to `+in_mantle` qualify. The first two distinct supported extra keys fill fields 3 and 4, preserving known slot order for the session. No key changes are sent during lookup.
-- When the live query is unavailable, the script checks for a KeyValues reader to seed an empty session from the player’s key configuration. The console events, text property and file reader are experimental. The Windows F7 result confirms the output format only. If these interfaces are unavailable, existing session labels remain in place. The script logs a short `[Jump]` diagnostic. Tests in `tests/sync.test.js` simulate each source and missing data. They cannot establish which sources Deadlock exposes to Settings.
-- [Modlock](https://paralin.github.io/modlock/reference/cli#game-files) compiles four resources. The build checks the archive listing, decompiles both layouts and compares their structure, checks the JavaScript and looks for the expected CSS selectors.
+
+## Automatic lookup
+
+Settings sends a request to the console layout when it loads and when the pointer returns to Jump after five seconds. The console script temporarily listens for output on its own panels, then acknowledges the request. Only then does Settings issue the read-only `key_findbinding +in_mantle` query between unique markers.
+
+The reply contains up to four distinct supported key names from direct Player 0 Jump bindings. Settings excludes the two native keys and displays up to two extras. It ignores stale replies and protects open drafts. The console script removes its temporary handlers after the end marker or one second. It never reads console history or player files.
+
+Cross-panel event delivery still needs a Windows test. If no reply arrives, the mod retains known session labels. The tests simulate both scripts in separate contexts and replay the I and L output observed in F7.
+
+## Package checks
+
+[Modlock](https://paralin.github.io/modlock/reference/cli#game-files) compiles six resources into a single VPK. The build verifies the file list, compares the three decompiled layouts and two scripts with their inputs, and checks the CSS selectors.
 
 ## After a game update
 
-Compare both layouts and the Jump action against the new client. Update `REV`, both hashes in `LAYOUTS` and the cached files together. Rerun the tests and build, then [verify the editor in game](usage.md#verify-that-the-editor-works). Check the restart and conflict cases in the [test history](history.md).
+Compare all three layouts and the Jump action against the new client. Update `REV`, the hashes in `LAYOUTS` and the cached files together. Rerun the tests and build, then [verify the editor in game](usage.md#verify-that-the-editor-works). Check the restart and conflict cases in the [test history](history.md).
