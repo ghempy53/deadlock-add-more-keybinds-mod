@@ -247,6 +247,35 @@ function lookupReport(c) {
     return logs[0];
 }
 
+test("PR 15 Windows lookup leaves the row and the draft alone when only F7 sees the keys", () => {
+    // All three F7 windows printed both rows. Only these notifications
+    // reached Settings, so the simulation must never feed it the F7 text.
+    for (const count of [4, 3, 4]) {
+        const c = client({
+            setup(root) { root.FindChildTraverse("PopupSettings").AddClass("SettingsPopupVisible"); },
+            output({fire}) {
+                for (let i = 0; i < count; i++) fire(queued);
+            }
+        });
+        c.tick(1);
+        assert.equal(c.check(), "");
+        assert.ok(lookupReport(c).includes("no-reply panels=- js,post,queue=1/0,1/0,1/" + count +
+            " queueArgs=none queueText=0 queueHits=0/0/0 queueParsed=0/0/0 readers=-"));
+        c.hover();
+        assert.ok(c.messages.some(m => m.includes("row=space,j collapsed=2[space,j] multi=2[space,j] extras=-")));
+        const d = c.clickPlus();
+        assert.ok(d.find("AMKBinding3").BHasClass("Active"));
+        assert.deepEqual([d.face(1), d.face(2), d.face(3), d.face(4)], ["SPACE", "J", undefined, undefined]);
+        assert.equal(d.confirm.enabled, false);
+        d.click("AMKCancel");
+        c.hover();
+        c.tick(1);
+        assert.equal(c.sent.length, 3);
+        assert.equal(c.root.GetAttributeString("amk_jump_detected", ""), "");
+        assert.equal(c.check(), "");
+    }
+});
+
 test("four queue notifications alone never imply a key or trigger a second query", () => {
     let reads = 0;
     const opaque = {

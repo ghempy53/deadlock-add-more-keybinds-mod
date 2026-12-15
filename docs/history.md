@@ -94,6 +94,14 @@ The experimental package launched, but Jump still showed only Space and J. Setti
 
 The count alone cannot identify what the four callbacks carried. The reported methods ending in `LayoutFile` find UI panels. They do not read saved key bindings. The [next experiment](build.md#automatic-lookup-experiment) checks whether Settings receives readable text.
 
+## Windows test after PR #15
+
+The experimental Jump package on build 10973, revision 11337474, ran three lookups. F7 printed both I and L bound to `+in_mantle` between the correct start and end markers every time. The Settings script received 4, 3 and 4 `AddQueuedConsoleText` notifications. All 11 had zero arguments. Neither other listener received a callback, and Settings found no console panels.
+
+Each lookup reported `no-reply`, `queueArgs=none` and `queueText=0`. The two hover reports showed Space and J in the row and both prompts. The last report was followed by opening slot 3. No Jump script exception appeared.
+
+The console printed identical results even when the notification count changed. Counting notifications cannot identify bindings. Changing the parser cannot extract keys from an empty event. The simulation in `tests/binding_check.test.js` reproduces this split and checks that opening the editor and cancelling sends no binding changes.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

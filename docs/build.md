@@ -47,9 +47,7 @@ The one-line `[Jump] Lookup` report includes the result, reachable panels, liste
 | `queueHits` | Lines containing the current start marker, command or end marker, in that order. |
 | `queueParsed` | Accepted start markers, binding rows and end markers, summed across reads. |
 
-A `no-reply` result means the script recognized no complete reply. It says nothing about whether the keys work. Tests simulate delivery, which still needs a Windows check.
-
-For a private test, use only the check package in place of the usual Jump VPK. Open Movement with F7 closed and look at Jump before editing. After two seconds, the previously verified setup should show Space, J, I and L. If it still shows just Space and J, the single lookup line is enough to identify the next lead. Leave the bindings unchanged.
+A `no-reply` result means the script recognized no complete reply. In the [PR #15 Windows test](history.md#windows-test-after-pr-15), F7 printed both keys three times while Settings received only empty notifications. Tests that supply readable replies exercise a hypothetical delivery path. The next experiment needs a source that exposes the key names to Settings.
 
 ## After a game update
 
