@@ -17,11 +17,11 @@ The row hides Reset while it shows fewer than four keys. Click an original key t
 2. Press a free key. Its label should appear in the selected field.
 3. Choose **Confirm** to apply the change or **Cancel** to discard it.
 
-The **+** opens a four-field editor with the first two keys locked. It accepts letters, digits and Space. Empty extra fields stay blank when you move between them.
+The **+** opens a four-field editor with the first two keys locked. It accepts letters, digits, Space and Backspace. Empty extra fields stay blank when you move between them.
 
-Click a filled Jump field to edit it. The current key stays visible with the cursor blinking to its right. Type a replacement directly, or press **Backspace** to clear the field and keep typing. The trash button still works. Nothing is saved until you confirm.
+Select a filled field to edit it. The current key fades to gray behind the centered blinking cursor. Press a new key to replace it. **Backspace** assigns Backspace. Use the trash button to clear the field.
 
-If two extra fields use the same key, both turn red and **Confirm** stays disabled. Use **Backspace** in the selected field and type a different key.
+If any of the four fields share a key, every matching key turns solid red and **Confirm** stays disabled. Replace or clear the duplicate. **Cancel** discards the draft.
 
 If the editor receives a key it can't use, **Unsupported key** appears under that field. **Confirm** stays disabled until you replace or clear every rejected selection. The **+** editor only sees typed characters. Keys that produce no text may give no feedback there.
 
@@ -39,7 +39,7 @@ A key without a label may still work after restarting. Avoid replacing a key who
 
 ## Test without saving
 
-Click the second key in the Jump row. Check that the key stays visible with the cursor on its right. Press **Backspace** once. The field should clear and accept a replacement without another click. Choose **Cancel** and check that the original keys are unchanged.
+With Space and J assigned, click **J** in the Jump row. Check that J appears faintly behind the centered cursor. Click slot 3 and press **J**. Both copies should turn red. Press **Backspace** in slot 3 and check that it shows **BACKSPACE** and J returns to its normal color. Choose **Cancel**. The row should still show Space and J.
 
 ## Verify that the editor works
 

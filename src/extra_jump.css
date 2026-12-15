@@ -108,17 +108,39 @@
     width: fit-children;
     horizontal-align: center;
 }
-/* Only a populated field needs space beside its key. Use the same flow for
-   key names, mouse glyphs and conflicts so the cursor follows their width. */
-.AMKJump .AMKHasValue .InputField.ShowCursor .AMKInputValue { flow-children: right; }
-.AMKJump .AMKHasValue .InputField.ShowCursor .AMKCap,
-.AMKJump #BindingsContainer .AMKHasValue .InputField.ShowCursor CitadelKeyboardGlyph {
+/* Match CitadelKeyboardGlyph.Hide. The centered cursor is a sibling of
+   the faded key. Locked copies never inherit the recorder's capture state. */
+.AMKJump .AMKExtra .AMKCap {
+    transition-property: opacity;
+    transition-duration: 0.25s;
+}
+.AMKJump .AMKExtra .InputField.ShowCursor .AMKCap,
+.AMKJump #BindingsContainer .InputField.ShowCursor CitadelKeyboardGlyph {
+    opacity: 0.05;
+}
+.AMKJump .AMKExtra .ShowCursor .AMKCap .KeyboardKeyGlyphContainer,
+.AMKJump .ShowCursor CitadelKeyboardGlyph .KeyboardKeyGlyphContainer {
+    background-color: keybindHousingBGColor;
+}
+.AMKJump .AMKExtra .ShowCursor .AMKCap .MouseGlyphBackground,
+.AMKJump .ShowCursor CitadelKeyboardGlyph .MouseGlyphBackground {
+    background-color: none;
+    wash-color: keybindHousingBGColor;
+}
+/* Apply to the visible keycap only. Leave the engine's AlreadyBound,
+   its conflict details and the cursor animation under native control. */
+.AMKJump #BindingsContainer .Binding .InputField .AMKConflictKey,
+.AMKJump #AMKRowBindings .InputField .AMKConflictKey {
     opacity: 1;
-    margin-right: 3px;
     transition-duration: 0s;
 }
-.AMKJump #BindingsContainer .InputField.ShowCursor .AMKEmpty CitadelKeyboardGlyph {
-    visibility: collapse;
+.AMKJump #BindingsContainer .AMKConflictKey .KeyboardKeyGlyphContainer,
+.AMKJump #AMKRowBindings .AMKConflictKey .KeyboardKeyGlyphContainer,
+.AMKJump #BindingsContainer .AMKConflictKey .MouseGlyphBackground,
+.AMKJump #AMKRowBindings .AMKConflictKey .MouseGlyphBackground {
+    background-color: colorEnemy;
+    border-radius: 4px;
+    wash-color: none;
 }
 .AMKJump .AMKConflict {
     horizontal-align: center;
@@ -127,10 +149,12 @@
     margin-top: 11px;
     color: colorEnemy;
 }
-.AMKJump .AMKExtra.AlreadyBound .AMKConflict { visibility: visible; }
+.AMKJump .AMKExtra.AlreadyBound .AMKConflict,
+.AMKJump .AMKExtra.AMKUnsupported .AMKConflict { visibility: visible; }
 
 /* When editing extras, keep the recorded draft away from the native Confirm. */
 .AMKOriginal, #AMKConfirm,
+.AMKJump.AMKDuplicate #ConfirmBinding,
 .AMKRecording #ConfirmBinding,
 .AMKRecording #AddSecondaryBindingPanel,
 .AMKRecording #PrimaryBindingContainer #InvalidInput,
@@ -139,9 +163,9 @@
 .AMKRecording #SecondaryBindingContainer .KeybinderCursor,
 .AMKRecording #DupeBindingContainer1, .AMKRecording #DupeBindingContainer2 { visibility: collapse; }
 /* Keep native glyphs laid out while they record an extra slot. */
-.AMKRecording .AMKNativeValue,
 .AMKRecording #BindingsContainer #PrimaryDisplayGlyph,
 .AMKRecording #BindingsContainer #SecondaryDisplayGlyph { opacity: 0; }
+.AMKJump.AMKDuplicate #AMKConfirm,
 .AMKRecording .AMKOriginal, .AMKRecording #AMKConfirm { visibility: visible; }
 .AMKRecording.AMKKeepSecondary #BindingsContainer #SecondaryBindingContainer.Hide { visibility: visible; }
 /* A rejection belongs to the extra field. The game's AlreadyBound class

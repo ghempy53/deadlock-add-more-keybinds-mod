@@ -132,11 +132,10 @@ test("opening either original key keeps both native fields and their Confirm", (
     assert.deepEqual(u.commands, []);
 });
 
-test("filled fields keep the keycap and adjacent cursor throughout selection changes", () => {
+test("filled fields keep the original key behind the centered cursor when switching slots", () => {
     const css = read("extra_jump.css");
-    assert.match(css, /\.AMKHasValue \.InputField\.ShowCursor \.AMKInputValue\s*\{\s*flow-children: right;/);
-    assert.match(css, /\.AMKHasValue \.InputField\.ShowCursor \.AMKCap,\s*[^{}]*CitadelKeyboardGlyph\s*\{\s*opacity: 1;\s*margin-right: 3px;/);
-    assert.doesNotMatch(css, /\.ShowCursor (?:CitadelKeyboardGlyph|\.AMKCap)\s*\{\s*opacity:\s*0;/);
+    assert.match(css, /\.AMKExtra \.InputField\.ShowCursor \.AMKCap,\s*[^{}]*CitadelKeyboardGlyph\s*\{\s*opacity: 0\.05;/);
+    assert.doesNotMatch(css, /\.AMKInputValue\s*\{[^}]*flow-children: right|AMKNativeValue/);
     for (const direct of [true, false]) {
         const u = ui("l|i");
         if (direct) {
@@ -150,7 +149,7 @@ test("filled fields keep the keycap and adjacent cursor throughout selection cha
                 assert.equal(d.find("AMKBinding" + slot).BHasClass("Active"), slot === n);
                 assert.equal(d.find("AMKField" + slot).BHasClass("ShowCursor"), slot === n);
             }
-            assert.ok(d.find("AMKBinding" + n).BHasClass("AMKHasValue"));
+            assert.ok(!d.find("AMKDisplay" + n).BHasClass("AMKConflictKey"));
             assert.deepEqual([d.face(3), d.face(4)], ["L", "I"]);
         }
         d.click(direct ? "AMKCancel" : "CancelBinding");
@@ -301,7 +300,7 @@ test("original key → third slot → L → Cancel preserves Space and J", () =>
     d.press(3, "L");
     assert.equal(d.face(3), "L");
     assert.equal(d.find("AMKPrimary").FindChildTraverse("KeyboardLetter").text, "SPACE");
-    assert.equal(d.find("SecondaryDisplayGlyph").FindChildTraverse("KeyboardLetter").text, "J");
+    assert.equal(d.find("AMKSecondary").FindChildTraverse("KeyboardLetter").text, "J");
     assert.equal(d.face(4), undefined);
     d.native.handlers.onactivate();
     assert.equal(d.dialog.closed, undefined);
@@ -440,8 +439,8 @@ test("duplicate, occupied and reserved keys block extra confirmation", () => {
     d.press(3, "I");
     d.press(4, "I");
     assert.equal(d.confirm.enabled, false);
-    d.type("Backspace");
-    d.type("MouseButton4");
+    d.click("AMKClear4");
+    d.press(4, "MouseButton4");
     assert.equal(d.confirm.enabled, true);
     other.AddClass("hasSecondaryBinding");
     glyph(other, "keyboardSecondaryGlyph", "MouseButton4");
@@ -449,15 +448,15 @@ test("duplicate, occupied and reserved keys block extra confirmation", () => {
     assert.deepEqual(u.commands, []);
 });
 
-test("the existing blinking cursor flows after the focused conflict keycap", () => {
+test("the existing blinking cursor overlays the full red conflict keycap", () => {
     assert.match(read("editor.xml"), /class="AMKInputValue">\s*<Panel id="AMKDisplay\$slot" class="AMKCap" \/>\s*<Panel class="KeybinderCursor" \/>/);
     const d = ui("l|").clickPlus();
     d.type("L");
-    assert.ok(d.find("AMKBinding4").BHasClass("AMKHasValue"));
+    assert.ok(d.find("AMKDisplay4").BHasClass("AMKConflictKey"));
     assert.ok(d.find("AMKBinding4").BHasClass("AlreadyBound"));
 });
 
-test("Backspace fixes the last duplicate or the selected sibling in place through all three routes", () => {
+test("Backspace can replace either duplicate as a binding through all three routes", () => {
     for (const via of ["plus", "primary", "secondary"]) for (const slot of [3, 4]) {
         const u = ui();
         const d = via === "plus" ? u.clickPlus() : u[via].handlers.onactivate();
@@ -469,23 +468,19 @@ test("Backspace fixes the last duplicate or the selected sibling in place throug
         const other = 7 - slot;
         for (const n of [3, 4]) {
             assert.equal(d.face(n), "L");
-            assert.ok(d.find("AMKBinding" + n).BHasClass("AMKConflictKey"));
+            assert.ok(d.find("AMKDisplay" + n).BHasClass("AMKConflictKey"));
             assert.equal(d.find("AMKField" + n).BHasClass("ShowCursor"), n === slot);
         }
         assert.equal(d.confirm.enabled, false);
         d.type("Backspace");
-        assert.equal(d.face(slot), undefined);
-        assert.equal(d.face(other), "L");
+        assert.equal(d.face(slot), "BACKSPACE");
         assert.equal(warning(d, slot) + warning(d, other), "");
-        assert.ok(d.find("AMKField" + slot).BHasClass("ShowCursor"));
-        assert.equal(d.confirm.enabled, false);
+        assert.ok(d.confirm.enabled);
         assert.deepEqual(u.commands, []);
-        d.type("I");
-        assert.equal(d.face(slot), "I");
         assert.equal(d.face(other), "L");
         assert.ok(!d.find("AMKField" + slot).BHasClass("ShowCursor"));
         d.click("AMKConfirm");
-        assert.deepEqual(u.commands.sort(), ['bind "i" "+in_mantle"', 'bind "l" "+in_mantle"']);
+        assert.deepEqual(u.commands.sort(), ['bind "backspace" "+in_mantle"', 'bind "l" "+in_mantle"']);
         assert.deepEqual(u.nativeSaves, []);
     }
 });
@@ -586,7 +581,6 @@ test("native conflict feedback can precede or follow its key without showing the
         assert.equal(d.confirm.enabled, false);
         d.confirm.handlers.onactivate();
         assert.ok(d.find("AMKField4").BHasClass("ShowCursor"));
-        d.type("Backspace");
         d.type("Q");
         assert.equal(d.face(4), "Q");
         assert.ok(d.confirm.enabled);
@@ -621,15 +615,15 @@ test("switching or cancelling during a delayed native draft clear cannot redirec
         const d = u[via].handlers.onactivate();
         d.dialog.rejectDuplicate = true;
         d.dialog.compactDraft = true;
-        d.dialog.clearDelay = 0.08;
         d.press(4, "L");
-        assert.deepEqual(u.clearedDrafts, []);
+        assert.deepEqual(u.clearedDrafts, [1, 0]);
+        d.dialog.clearDelay = 0.08;
         d.select(3);
         d.select(4);
         d.select(3);
         if (cancel) d.click("CancelBinding");
         u.tick(0.3);
-        assert.deepEqual(u.clearedDrafts, [via === "primary" ? 0 : 1]);
+        assert.deepEqual(u.clearedDrafts, [1, 0, via === "primary" ? 0 : 1]);
         assert.equal(u.requests.length, cancel ? 0 : 1);
         if (!cancel) {
             assert.ok(d.find("AMKBinding3").BHasClass("Active"));
@@ -648,10 +642,10 @@ test("ignored and late clears switch to text input without copying L or a shifte
     for (const via of ["primary", "secondary"]) for (const ignore of [true, false]) {
         const u = ui();
         const d = u[via].handlers.onactivate();
-        d.dialog.ignoreClear = ignore;
         d.dialog.rejectDuplicate = d.dialog.compactDraft = true;
-        d.dialog.clearDelay = 0.32;
         d.press(3, "L");
+        d.dialog.ignoreClear = ignore;
+        d.dialog.clearDelay = 0.32;
         d.select(4);
         u.tick(0.45);
         assert.deepEqual([d.face(3), d.face(4)], ["L", undefined]);
@@ -922,7 +916,8 @@ test("failed focus and blur clear the cursor, and closing Settings discards the 
 
 function warning(d, slot) {
     const group = d.find("AMKBinding" + slot);
-    return group.BHasClass("AlreadyBound") ? group.FindChildrenWithClassTraverse("AMKConflict")[0].text : "";
+    return group.BHasClass("AlreadyBound") || group.BHasClass("AMKUnsupported") ?
+        group.FindChildrenWithClassTraverse("AMKConflict")[0].text : "";
 }
 
 test("unsupported text stays on the selected slot, survives blur and allows an immediate retry", () => {

@@ -84,20 +84,20 @@ test("normal build excludes the lookup experiment byte for byte", () => {
     assert.doesNotMatch(script, /key_findbinding|JSConsoleOutput/);
 });
 
-test("experimental build can clear, replace and cancel both original and extra Jump drafts", () => {
+test("experimental build can bind Backspace and cancel both original and extra Jump drafts", () => {
     const c = ui("i|l", "J", {}, experiment);
     const d = c.secondary.handlers.onactivate();
     d.type("BACKSPACE");
     c.tick(0.22);
-    assert.ok(d.find("SecondaryBinding").BHasClass("ShowCursor"));
-    assert.deepEqual(c.clearedDrafts, [1]);
-    d.type("Q");
+    assert.equal(d.find("SecondaryDisplayGlyph").FindChildTraverse("KeyboardLetter").text, "BACKSPACE");
+    assert.deepEqual(c.clearedDrafts, []);
     d.click("CancelBinding");
     c.last.FindChild("AMKSlot3").handlers.onactivate();
     c.tick();
     assert.equal(c.rowEditor.face(3), "I");
     c.rowEditor.type("Backspace");
-    assert.equal(c.rowEditor.face(3), undefined);
+    assert.equal(c.rowEditor.face(3), "BACKSPACE");
+    c.rowEditor.select(3);
     c.rowEditor.type("N");
     assert.equal(c.rowEditor.face(3), "N");
     c.rowEditor.click("AMKCancel");
@@ -632,13 +632,19 @@ test("correcting a conflict in the experiment leaves the detected pair intact on
     assert.equal(d.face(4), "I");
     assert.ok(d.find("AMKField4").BHasClass("ShowCursor"));
     d.type("Backspace");
-    assert.deepEqual([d.face(3), d.face(4)], ["I", undefined]);
-    d.type("P");
+    assert.deepEqual([d.face(3), d.face(4)], ["I", "BACKSPACE"]);
+    assert.ok(!d.find("AMKDisplay3").BHasClass("AMKConflictKey"));
     assert.equal(d.confirm.enabled, true);
     d.click("AMKCancel");
     c.tick(1);
     assert.equal(c.check(), "i|l");
     assert.equal(c.sent.length, 6);
-    assert.match(c.messages.join("\n"), /Conflict focus slot=4 editor=row keycap=visible ready=true/);
-    assert.match(c.messages.join("\n"), /Backspace in slot 4/);
+});
+
+test("experimental lookup accepts named Backspace or scan 42 independently of Delete", () => {
+    for (const key of ["BACKSPACE", "scancode42", "scancode76"]) {
+        const c = client({output: batch([response(key)])});
+        c.hover(); c.tick(1);
+        assert.equal(c.check(), key === "scancode76" ? "" : "backspace|");
+    }
 });

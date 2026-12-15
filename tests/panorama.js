@@ -170,14 +170,14 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
                 } else if (event === "CitadelClearSingleKeybinding") {
                     assert.equal(target.id, "ClearBinding" + (index + 1));
                     assert.equal(target.GetParent(), panel);
-                    assert.equal(panel.FindChild("ConfirmBinding").visible, !panel.BHasClass("AMKRecording"));
+                    assert.ok(panel.BHasClass("AMKRecording"));
+                    assert.equal(panel.FindChild("ConfirmBinding").visible, false);
                     clearedDrafts.push(index);
                     panel.clearDraft(index);
-                } else if (event === "CitadelShowSecondaryBinding") {
-                    assert.equal(target.id, "AddSecondaryBindingPanel");
-                    panel.FindChild("SecondaryBindingContainer").RemoveClass("Hide");
-                    requests.push([event]);
-                    if (panel.captureOnExpand) panel.record(1);
+                } else if (event === "CitadelConfirmKeyBind") {
+                    assert.equal(target, panel.FindChild("ConfirmBinding"));
+                    assert.ok(target.enabled && target.visible && !panel.BHasClass("AMKRecording"));
+                    panel.confirmBinding();
                 } else if (event === "Activated") {
                     assert.equal(index, "mouse");
                     requests.push([event, target.id]);
@@ -234,7 +234,8 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
         };
         for (const slot of [3, 4]) addField(dialog, slot);
         const native = new Panel("ConfirmBinding", dialog);
-        native.SetPanelEvent("onactivate", () => { nativeSaves.push(name); dialog.close(); });
+        dialog.confirmBinding = () => { nativeSaves.push(name); dialog.close(); };
+        native.SetPanelEvent("onactivate", dialog.confirmBinding);
         new Panel("CancelBinding", dialog).SetPanelEvent("onactivate", dialog.close);
         dialog.record = index => {
             assert.equal(native.visible, !dialog.BHasClass("AMKRecording"), "native Confirm belongs only to original edits");
