@@ -7,7 +7,9 @@ Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. Th
 | One | Deadlock’s original **+** adds a second key. |
 | Two | **+** opens **Bind Hotkey** with field 3 selected. |
 | Three | **+** opens **Bind Hotkey** with field 4 selected. |
-| Four | The row displays all four keys and hides **+**. Click a key to open the dialog. |
+| Four | Hovering shows the row's Reset button in place of **+**. Click a key to open the dialog. |
+
+The row hides Reset while it shows fewer than four keys. Click an original key to access Deadlock’s Reset inside Bind Hotkey.
 
 ## Set extra keys
 

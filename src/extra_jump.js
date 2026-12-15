@@ -132,6 +132,16 @@
         var next = values.indexOf("");
         add.SetAttributeString("slot", next < 0 ? "" : String(slots[next]));
         add.SetHasClass("AMKAvailable", next >= 0);
+        // Reset is beside SettingsRowContent, outside the key binder. Leave
+        // its native hover and activation behavior alone once all four show.
+        var owner = row.GetParent();
+        while (owner && owner.id !== "SettingsBody" && !owner.BHasClass("SettingsRow")) {
+            owner = owner.GetParent();
+        }
+        if (owner && owner.BHasClass("SettingsRow")) {
+            var full = row.BHasClass("hasPrimaryBinding") && row.BHasClass("hasSecondaryBinding") && next < 0;
+            owner.SetHasClass("AMKJumpPartial", !full);
+        }
         slots.forEach(function (slot, i) {
             var group = row.FindChildTraverse("AMKSlot" + slot);
             if (!group) return;
