@@ -40,8 +40,19 @@ class Panel {
     }
     MoveChildAfter(child, after) { this.MoveChildBefore(child, after, 1); }
     BLoadLayoutSnippet(name) { this.snippet = name; return true; }
-    SetAcceptsFocus() {}
-    SetFocus() {}
+    BHasKeyFocus() { return !!this.focused; }
+    SetFocus() {
+        this.focused = true;
+        this.handlers.onfocus?.();
+    }
+    blur() {
+        this.focused = false;
+        this.handlers.onblur?.();
+    }
+    type(text) {
+        this.text = text;
+        this.handlers.ontextentrychange();
+    }
     SetPanelEvent(name, fn) { this.handlers[name] = fn; }
     all() { return this.children.flatMap(p => [p, ...p.all()]); }
     FindChildTraverse(id) { return this.all().find(p => p.id === id); }
@@ -54,27 +65,32 @@ function ui(resetInContainer = true) {
     const body = new Panel("SettingsBody", settings);
     const mantle = new Panel("MantleBinder", body);
     const container = new Panel("KeybindContainer", mantle);
-    new Panel("LabelFXContainer", container);
-    new Panel("LabelFXContainer2", container);
+    mantle.AddClass("BindingRow");
+    mantle.AddClass("hasSecondaryBinding");
+    const space = new Panel("keyboardMainGlyph", new Panel("LabelFXContainer", container));
+    const j = new Panel("keyboardSecondaryGlyph", new Panel("LabelFXContainer2", container));
+    new Panel("KeyboardLetter", space).text = "SPACE";
+    new Panel("KeyboardLetter", j).text = "J";
     const reset = new Panel("", resetInContainer ? container : body);
     reset.AddClass("SettingsRowResetButton");
     new Panel("AddSecondaryBindingContainer", container);
     for (const slot of [3, 4]) {
         const group = new Panel("AMKSlot" + slot, body);
         new Panel("plus", new Panel("AMKKey" + slot, group));
+        new Panel("AMKInline" + slot, group);
     }
     const activations = [];
     const commands = [];
     const load = panel => vm.runInNewContext(script, { $: {
         GetContextPanel: () => panel,
-        Msg: msg => assert.match(msg, /^\[Jump\] No Bind Hotkey dialog detected/),
+        Msg: msg => assert.match(msg, /^\[Jump\] Slot [34] /),
         Schedule: (_, fn) => fn(),
         Localize: () => "Saut",
         CreatePanel: (type, parent, id) => new Panel(id || type, parent),
         RegisterKeyBind: (p, key, fn) => p.SetPanelEvent(key, fn),
         RegisterEventHandler: (event, p, fn) => p.SetPanelEvent(event, fn),
         DispatchEvent(event, target, source) {
-            if (event === "SetInputFocus") target.focused = true;
+            if (event === "DropInputFocus") target.blur();
             else if (event === "Activated") {
                 assert.equal(source, "mouse");
                 activations.push(target.id);
@@ -94,6 +110,7 @@ function ui(resetInContainer = true) {
             const binding = new Panel("AMKBinding" + slot, dialog);
             const field = new Panel("AMKField" + slot, binding);
             new Panel("plus", new Panel("AMKDisplay" + slot, field));
+            new Panel("AMKInput" + slot, field);
             new Panel("AMKClear" + slot, binding);
         }
         const confirm = new Panel("ConfirmBinding", dialog);
@@ -109,14 +126,20 @@ function ui(resetInContainer = true) {
             p.handlers.onactivate();
         };
         const capture = slot => {
-            click("AMKField" + slot);
-            return find("TextEntry");
+            const input = find("AMKInput" + slot);
+            input.SetFocus();
+            return input;
         };
-        const press = (slot, event) => capture(slot).handlers[event]();
+        const press = (slot, event) => {
+            const input = capture(slot);
+            if (event.startsWith("key_")) input.type(event === "key_space" ? " " : event.slice(4));
+            else input.handlers[event]();
+        };
         return { dialog, find, click, capture, press, confirm };
     }
     const key = slot => container.FindChildTraverse("AMKKey" + slot);
-    return { root, body, container, reset, open, commands, activations, key };
+    const inline = slot => container.FindChildTraverse("AMKInline" + slot);
+    return { root, body, container, reset, open, commands, activations, key, inline };
 }
 
 test("assigned keys precede the plus buttons and Reset stays last", () => {
@@ -139,42 +162,73 @@ test("assigned keys precede the plus buttons and Reset stays last", () => {
     assert.equal(u.container.children.at(-1), u.reset);
 });
 
-test("clicking either plus opens the stock dialog once and focuses its field", () => {
+test("a native response focuses the requested field just once", () => {
     const u = ui();
     let dialog;
-    u.container.FindChild("LabelFXContainer").SetPanelEvent("onactivate", () => { dialog = u.open(); });
+    u.container.FindChildTraverse("keyboardSecondaryGlyph").SetPanelEvent("onactivate", () => { dialog = u.open(); });
     for (const slot of [3, 4]) {
         u.key(slot).handlers.onactivate();
-        const input = dialog.find("TextEntry");
+        const input = dialog.find("AMKInput" + slot);
         assert.ok(input.focused);
-        assert.equal(input.GetParent(), dialog.find("AMKField" + slot));
-        input.handlers.key_l();
+        assert.equal(input.handlers.key_l, undefined);
+        input.type("L");
+        assert.equal(dialog.find("AMKDisplay" + slot).FindChild("AMKFace").snippet, "AMK_l");
         dialog.click("CancelBinding");
     }
-    assert.deepEqual(u.activations, ["LabelFXContainer", "LabelFXContainer"]);
+    assert.deepEqual(u.activations, ["keyboardSecondaryGlyph", "keyboardSecondaryGlyph"]);
     assert.deepEqual(u.commands, []);
-    assert.equal(u.open().find("TextEntry"), undefined);
+    assert.ok(!u.open().find("AMKInput3").focused);
 });
 
-test("a parent handling the click opens one dialog and a filled cap can be edited", () => {
-    const u = ui();
-    let d;
-    u.container.SetPanelEvent("onactivate", () => { d = u.open(); });
-    u.key(4).handlers.onactivate();
-    d.find("TextEntry").handlers.key_i();
-    d.click("ConfirmBinding");
-    assert.deepEqual(u.activations, ["LabelFXContainer", "KeybindContainer"]);
-    assert.deepEqual(u.commands, [["CitadelConCommand", 'bind "i" "+in_mantle"']]);
-    u.key(4).handlers.onactivate();
-    assert.equal(d.find("TextEntry").GetParent(), d.find("AMKField4"));
-    d.click("CancelBinding");
-    assert.equal(u.commands.length, 1);
-});
-
-test("an unhandled click cannot redirect a later normal Jump edit", () => {
+test("a client ignoring both activations lets the user enter a key in place", () => {
     const u = ui();
     u.key(3).handlers.onactivate();
-    assert.equal(u.open().find("TextEntry"), undefined);
+    assert.deepEqual(u.activations, ["keyboardSecondaryGlyph", "keyboardMainGlyph"]);
+    const entry = u.inline(3);
+    assert.ok(entry.focused);
+    entry.type("L");
+    assert.deepEqual(u.commands, []);
+    entry.handlers.oninputsubmit();
+    assert.deepEqual(u.commands, [["CitadelConCommand", 'bind "l" "+in_mantle"']]);
+    assert.ok(!entry.GetParent().BHasClass("AMKEditing"));
+    assert.equal(u.key(3).FindChild("AMKFace").snippet, "AMK_l");
+    assert.ok(!u.open().find("AMKInput3").focused);
+});
+
+test("the inline field rejects occupied keys, duplicates and pasted commands", () => {
+    const u = ui();
+    u.root.SetAttributeString("amk_jump_keys", "l|");
+    u.key(4).handlers.onactivate();
+    for (const text of ["J", " ", "L", "i;quit", ""]) {
+        u.inline(4).type(text);
+        u.inline(4).handlers.oninputsubmit();
+    }
+    assert.deepEqual(u.commands, []);
+});
+
+test("leaving inline input or pressing Escape cannot save a key", () => {
+    const u = ui();
+    for (const cancel of [entry => entry.blur(), entry => entry.handlers.oncancel()]) {
+        u.key(4).handlers.onactivate();
+        const entry = u.inline(4);
+        entry.type("I");
+        cancel(entry);
+        assert.equal(entry.text, "");
+        assert.ok(!entry.GetParent().BHasClass("AMKEditing"));
+        entry.handlers.oninputsubmit();
+    }
+    assert.deepEqual(u.commands, []);
+});
+
+test("the cursor tracks keyboard focus, and typing into an inactive field is ignored", () => {
+    const u = ui();
+    const d = u.open();
+    const input = d.find("AMKInput3");
+    input.SetFocus = () => false;
+    d.click("AMKField3");
+    assert.ok(!d.find("AMKField3").BHasClass("ShowCursor"));
+    input.type("L");
+    d.click("ConfirmBinding");
     assert.deepEqual(u.commands, []);
 });
 
@@ -290,8 +344,8 @@ test("losing focus releases capture and a reused dialog cannot bind Jump on Dash
     const u = ui();
     const d = u.open();
     const input = d.capture(3);
-    input.handlers.onblur();
-    input.handlers.key_l();
+    input.blur();
+    input.type("l");
     assert.ok(d.find("AMKDisplay3").BHasClass("Empty"));
     d.press(3, "key_i");
     d.find("BindingCommandName").text = "Dash";
