@@ -1,15 +1,18 @@
 /* The existing Jump row owns all four keys and receives their clicks. */
-#SettingsBody #MantleBinder { width: fit-children; }
+#SettingsBody #MantleBinder, #MantleBinder #KeybindContainer { width: fit-children; }
 #AMKInline { height: 28px; vertical-align: center; }
-#AMKInline .AMKOr {
+/* Match the margin on Deadlock's keycaps and OR labels, including an empty slot 2. */
+#MantleBinder #AddSecondaryBindingContainer, #AMKInline .AMKOr, #AMKInline .AMKCap {
     vertical-align: center;
     margin-right: 16px;
+}
+#AMKInline .AMKOr {
     font-size: 14px;
     font-weight: bold;
     text-transform: uppercase;
     color: offWhite&33;
 }
-#AMKInline .AMKCap { height: 28px; margin-right: 16px; }
+#AMKInline .AMKCap { height: 28px; }
 .AMKCap { vertical-align: center; horizontal-align: center; }
 .AMKCap .ExpandSecondary {
     horizontal-align: center;
@@ -20,6 +23,18 @@
 }
 #AMKInline .AMKCap.Empty { background-color: offWhite&0a; }
 #MantleBinder:hover #AMKInline .AMKCap.Empty { background-color: offWhite&22; }
+/* Use the stock inset and border behind assigned keys on hover. */
+#AMKInline .InputField {
+    ignore-parent-flow: true;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: 0.2s;
+}
+.SettingsRow:hover #AMKInline .InputField { opacity: 1; }
+#AMKInline .Empty .InputField { visibility: collapse; }
+#AMKInline .InputField .Background { background-color: #000000bf; }
 #AMKInline .KeyboardKeyGlyphContainer, #AMKInline .MouseGlyphBackground {
     border-radius: 4px;
     background-color: brandGreen;

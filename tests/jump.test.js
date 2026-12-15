@@ -32,6 +32,12 @@ class Panel {
     FindChild(id) { return this.children.find(p => p.id === id); }
     DeleteAsync() { this.parent.children = this.parent.children.filter(p => p !== this); }
     SetParent(parent) { this.DeleteAsync(); this.parent = parent; parent.children.push(this); }
+    MoveChildBefore(child, before) {
+        assert.equal(child.parent, this);
+        assert.equal(before.parent, this);
+        child.DeleteAsync();
+        this.children.splice(this.children.indexOf(before), 0, child);
+    }
     BLoadLayoutSnippet(name) { this.snippet = name; return true; }
     SetAcceptsFocus() {}
     SetFocus() {}
@@ -41,12 +47,17 @@ class Panel {
     FindChildrenWithClassTraverse(cls) { return this.all().filter(p => p.BHasClass(cls)); }
 }
 
-function ui() {
+function ui(resetInContainer = true) {
     const root = new Panel("root");
     const settings = new Panel("PopupSettings", root);
     const body = new Panel("SettingsBody", settings);
     const mantle = new Panel("MantleBinder", body);
     const container = new Panel("KeybindContainer", mantle);
+    new Panel("LabelFXContainer", container);
+    new Panel("LabelFXContainer2", container);
+    new Panel("AddSecondaryBindingContainer", container);
+    const reset = new Panel("", resetInContainer ? container : body);
+    reset.AddClass("SettingsRowResetButton");
     const inline = new Panel("AMKInline", body);
     for (const slot of [3, 4]) new Panel("plus", new Panel("AMKKey" + slot, inline));
     const commands = [];
@@ -92,8 +103,31 @@ function ui() {
         const press = (slot, event) => capture(slot).handlers[event]();
         return { dialog, find, click, capture, press, confirm };
     }
-    return { root, body, inline, container, open, commands };
+    return { root, body, inline, container, reset, open, commands };
 }
+
+test("Reset follows both extra keys when empty and after assigning wide keys", () => {
+    const u = ui();
+    const checkOrder = () => {
+        assert.deepEqual(u.container.children.map(p => p.id),
+            ["LabelFXContainer", "LabelFXContainer2", "AddSecondaryBindingContainer", "AMKInline", ""]);
+        assert.equal(u.container.children.at(-1), u.reset);
+    };
+    checkOrder();
+    const d = u.open();
+    d.press(3, "key_w");
+    d.press(4, "mouse_5");
+    d.click("ConfirmBinding");
+    assert.equal(u.commands.length, 2);
+    checkOrder();
+});
+
+test("a Reset outside the key container stays in its original row", () => {
+    const u = ui(false);
+    assert.equal(u.reset.GetParent(), u.body);
+    assert.equal(u.container.children.at(-1), u.inline);
+    assert.deepEqual(u.commands, []);
+});
 
 test("two extra caps join the Jump row and only the Jump dialog gains controls", () => {
     const u = ui();

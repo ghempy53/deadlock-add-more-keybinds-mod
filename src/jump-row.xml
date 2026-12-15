@@ -1,6 +1,12 @@
 <Panel id="AMKInline" class="LeftRightFlow" hittest="false" hittestchildren="false">
     <Label class="AMKOr" text="#citadel_settings_keybind_conjunction_or" />
-    <Panel id="AMKKey3" class="AMKCap"><Label class="ExpandSecondary" text="+" /></Panel>
+    <Panel id="AMKKey3" class="AMKCap">
+        <Label class="ExpandSecondary" text="+" />
+        <Panel class="InputField"><Panel class="Background" /><Panel class="Border" /></Panel>
+    </Panel>
     <Label class="AMKOr" text="#citadel_settings_keybind_conjunction_or" />
-    <Panel id="AMKKey4" class="AMKCap"><Label class="ExpandSecondary" text="+" /></Panel>
+    <Panel id="AMKKey4" class="AMKCap">
+        <Label class="ExpandSecondary" text="+" />
+        <Panel class="InputField"><Panel class="Background" /><Panel class="Border" /></Panel>
+    </Panel>
 </Panel>

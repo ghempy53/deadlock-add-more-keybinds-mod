@@ -199,8 +199,11 @@
         var container = row && row.FindChildTraverse("KeybindContainer");
         var inline = find("AMKInline");
         if (inline && container) {
-            // Passive children let the game's usual row click open its own dialog.
+            // Deadlock can add Reset to this flow before the script runs.
+            // Keep it after all four keys, even when a keycap changes width.
             inline.SetParent(container);
+            var reset = container.FindChildrenWithClassTraverse("SettingsRowResetButton")[0];
+            if (reset && reset.GetParent() === container) container.MoveChildBefore(inline, reset);
             refreshRow(saved());
         } else if (find("AMKField3") && isJump()) {
             extendPopup();
