@@ -259,23 +259,29 @@
             if (index < 2 && !row.BHasClass(index ? "hasSecondaryBinding" : "hasPrimaryBinding")) return;
             var glyph = index < 2 ? button.FindChildTraverse(index ? "keyboardSecondaryGlyph" : "keyboardMainGlyph") : button;
             if (!glyph) return;
-            // brandGreen, keybindHousingBGColor and offBlack in citadel_base_styles.
-            var fill = button === hovered ? "#5FE69E" : "#ACA395";
+            // The stock Move keys reveal the paper inset through a transparent
+            // housing and use offWhite&66 text, even when the row stays lit.
+            var active = button === hovered;
             glyph.FindChildrenWithClassTraverse("KeyboardKeyGlyphContainer").concat(
                 glyph.FindChildrenWithClassTraverse("MouseGlyphBackground")
             ).forEach(function (face) {
                 if (!face.style) return;
-                // Cancel the stock row fade so two keys never light up together.
+                // Switch the fill and lettering together when crossing keys.
                 face.style.transitionDuration = "0s";
-                face.style.backgroundColor = fill;
+                face.style.backgroundColor = active ? "#ACA39500" : "#ACA395";
                 if (face.BHasClass("MouseGlyphBackground")) face.style.washColor = "none";
                 var letter = face.FindChildTraverse("KeyboardLetter");
-                if (letter && letter.style) letter.style.color = "#10130D";
+                if (letter && letter.style) {
+                    letter.style.transitionDuration = "0s";
+                    letter.style.color = active ? "#FFEFD766" : "#10130D";
+                }
             });
             glyph.FindChildrenWithClassTraverse("MouseButtonGlyph").concat(
                 glyph.FindChildrenWithClassTraverse("KeyboardButtonGlyph")
             ).forEach(function (icon) {
-                if (icon.style && !icon.BHasClass("UnboundKeyboardGlyph")) icon.style.washColor = "#10130D";
+                if (icon.style && !icon.BHasClass("UnboundKeyboardGlyph")) {
+                    icon.style.washColor = active ? "#ACA395" : "#10130D";
+                }
             });
         }
         function syncHighlight() {

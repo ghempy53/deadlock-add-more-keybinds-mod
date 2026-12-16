@@ -82,7 +82,18 @@
     transition-duration: 0.2s;
 }
 .SettingsRow:hover .AMKSlot .InputField { opacity: 1; }
-.AMKSlot .InputField .Background { background-color: #000000bf; }
+/* Match BindingLabelContainer under the transparent face. Settings normally
+   dims generic input backgrounds and brightens their borders on row hover. */
+#SettingsBody #MantleBinder .AMKSlot .InputField .Background {
+    background-color: #000000bf;
+    brightness: 0.75;
+}
+#SettingsBody #MantleBinder .AMKSlot .InputField .Border { brightness: 1; }
+.AMKSlot .AMKCap:hover .MouseButton3 { background-image: url("s2r://panorama/images/glyphs/mouse3_dark.vsvg"); }
+.AMKSlot .AMKCap:hover .MouseButton4 { background-image: url("s2r://panorama/images/glyphs/mouse4_dark.vsvg"); }
+.AMKSlot .AMKCap:hover .MouseButton5 { background-image: url("s2r://panorama/images/glyphs/mouse5_dark.vsvg"); }
+.AMKSlot .AMKCap:hover .MouseWheelUp { background-image: url("s2r://panorama/images/glyphs/mousewheelup_dark.vsvg"); }
+.AMKSlot .AMKCap:hover .MouseWheelDown { background-image: url("s2r://panorama/images/glyphs/mousewheeldown_dark.vsvg"); }
 .AMKSlot .KeyboardKeyGlyphContainer Label {
     /* The stock glyph's vertical inset plus Settings' wider side padding. */
     padding: 4px 16px 2px 16px;
