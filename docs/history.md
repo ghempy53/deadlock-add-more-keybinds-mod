@@ -162,6 +162,12 @@ Space and J highlighted individually. Moving over OR and the Jump label restored
 
 F7 still listed I and L before any edit. With the formatter logs delayed until after the lookup, Settings received zero script callbacks and four queue notifications without text. Only Space and J appeared on first open.
 
+## Windows test after PR #26
+
+Space and J showed the same gray inset on individual hover. Clicking Space, J and **+** opened fields 1, 2 and 3 respectively. After the player entered I and L and confirmed, both extra keys highlighted individually. Moving over **OR** cleared the highlight. Clicking I and L opened fields 3 and 4 respectively, and Cancel left all four gray keycaps in place.
+
+This run verified Jump after a manual save. Automatic discovery of console bindings and the new hover behavior on other rows still need separate verification.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).
