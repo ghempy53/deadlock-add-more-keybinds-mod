@@ -168,6 +168,12 @@ Space and J showed the same gray inset on individual hover. Clicking Space, J an
 
 This run verified Jump after a manual save. Automatic discovery of console bindings and the new hover behavior on other rows still need separate verification.
 
+## Windows test after PR #27
+
+Dash highlighted only the pointed key. Clicking its mouse key opened the original two-field dialog on field 2. Move right highlighted D individually and **+** opened the empty second field. Cancel preserved D. In-world Ping also highlighted individually. Quick Ping had no assigned key to test.
+
+Before any edits, Jump showed only Space and J in both the row and the dialog. The supplied `dump_panorama_events` list had no entries for `JSConsoleOutput`, `PostConsoleText`, `AddQueuedConsoleText` or `JSConsoleText`. That list describes documented events. Earlier Windows tests did receive empty queue callbacks.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

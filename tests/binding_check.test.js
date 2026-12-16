@@ -81,7 +81,90 @@ function batch(lines = observed, name = "JSConsoleOutput") {
 
 test("normal build excludes the lookup experiment byte for byte", () => {
     assert.equal(build(false), script);
-    assert.doesNotMatch(script, /key_findbinding|JSConsoleOutput|J24|AMKBindingFormats/);
+    assert.doesNotMatch(script, /key_findbinding|JSConsoleOutput|J24|AMKBindingFormats|J28|watchJumpSettings/);
+});
+
+test("late Settings entry discovers keys without hovering Jump or changing a binding", () => {
+    for (const event of ["onfocus", "onmouseover"]) {
+        const c = client({setup(root) {
+            const settings = root.FindChildTraverse("PopupSettings");
+            settings.AddClass("Hidden");
+            new Panel("SettingsContainer", settings);
+        }, output: batch([response("p"), response("7")])});
+        c.tick(20);
+        assert.equal(c.sent.length, 0);
+        c.settings.RemoveClass("Hidden");
+        const enter = event === "onfocus" ? c.body : c.settings.FindChild("SettingsContainer");
+        enter.handlers[event]();
+        c.settings.AddClass("SettingsPopupVisible");
+        c.tick(1.2);
+        assert.equal(c.check(), "7|p");
+        assert.deepEqual([3,4].map(n => c.row.FindChildTraverse("AMKKey" + n).FindChildTraverse("KeyboardLetter").text),
+            ["7","P"]);
+        for (const button of [c.primary, c.secondary]) {
+            const editor = button.handlers.onactivate();
+            assert.deepEqual([editor.face(3),editor.face(4)], ["7","P"]);
+            editor.click("CancelBinding");
+        }
+        for (let i = 0; i < 10; i++) enter.handlers[event]();
+        c.tick(2);
+        assert.equal(c.sent.length, 6);
+        assert.equal(c.check(), "7|p");
+    }
+});
+
+test("a delayed Settings check cancels on close and respects an open draft", () => {
+    const c = client({output: batch()});
+    c.tick(1);
+    c.body.handlers.onfocus();
+    c.settings.AddClass("Hidden");
+    c.tick(2);
+    assert.equal(c.sent.length, 0);
+    c.settings.RemoveClass("Hidden");
+    c.settings.AddClass("SettingsPopupVisible");
+    c.body.handlers.onfocus();
+    const draft = c.clickPlus();
+    draft.type("P");
+    c.tick(2);
+    assert.equal(draft.face(3), "P");
+    assert.equal(c.sent.length, 0);
+    draft.click("AMKCancel");
+    c.body.handlers.onfocus();
+    c.tick(2);
+    assert.equal(c.check(), "i|l");
+});
+
+test("Settings entry places extras after the last assigned key even when the pair loads late", () => {
+    for (const cached of ["", "i|l"]) {
+        const c = client({cached, output: batch()});
+        c.tick(20);
+        c.settings.AddClass("SettingsPopupVisible");
+        for (const hasSecond of [false, true]) {
+            c.row.SetHasClass("hasSecondaryBinding", hasSecond);
+            c.body.handlers.onfocus();
+            c.tick(1);
+            assert.equal(c.check(), "i|l");
+            const host = hasSecond ? c.last : c.first;
+            assert.equal(host.FindChild("AMKSlot3").FindChildTraverse("KeyboardLetter").text, "I");
+            assert.equal(host.FindChild("AMKSlot4").FindChildTraverse("KeyboardLetter").text, "L");
+        }
+        assert.equal(c.sent.length, cached ? 0 : 6);
+    }
+});
+
+test("closing Settings between the two reads discards the lookup and allows a fresh check", () => {
+    const c = client({output: batch()});
+    c.tick(1);
+    c.settings.AddClass("SettingsPopupVisible");
+    c.body.handlers.onfocus();
+    c.tick(0.55);
+    c.settings.RemoveClass("SettingsPopupVisible");
+    c.tick(1);
+    assert.equal(c.check(), "");
+    c.settings.AddClass("SettingsPopupVisible");
+    c.body.handlers.onfocus();
+    c.tick(1);
+    assert.equal(c.check(), "i|l");
 });
 
 test("experimental build can bind Backspace and cancel both original and extra Jump drafts", () => {
@@ -449,6 +532,188 @@ function hints(render) {
 function noHints(c) {
     assert.equal(c.root.all().filter(p => /_Hints$/.test(p.id)).length, 0);
 }
+
+// Use the actual snippet's action strings. The engine's response to those
+// strings is simulated independently for each render and each new client.
+const formats = JSON.parse(execFileSync("python3", ["-B", "-c", [
+    "import json, xml.etree.ElementTree as ET",
+    "root = ET.parse('src/binding-check.xml')",
+    "print(json.dumps([[p.tag, p.attrib] for p in root.find('Panel')]))"
+].join("\n")], {cwd: path.join(__dirname, ".."), encoding: "utf8"}));
+
+function prompts(render) {
+    const api = hints(() => undefined);
+    const create = api.CreatePanel;
+    let pass = 0;
+    api.CreatePanel = function (...args) {
+        const p = create(...args);
+        if (p.id.endsWith("_Hints")) pass++;
+        p.BLoadLayoutSnippet = function () {
+            for (const [tag, fields] of formats) {
+                const prompt = tag === "CitadelBinding";
+                const panel = new Panel(fields.id, this);
+                const kb = prompt ? new Panel("KeyboardBindingComponent", panel) : panel;
+                const keys = render(prompt ? fields.action : fields.text, pass, kb) ?? (prompt ? ["",""] : []);
+                if (!keys) continue;
+                for (const [i, key] of keys.entries()) {
+                    const slot = ["MainBind", "SecondaryBind"][i] || "Other" + i;
+                    glyph(kb, slot, key);
+                    kb.FindChild(slot).AddClass("KeyboardGlyph");
+                    if (key === "HIDDEN") kb.FindChild(slot).visible = false;
+                }
+            }
+        };
+        return p;
+    };
+    return api;
+}
+
+test("J28 uses the current prompt pair on a fresh Settings open without receiving any F7 text", () => {
+    for (const [action, keys, expected] of [["+in_mantle", ["P","7"], "7|p"],
+            ["in_mantle", ["L","I"], "i|l"], ["in_mantle", ["",""], ""]]) {
+        const api = prompts((name, pass) => {
+            if (name === "Mantle") return ["SPACE","J"];
+            if (name === action) return pass === 1 ? keys : keys.slice().reverse();
+            return ["",""];
+        });
+        const c = client({api, output: notifications});
+        c.tick(10);
+        c.settings.AddClass("SettingsPopupVisible");
+        c.body.handlers.onfocus();
+        c.tick(0.5);
+        assert.equal(c.root.GetAttributeString("amk_jump_keys"), "");
+        c.tick(0.6);
+        assert.equal(c.check(), expected, c.messages.join("\n"));
+        assert.equal(c.sent.length, expected ? 6 : 3);
+        noHints(c);
+        if (!expected) continue;
+        const labels = expected.toUpperCase().split("|");
+        assert.deepEqual([3,4].map(n => c.row.FindChildTraverse("AMKKey" + n).FindChildTraverse("KeyboardLetter").text), labels);
+        const d = c.primary.handlers.onactivate();
+        assert.deepEqual([d.face(3),d.face(4)], labels);
+        d.click("CancelBinding");
+        c.row.FindChildTraverse("AMKKey4").handlers.onactivate();
+        assert.deepEqual([c.rowEditor.face(3),c.rowEditor.face(4)], labels);
+        c.rowEditor.click("AMKCancel");
+        assert.equal(c.check(), expected);
+        assert.match(c.messages.join("\n"), /J28 prompt(Command|Bare).*result=candidate/);
+    }
+});
+
+test("J28 accepts two controlled expansions through localized or compiled labels", () => {
+    for (const token of ["%+in_mantle%", "[%+in_mantle%]", "{g:citadel_binding:'in_mantle'}", "xml"]) {
+        const api = token === "xml" ? prompts(name => {
+            if (name === "{g:citadel_binding:'Mantle'}") return ["SPACE","J"];
+            if (name === "{g:citadel_binding:'in_mantle'}") return ["7","P"];
+        }) : hints(text => text === "native" ? ["SPACE","J"] : undefined);
+        api.Localize = input => input === "{g:citadel_binding:'Mantle'}" ? "native" :
+            input === token ? (input.startsWith("[") ? "[P, 7]" : "P / 7") : input;
+        const c = client({api, available: []});
+        c.hover(); c.tick(1);
+        assert.equal(c.check(), "7|p", c.messages.join("\n"));
+        noHints(c);
+    }
+});
+
+test("J28 rejects placeholders, native aliases, incomplete or inconsistent prompt pairs", () => {
+    for (const [native, command, control, bare, next] of [
+        [["SPACE","Q"], ["I","L"]], [[], ["I","L"]], [null, ["I","L"], ["P","7"]],
+        [null, ["SPACE","J"]], [null, ["I","J"]], [null, ["I",""]], [null, ["I","I"]],
+        [null, ["I","F11"]], [null, ["I","L","P"]], [null, ["I","L","HIDDEN"]],
+        [null, ["","I","L"]], [null, ["I","","L"]], [null, ["I","L",""]],
+        [null, ["I","L"], ["",""], ["7","P"]], [null, ["I","L"], ["",""], [], ["I","P"]]
+    ]) {
+        const api = prompts((name, pass) => {
+            if (name === "Mantle") return native || ["SPACE","J"];
+            if (name === "+in_mantle") return pass === 2 && next ? next : command;
+            if (name === "in_mantle") return bare;
+            if (name === "+amk_unassigned_control") return control;
+        });
+        const c = client({api, output: notifications});
+        c.hover(); c.tick(1);
+        assert.equal(c.check(), "", c.messages.join("\n"));
+        assert.equal(c.root.GetAttributeString("amk_jump_detected",""), "");
+        noHints(c);
+    }
+});
+
+test("J28 refuses a hidden keyboard component or a missing localization control", () => {
+    const hidden = prompts((name, pass, kb) => {
+        if (name === "Mantle") return ["SPACE","J"];
+        if (name === "+in_mantle") {
+            kb.visible = false;
+            return ["I","L"];
+        }
+    });
+    const local = hints(text => text === "native" ? ["SPACE","J"] : undefined);
+    local.Localize = input => input === "{g:citadel_binding:'Mantle'}" ? "native" :
+        input === "%+in_mantle%" ? "P / 7" : input === "%+amk_unassigned_control%" ? null : input;
+    for (const api of [hidden, local]) {
+        const c = client({api, output: notifications});
+        c.hover(); c.tick(1);
+        assert.equal(c.check(), "", c.messages.join("\n"));
+        noHints(c);
+    }
+});
+
+test("J28 discards a bare name when the full command returned different keys", () => {
+    function render(input) {
+        if (input === "{g:citadel_binding:'Mantle'}") return ["SPACE","J"];
+        if (input === "{g:citadel_binding:'+in_mantle'}") return ["I","L"];
+        if (input === "{g:citadel_binding:'in_mantle'}") return ["P","7"];
+    }
+    for (const api of [prompts(render), hints(render)]) {
+        const c = client({api, output: notifications});
+        c.hover(); c.tick(1);
+        assert.equal(c.check(), "");
+        assert.match(c.messages.join("\n"), /J28 discovery=disagreement/);
+        noHints(c);
+    }
+});
+
+test("one default Jump key still permits console discovery without filling native slot 2", () => {
+    const c = client({second: "", output: batch()});
+    c.hover();
+    c.tick(1);
+    assert.equal(c.check(), "i|l");
+    assert.equal(c.row.BHasClass("hasSecondaryBinding"), false);
+    assert.equal(c.first.FindChild("AMKSlot3").FindChildTraverse("KeyboardLetter").text, "I");
+    assert.equal(c.first.FindChild("AMKSlot4").FindChildTraverse("KeyboardLetter").text, "L");
+    const d = c.primary.handlers.onactivate();
+    assert.equal(d.find("PrimaryDisplayGlyph").FindChildTraverse("KeyboardLetter").text, "SPACE");
+    assert.equal(d.find("SecondaryDisplayGlyph").FindChildTraverse("KeyboardLetter"), undefined);
+    assert.deepEqual([d.face(3), d.face(4)], ["I","L"]);
+    d.click("CancelBinding");
+    for (let i = 0; i < 5; i++) c.hover();
+    assert.equal(c.messages.filter(line => line.includes("J17 hover")).length, 1);
+});
+
+test("removal ignores an inactive stale secondary glyph and stops on either slot changing assignment", () => {
+    for (const change of ["", "hasSecondaryBinding", "hasPrimaryBinding"]) {
+        const c = client({second: "I", output: batch()});
+        c.row.RemoveClass("hasSecondaryBinding");
+        c.hover(); c.tick(1);
+        assert.equal(c.check(), "i|l");
+        c.row.FindChildTraverse("AMKKey3").handlers.onactivate();
+        c.rowEditor.click("AMKClear3");
+        c.rowEditor.click("AMKConfirm");
+        c.tick(0.45);
+        if (change) c.row.SetHasClass(change, !c.row.BHasClass(change));
+        c.tick(0.5);
+        assert.equal(c.listeners.size, 0);
+        assert.deepEqual(c.sent.filter(([,cmd]) => /^(un)?bind /.test(cmd)),
+            change ? [] : [["CitadelConCommand", 'unbind "i"']]);
+    }
+});
+
+test("the native pair must stay stable even when the second key appears mid-lookup", () => {
+    const c = client({second: "", output: batch()});
+    c.hover();
+    c.tick(0.45);
+    c.row.AddClass("hasSecondaryBinding");
+    c.tick(0.6);
+    assert.equal(c.check(), "");
+});
 
 test("J24 separates console-only, user-confirmed, and reopened cached keys without extra commands", () => {
     const c = client({output: notifications});

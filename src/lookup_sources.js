@@ -41,7 +41,7 @@ function jumpSources(row, initial, keyName) {
     if (typeof globalThis !== "undefined") {
         try {
             var apis = Object.getOwnPropertyNames(globalThis).filter(function (name) {
-                return /^(?:Game|GameUI|Convars|panorama|[a-zA-Z]\w{0,36}API|(?:Citadel|Input|Key|Binding|Console|Settings)\w{0,36})$/.test(name);
+                return /^(?:panorama|[a-zA-Z]\w{0,36}API|(?:Game|Engine|Convars|Citadel|Input|Key|Binding|Console|Settings)\w{0,36})$/.test(name);
             });
             surface.push("globals=" + (apis.slice(0, 40).join(",") || "-"));
             apis.filter(function (name) {
@@ -112,9 +112,13 @@ function jumpSources(row, initial, keyName) {
                     label.html = true;
                     if (localize || text.charAt(0) === "#") {
                         var local = $.Localize(text, label);
+                        if (typeof local !== "string") {
+                            notes.push(name + "Loc=unreadable");
+                            return;
+                        }
                         var kind = local === text ? "literal" : !local ? "empty" :
                             /[<{}]/.test(local) ? "markup" : "text";
-                        notes.push(name + "Loc=" + kind);
+                        if (!/^local(Bare|Percent|Bracket)/.test(name)) notes.push(name + "Loc=" + kind);
                         label.text = local || (localize ? "" : text);
                     } else label.text = text;
                     labels[name] = { panel: label, input: text };
@@ -127,6 +131,10 @@ function jumpSources(row, initial, keyName) {
                 var suffix = i ? "Control" : "";
                 add("percent" + suffix, "[%" + command + "%]");
                 add("dollar" + suffix, "$" + "{" + command + "}");
+                // Direct label assignment left even the working native token
+                // literal on Windows. Try the localization step separately.
+                add("localPercent" + suffix, "%" + command + "%", true);
+                add("localBracket" + suffix, "[%" + command + "%]", true);
             });
             // Compare the same three inputs through direct assignment,
             // localization and a compiled XML label. The known action tests
@@ -137,13 +145,15 @@ function jumpSources(row, initial, keyName) {
                     snippet.BLoadLayoutSnippet("AMKBindingFormats");
                 } else notes.push("xml=unavailable");
             } catch (_) { notes.push("xml=error"); }
-            ["Mantle", "+in_mantle", "+amk_unassigned_control"].forEach(function (value, i) {
-                var suffix = ["Native", "Command", "Control"][i];
+            ["Mantle", "+in_mantle", "+amk_unassigned_control", "in_mantle", "in_amk_unassigned_control"].forEach(function (value, i) {
+                var suffix = ["Native", "Command", "Control", "Bare", "BareControl"][i];
                 var text = "{g:citadel_binding:'" + value + "'}";
-                add("direct" + suffix, text);
+                if (i < 3) add("direct" + suffix, text);
                 add("local" + suffix, text, true);
                 var xml = host.FindChildTraverse("AMKXml" + suffix);
                 if (xml) labels["xml" + suffix] = { panel: xml, input: text };
+                var prompt = host.FindChildTraverse("AMKPrompt" + suffix);
+                if (prompt) labels["prompt" + suffix] = { panel: prompt, prompt: true };
             });
         } catch (_) { notes.push("hints=unavailable"); clear(); }
     }
@@ -175,15 +185,28 @@ function jumpSources(row, initial, keyName) {
         Object.keys(labels).forEach(function (name) {
             try {
                 var l = labels[name];
-                var glyphs = l.panel.FindChildrenWithClassTraverse("KeyboardGlyph");
-                var keys = glyphs.map(function (g) { return promptKey(g, l.panel); }).filter(Boolean);
-                var text = l.panel.text;
+                var parent = l.prompt ? l.panel.FindChildTraverse("KeyboardBindingComponent") : l.panel;
+                if (!parent) return;
+                var glyphs = parent.FindChildrenWithClassTraverse("KeyboardGlyph");
+                // Only the two stock positions can stand for empty fields.
+                // Never compact a broken template or an unreadable glyph.
+                if (l.prompt) {
+                    if (!parent.visible || parent.BHasClass("Hide") || !l.panel.visible || l.panel.BHasClass("Hide")) return;
+                    var main = parent.FindChildTraverse("MainBind");
+                    var other = parent.FindChildTraverse("SecondaryBind");
+                    if (!main || !other || glyphs.length !== 2 || glyphs.indexOf(main) < 0 ||
+                            glyphs.indexOf(other) < 0 || !main.FindChildTraverse("MainGlyph") ||
+                            !other.FindChildTraverse("MainGlyph")) return;
+                    glyphs = read(other) ? [main, other] : read(main) ? [main] : [];
+                }
+                var keys = glyphs.map(function (g) { return promptKey(g, parent); }).filter(Boolean);
+                var text = l.prompt ? "" : l.panel.text;
                 var state = "empty";
                 if (glyphs.length) state = "glyphs-" + glyphs.length;
                 else if (typeof text !== "string") state = "unreadable";
                 else if (text === l.input) state = "literal";
                 else if (text) {
-                    if (name === "percent" && /^\[[^\[\]]+\]$/.test(text)) text = text.slice(1, -1);
+                    if ((name === "percent" || name === "localBracket") && /^\[[^\[\]]+\]$/.test(text)) text = text.slice(1, -1);
                     state = /[<{}]/.test(text) ? "markup" : "text";
                     // Never interpret localized prose as key names. A raw
                     // command expansion must be a whole list, not a substring.
@@ -198,26 +221,63 @@ function jumpSources(row, initial, keyName) {
                     notes.push(name + "=" + state + "-partial");
                     return;
                 }
-                if (!/^(direct|local|xml)/.test(name)) {
+                if (!/^(direct|local|xml|prompt)/.test(name)) {
                     notes.push(name + "=" + state + (keys.length ? "[" + keys.join(",") + "]" : ""));
                 }
                 samples[name] = { keys: keys, state: state };
             } catch (_) { notes.push(name + "=error"); }
         });
         function startsWithPair(keys) { return keys[0] === pair[0] && keys[1] === pair[1]; }
-        // Diagnostic only. Even a convincing new renderer cannot authorize
-        // a bind, an unbind or a change to either editable field.
+        function summary(name) {
+            var item = samples[name];
+            if (!item) return "unknown";
+            return item.state + (item.keys.length ? "[" + item.keys.join(",") + "]" : "");
+        }
         ["direct", "local", "xml"].forEach(function (route) {
             var fields = ["Native", "Command", "Control"].map(function (suffix) {
-                var item = samples[route + suffix];
-                if (!item) return "unknown";
-                var value = item.keys.length ? "[" + item.keys.join(",") + "]" : "";
-                return item.state + value;
+                return summary(route + suffix);
             });
             // JSConsoleOutput can echo our own diagnostics during a lookup.
             formats.push("[Jump] J24 format=" + route + " native=" + fields[0] +
                 " command=" + fields[1] + " control=" + fields[2]);
         });
+        // Require the same renderer to reproduce this player's native keys
+        // and reject a fictitious command. Never turn a lone fallback key,
+        // a native alias or a mixture of the two sources into an extra pair.
+        var native = pair.filter(Boolean);
+        function unassigned(item) {
+            return item && /^(literal|empty)$/.test(item.state);
+        }
+        function check(route, suffix) {
+            var id = route + suffix;
+            var controlId = (suffix === "Command" ? route : id) + "Control";
+            var positive = samples[route + "Native"], result = samples[id], control = samples[controlId];
+            var reason;
+            if (!positive || !/^glyphs-/.test(positive.state) || positive.keys.join("|") !== native.join("|")) {
+                reason = "native-mismatch";
+            } else if (!unassigned(control)) reason = "control-mismatch";
+            // Compare the two command spellings only with both matching
+            // controls present. An incomplete snippet cannot prove a pair.
+            else if ((suffix === "Command" || suffix === "Bare") &&
+                    (!unassigned(samples[route + "Control"]) || !unassigned(samples[route + "BareControl"]))) {
+                reason = "control-mismatch";
+            } else if (!result || result.keys.length < 2) reason = "no-pair";
+            else if (result.keys.some(function (k) { return native.indexOf(k) >= 0; })) reason = "native-alias";
+            else {
+                reason = "candidate";
+                reply(id, result.keys, false);
+            }
+            formats.push("[Jump] J28 " + id + " native=" + summary(route + "Native") +
+                " command=" + summary(id) + " control=" + summary(controlId) + " result=" + reason);
+        }
+        check("prompt", "Command");
+        check("prompt", "Bare");
+        check("xml", "Command");
+        check("xml", "Bare");
+        check("local", "Command");
+        check("local", "Bare");
+        check("local", "Percent");
+        check("local", "Bracket");
         // Default.Mantle and the explicitly first-only label are controls.
         // Only the current action can extend the native pair.
         var hint = samples.hint && samples.hint.keys;
