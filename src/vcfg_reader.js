@@ -4,23 +4,24 @@ var jumpKeyIds = [""].concat("abcdefghijklmnopqrstuvwxyz1234567890".split(""),
     ["space", "backspace", "mouse3", "mouse4", "mouse5", "mwheelup", "mwheeldown"]);
 var jumpNonce = Math.floor(Math.random() * 4095);
 
+// Native wrappers can put methods on their prototype. Stop at accessors
+// and the built-in roots without invoking getters.
+function jumpData(owner, name) {
+    try {
+        for (var n = 0; owner && n < 3 && owner !== Object.prototype && owner !== Function.prototype; n++) {
+            var d = Object.getOwnPropertyDescriptor(owner, name);
+            if (d) return d.value;
+            owner = Object.getPrototypeOf(owner);
+        }
+    } catch (_) {}
+}
+
 // The J17 global inventory was filtered by prefix. Check these specific
-// names without invoking getters. Use the same maps for owner checks.
+// names and use the same maps for owner checks.
 function visitJumpTables(visit) {
     var readers = [];
-    // Native wrappers can put methods on their prototype. Only consider
-    // the two reader names, stopping at accessors and the built-in roots.
-    function data(owner, name) {
-        try {
-            for (var n = 0; owner && n < 3 && owner !== Object.prototype && owner !== Function.prototype; n++) {
-                var d = Object.getOwnPropertyDescriptor(owner, name);
-                if (d) return d.value;
-                owner = Object.getPrototypeOf(owner);
-            }
-        } catch (_) {}
-    }
     function probe(owner, method, prefix) {
-        var fn = data(owner, method);
+        var fn = jumpData(owner, method);
         if (typeof fn !== "function" || readers.indexOf(fn) >= 0) return;
         readers.push(fn);
         function load(path, name) {
@@ -41,25 +42,21 @@ function visitJumpTables(visit) {
     if (typeof globalThis !== "undefined") {
         probe(globalThis, "LoadKeyValuesFile", "global-");
         probe(globalThis, "LoadKeyValues", "global-kv-");
-        var panorama = data(globalThis, "panorama");
+        var panorama = jumpData(globalThis, "panorama");
         probe(panorama, "LoadKeyValuesFile", "panorama-");
         probe(panorama, "LoadKeyValues", "panorama-kv-");
     }
     return readers.length;
 }
 
-function requestJumpConfig(host, pair, active, phase) {
+function requestJumpConfig(host, pair, active) {
     var first = jumpKeyIds.indexOf(pair[0]), second = jumpKeyIds.indexOf(pair[1]);
     if (!host || first < 1 || second < 0 || first === second) return;
-    var tag = jumpNonce = jumpNonce % 4095 + 1;
-    try {
-        // Ask once per visit, outside the live query's echo markers. A
-        // registered status survives even when early Lua output scrolls away.
-        if (phase === 1) $.DispatchEvent("CitadelConCommand", "amk_jump_status_v31");
-    } catch (_) {}
-    try {
-        $.DispatchEvent("CitadelConCommand", "amk_jump_read_v31 " + tag + " " + first + " " + second);
-    } catch (_) { return function () { return "dispatch-error"; }; }
+    var tag, statusProbe, gate = "pending";
+    function current() {
+        try { return active(host) && host.IsValid() && !!host.GetParent(); }
+        catch (_) { return false; }
+    }
 
     // #30 collapsed snippet failures and missing controls into one result.
     // Check the marker independently, then look again after layout settles.
@@ -75,10 +72,55 @@ function requestJumpConfig(host, pair, active, phase) {
             if (p && typeof p.SetAcceptsFocus === "function") p.SetAcceptsFocus(false);
         });
     }
-    $.Schedule(0.2, function () {
+    function numberPart(control, id) {
         try {
-            if (!active(host) || !host.IsValid() || !host.GetParent()) return;
-        } catch (_) { return; }
+            var child = control.FindChildTraverse(id);
+            if (!child) return "absent";
+            var raw = id === "Value" ? child.text : child.value;
+            if (raw == null || raw === "") return "absent";
+            if (id === "Slider") return typeof raw === "number" ? raw : "format";
+            return typeof raw === "string" && /^(?:0|[1-9][0-9]{0,6})$/.test(raw) ? Number(raw) : "format";
+        } catch (_) { return "unreadable"; }
+    }
+    // The active probe belongs to one visit and one pass. J31 showed
+    // that a missing ConVar may still produce a working slider at zero.
+    function readiness() {
+        try {
+            if (!statusProbe.IsValid() || statusProbe.GetParent() !== host) return "missing";
+            var control = statusProbe.FindChildTraverse("AMKJumpStatus");
+            if (!control || !control.IsValid()) return "missing";
+            disableFocus(control);
+            var text = numberPart(control, "Value"), slider = numberPart(control, "Slider");
+            if (text !== "absent" && slider !== "absent" && text !== slider) return "conflict";
+            var code = text === "absent" ? slider : text;
+            if (typeof code !== "number") return code;
+            if (code === 0) return "idle";
+            if (code === 1731) return "ready";
+            if (code === 1732) return "no-reader";
+            if (code === 1733) return "no-command";
+            if (code === 1734) return "no-integers";
+            if (code === 1735) return "no-variable";
+            return "unknown";
+        } catch (_) { return "unreadable"; }
+    }
+    try {
+        statusProbe = $.CreatePanel("Panel", host, "AMKStateProbe");
+        statusProbe.hittest = statusProbe.hittestchildren = false;
+        if (typeof statusProbe.BLoadLayoutSnippet !== "function") gate = "no-snippet";
+        else if (statusProbe.BLoadLayoutSnippet("AMKClientState") === false) gate = "rejected";
+        else disableFocus(statusProbe.FindChildTraverse("AMKJumpStatus"));
+    } catch (_) { gate = "error"; }
+    if (gate === "pending") $.Schedule(0.1, function () {
+        if (!current()) return;
+        gate = readiness();
+        if (gate !== "ready") return;
+        tag = jumpNonce = jumpNonce % 4095 + 1;
+        try {
+            $.DispatchEvent("CitadelConCommand", "amk_jump_read_v32 " + tag + " " + first + " " + second);
+        } catch (_) { gate = "dispatch-error"; }
+    });
+    $.Schedule(0.2, function () {
+        if (gate !== "ready" || !current()) return;
         try {
             probe = $.CreatePanel("Panel", host, "AMKReplyProbe");
             probe.hittest = probe.hittestchildren = false;
@@ -93,7 +135,7 @@ function requestJumpConfig(host, pair, active, phase) {
         try {
             if (typeof $.CreatePanelWithProperties !== "function") { factory = "absent"; return; }
             fallback = $.CreatePanelWithProperties("CitadelSettingsSlider", host, "AMKFastReply", {
-                convar: "amk_jump_reply_v31", min: "0", max: "8388607", snap: "1", displayprecision: "0",
+                convar: "amk_jump_reply_v32", min: "0", max: "8388607", snap: "1", displayprecision: "0",
                 percentage: "false", textentry: "true", hittest: "false", hittestchildren: "false", acceptsfocus: "false"
             });
             disableFocus(fallback);
@@ -104,23 +146,18 @@ function requestJumpConfig(host, pair, active, phase) {
     // A localized text field and the underlying numeric slider may update
     // on different frames. Accept only complete replies for this request.
     function readPart(control, id) {
-        var value;
-        try {
-            var child = control.FindChildTraverse(id);
-            if (id === "Value") {
-                var text = child && child.text;
-                if (!text) return "absent";
-                if (typeof text !== "string" || !/^(?:0|[1-9][0-9]{0,6})$/.test(text)) return "format";
-                value = Number(text);
-            } else value = child && child.value;
-        } catch (_) { return "unreadable"; }
-        if (typeof value !== "number") return "absent";
+        var value = numberPart(control, id);
+        if (typeof value !== "number") return value;
         if (value === 0) return "idle";
         if (value !== Math.floor(value) || Math.floor(value / 2048) !== tag) return "stale";
         return value % 2048;
     }
 
     return function (reply, detail) {
+        if (gate !== "ready" || !current() || readiness() !== "ready") {
+            detail(" gate=" + (gate === "ready" ? "changed" : gate));
+            return gate === "dispatch-error" ? gate : "no-client";
+        }
         var marker = false, control, stock = "unavailable";
         if (probe && probe.IsValid()) {
             marker = !!probe.FindChildTraverse("AMKReplyMarker");
@@ -130,7 +167,7 @@ function requestJumpConfig(host, pair, active, phase) {
         try { stock = shape(panel.FindChildTraverse("FpsMaxSlider")); } catch (_) {}
         if (fallback) factory = shape(fallback);
         var info = " snippet=" + snippet + " marker=" + Number(marker) + " xml=" + shape(control) +
-            " factory=" + factory + " stock=" + stock;
+            " factory=" + factory + " stock=" + stock + " gate=ready";
         var values = [], status = "no-control";
         function part(c, id) {
             var value = readPart(c, id);

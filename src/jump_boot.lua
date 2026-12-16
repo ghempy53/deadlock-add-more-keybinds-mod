@@ -4,8 +4,8 @@
 local emit = type(Msg) == "function" and Msg or print
 if type(emit) == "function" then
     if type(pcall) == "function" then
-        pcall(emit, "[Jump] J31 lua=core-entry\n")
+        pcall(emit, "[Jump] J32 lua=core-entry\n")
     else
-        emit("[Jump] J31 lua=core-entry\n")
+        emit("[Jump] J32 lua=core-entry\n")
     end
 end

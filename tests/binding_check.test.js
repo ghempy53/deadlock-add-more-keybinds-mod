@@ -14,7 +14,7 @@ const observed = [response("i"), response("l")];
 // Simulate possible recipients separately. Windows has only confirmed the
 // content printed in F7, not that an event sends it to any of these listeners.
 function client({output, available, setup, cached, extra, api, result, second = "J", onConfig} = {}) {
-    const configRequests = [], statusRequests = [];
+    const configRequests = [];
     const listeners = new Set(), sent = [], history = [], modeQueries = [];
     let requests = 0, start;
     function register(event, cb, panel) {
@@ -54,13 +54,9 @@ function client({output, available, setup, cached, extra, api, result, second = 
             UnregisterEventHandler: (e, p, h) => listeners.delete(h),
             ...api,
             DispatchEvent(name, command) {
-                if (typeof command === "string" && command.startsWith("amk_jump_read_v31 ")) {
+                if (typeof command === "string" && command.startsWith("amk_jump_read_v32 ")) {
                     configRequests.push([name, command]);
                     return onConfig?.(...command.split(" ").slice(1).map(Number));
-                }
-                if (command === "amk_jump_status_v31") {
-                    statusRequests.push(name);
-                    return;
                 }
                 if (command === "citadel_use_ui_keybindings") {
                     modeQueries.push(name);
@@ -79,12 +75,12 @@ function client({output, available, setup, cached, extra, api, result, second = 
             }
         }
     }, experiment);
-    return Object.assign(u, {sent, history, listeners, modeQueries, configRequests, statusRequests, hover: () => u.row.handlers.onmouseover(),
+    return Object.assign(u, {sent, history, listeners, modeQueries, configRequests, hover: () => u.row.handlers.onmouseover(),
         check() {
             assert.equal(listeners.size, 0);
             for (const [event, cmd] of configRequests) {
                 assert.equal(event, "CitadelConCommand");
-                assert.match(cmd, /^amk_jump_read_v31 [1-9]\d{0,3} [1-9]\d? (?:0|[1-9]\d?)$/);
+                assert.match(cmd, /^amk_jump_read_v32 [1-9]\d{0,3} [1-9]\d? (?:0|[1-9]\d?)$/);
                 const [tag, a, b] = cmd.split(" ").slice(1).map(Number);
                 assert.ok(tag <= 4095 && a <= 43 && b <= 43 && a !== b);
             }
@@ -103,7 +99,7 @@ function batch(lines = observed, name = "JSConsoleOutput") {
 
 test("normal build excludes the lookup experiment byte for byte", () => {
     assert.equal(build(false), script);
-    assert.doesNotMatch(script, /key_findbinding|JSConsoleOutput|J24|AMKBindingFormats|J28|J29|J30|J31|amk_jump_read|watchJumpSettings/);
+    assert.doesNotMatch(script, /key_findbinding|JSConsoleOutput|J24|AMKBindingFormats|J28|J29|J30|J31|J32|amk_jump_read|watchJumpSettings/);
 });
 
 function visibility(c, open, signal = true) {
@@ -818,7 +814,7 @@ function prompts(render) {
         const p = create(...args);
         if (p.id.endsWith("_Hints")) pass++;
         p.BLoadLayoutSnippet = function (name) {
-            if (name === "AMKConfigReply") return;
+            if (name !== "AMKBindingFormats") return;
             for (const [tag, fields] of formats) {
                 const prompt = tag === "CitadelBinding";
                 const panel = new Panel(fields.id, this);
@@ -1045,7 +1041,7 @@ test("J24 compares the positive and negative controls without trusting new label
     api.CreatePanel = function (...args) {
         const p = create(...args);
         p.BLoadLayoutSnippet = function (name) {
-            if (name === "AMKConfigReply") return;
+            if (name !== "AMKBindingFormats") return;
             assert.equal(name, "AMKBindingFormats");
             assert.equal(this.id, "AMKFormats");
             for (const [suffix, values] of [["Native", ["SPACE","J"]], ["Command", ["I","L"]], ["Control", []]]) {
@@ -1364,13 +1360,26 @@ test("the experimental Jump script also routes J → 3 → 1 → 4 → 2 and dis
 // Simulate the stock Value text entry or Slider after a client command.
 // The Lua tests exercise the actual sender separately with both file shapes.
 const pairIL = 9 * 44 + 12;
+function statusPanel(parent, value = 1731) {
+    const status = new Panel("AMKJumpStatus", parent);
+    const [text, slider] = Array.isArray(value) ? value : ["", value];
+    new Panel("Value", status).text = text;
+    new Panel("Slider", status).value = slider;
+    return status;
+}
+
 function configClient(sample, options = {}) {
-    const probes = [], tags = [];
+    const probes = [], tags = [], states = [];
     let result;
     const api = {
         CreatePanel(type, parent, id) {
             const p = new Panel(id || type, parent);
             p.BLoadLayoutSnippet = function (name) {
+                if (name === "AMKClientState") {
+                    const state = typeof options.state === "function" ? options.state(states.length + 1) : options.state;
+                    states.push(statusPanel(this, state));
+                    return;
+                }
                 if (name !== "AMKConfigReply") return;
                 probes.push(this);
                 new Panel("AMKReplyMarker", this);
@@ -1390,10 +1399,51 @@ function configClient(sample, options = {}) {
         tags.push([tag, a, b]);
         result = sample(tag, tags.length);
     }});
-    return Object.assign(c, {probes, tags});
+    return Object.assign(c, {probes, tags, states});
 }
 
-test("J31 opens Settings with the #29 empty notifications and fills both editors from fresh VCFG replies", () => {
+test("J32 never issues a status command or requests a file without an exact client signal", () => {
+    for (const state of [0, null, NaN, -1731, 1731.5, 1732, 1733, 1734, 1735, 1736, "1731",
+            ["1730",1731], ["1731",0], ["01731",1731], ["private",1731], ["1731.0",null]]) {
+        const c = configClient(tag => tag * 2048 + pairIL, {state, available: []});
+        visibility(c, true, false); c.body.handlers.onfocus(); c.tick(1);
+        assert.equal(c.check(), "");
+        assert.deepEqual(c.sent, []);
+        assert.deepEqual(c.configRequests, []);
+        assert.equal(c.probes.length, 0);
+        assert.equal(c.states.length, 1);
+        assert.match(c.messages.join("\n"), /J32 pass=1 .*bridge=no-client gate=/);
+        assert.doesNotMatch(c.messages.join("\n"), /private/);
+        noHints(c);
+    }
+    const lost = configClient(tag => tag * 2048 + pairIL, {state: n => n === 1 ? 1731 : 0});
+    visibility(lost, true); lost.tick(1);
+    assert.equal(lost.check(), "");
+    assert.equal(lost.configRequests.length, 1);
+    assert.equal(lost.states.length, 2);
+    noHints(lost);
+});
+
+test("J32 ignores missing or late readiness and rejects a status change during a read", () => {
+    const missing = client({available: []});
+    visibility(missing, true, false); missing.body.handlers.onfocus(); missing.tick(1);
+    assert.equal(missing.check(), "");
+    assert.deepEqual(missing.sent, []);
+    assert.deepEqual(missing.configRequests, []);
+    assert.match(missing.messages.join("\n"), /bridge=no-client gate=no-snippet/);
+    for (const ready of [false, true]) {
+        const c = configClient(tag => tag * 2048 + pairIL, {state: ready ? 1731 : 0});
+        visibility(c, true); c.tick(0.18);
+        c.states[0].FindChild("Slider").value = ready ? 0 : 1731;
+        c.tick(1);
+        assert.equal(c.check(), "");
+        assert.equal(c.configRequests.length, Number(ready));
+        assert.match(c.messages.join("\n"), ready ? /gate=changed/ : /gate=idle/);
+        noHints(c);
+    }
+});
+
+test("J32 opens Settings with the #29 empty notifications and fills both editors from fresh VCFG replies", () => {
     const c = configClient(tag => String(tag * 2048 + pairIL));
     c.tick(10);
     assert.equal(c.tags.length, 0);
@@ -1404,6 +1454,14 @@ test("J31 opens Settings with the #29 empty notifications and fills both editors
     assert.equal(c.check(), "i|l", c.messages.join("\n"));
     assert.deepEqual(c.tags.map(t => t.slice(1)), [[37,10],[37,10]]);
     assert.notEqual(c.tags[0][0], c.tags[1][0]);
+    assert.equal(c.states.length, 2);
+    for (const state of c.states) {
+        assert.equal(state.parent.hittestchildren, false);
+        assert.equal(state.parent.parent.style.opacity, "0");
+        assert.equal(state.acceptsFocus, false);
+        assert.equal(state.FindChild("Value").acceptsFocus, false);
+        assert.equal(state.FindChild("Slider").acceptsFocus, false);
+    }
     assert.equal(c.probes.length, 2);
     for (const probe of c.probes) {
         assert.equal(probe.parent.style.opacity, "0");
@@ -1412,7 +1470,7 @@ test("J31 opens Settings with the #29 empty notifications and fills both editors
     }
     noHints(c);
     assert.equal(c.root.GetAttributeString("amk_jump_detected"), "i|l");
-    assert.match(c.messages.join("\n"), /J31 pass=2 jsReaders=0 bridge=matched-2/);
+    assert.match(c.messages.join("\n"), /J32 pass=2 jsReaders=0 bridge=matched-2/);
     c.row.FindChildTraverse("AMKKey4").handlers.onactivate();
     assert.deepEqual([c.rowEditor.face(3), c.rowEditor.face(4)], ["I","L"]);
     c.rowEditor.click("AMKCancel");
@@ -1489,16 +1547,21 @@ test("J31 changes only previously imported file labels on reopen and never unbin
     }
 });
 
-test("J31 invalidates pending samples on close or edit and excludes another binding's keys", () => {
-    for (const edit of [true, false]) {
-        const c = configClient(t => t * 2048 + pairIL);
-        visibility(c, true); c.tick(0.12);
-        if (edit) c.primary.handlers.onactivate().click("CancelBinding");
-        else visibility(c, false);
-        c.tick(1);
-        assert.equal(c.check(), "");
-        if (!edit) assert.equal(c.probes.length, 0);
-        noHints(c);
+test("J32 invalidates pending samples on close or edit and excludes another binding's keys", () => {
+    // Close before the gate, between dispatch and reply construction, or
+    // after construction while still waiting for the 0.4s sample.
+    for (const [elapsed, requests, probes] of [[0.12,0,0], [0.18,1,0], [0.35,1,1]]) {
+        for (const edit of [true, false]) {
+            const c = configClient(t => t * 2048 + pairIL);
+            visibility(c, true); c.tick(elapsed);
+            if (edit) c.primary.handlers.onactivate().click("CancelBinding");
+            else visibility(c, false);
+            c.tick(1);
+            assert.equal(c.check(), "");
+            assert.equal(c.configRequests.length, requests);
+            assert.equal(c.probes.length, probes);
+            noHints(c);
+        }
     }
     const conflict = configClient(t => t * 2048 + pairIL, {setup(root) {
         const other = new Panel("Other", root.FindChildTraverse("SettingsBody"));
@@ -1545,7 +1608,7 @@ test("J31 checks both parts of the stock slider and rejects contradictory fresh 
         const c = configClient(t => render(t * 2048 + pairIL));
         visibility(c, true); c.tick(1);
         assert.equal(c.check(), expected);
-        assert.match(c.messages.join("\n"), /J31 pass=1 .* text=\w+ slider=\w+/);
+        assert.match(c.messages.join("\n"), /J32 pass=1 .* text=\w+ slider=\w+/);
     }
 });
 
@@ -1630,7 +1693,7 @@ test("J31 resolves native positions before translating Mantle and never needs ex
         assert.equal(c.check(), "7|p", c.messages.join("\n"));
         assert.deepEqual(order.slice(0,6).map(x => x[1]), [...Array(5).fill("Mantle"), "+in_mantle"]);
         assert.deepEqual(c.sent, []);
-        assert.deepEqual(c.statusRequests, ["CitadelConCommand"]);
+        assert.deepEqual(c.configRequests, []);
         assert.match(c.messages.join("\n"), /J31 ordinal=candidate/);
         noHints(c);
     }
@@ -1687,6 +1750,7 @@ test("J31 reports #30's empty result with separate snippet, stock control and fa
         const api = {CreatePanel(type, parent, id) {
             const p = new Panel(id || type, parent);
             p.BLoadLayoutSnippet = name => {
+                if (name === "AMKClientState") return statusPanel(p);
                 if (name !== "AMKConfigReply") return;
                 if (state === "error") throw Error("private snippet failure");
                 if (state === "loaded") new Panel("AMKReplyMarker", p);
@@ -1706,11 +1770,11 @@ test("J31 reports #30's empty result with separate snippet, stock control and fa
         assert.equal(reads, 0);
         assert.ok(log.includes("bridge=no-control snippet=" + state + " marker=" +
             Number(state === "loaded") + " xml=missing factory=absent stock=VS"), log);
-        assert.match(log, /J31 result=no-reply passes=1/);
+        assert.match(log, /J32 result=no-reply passes=1/);
         assert.doesNotMatch(log, /private snippet/);
-        assert.deepEqual(c.statusRequests, ["CitadelConCommand"]);
+        assert.equal(c.configRequests.length, 1);
         visibility(c, false); c.tick(0.3); visibility(c, true); c.tick(1);
-        assert.equal(c.statusRequests.length, 2);
+        assert.equal(c.configRequests.length, 2);
         noHints(c);
     }
 });
@@ -1720,6 +1784,13 @@ test("J31 reads a temporary fallback control and rejects disagreement with late 
         let reply, lateEntry;
         const panels = [];
         const c = client({available: [], onConfig(t) { reply = t * 2048 + pairIL; }, api:{
+            CreatePanel(type, parent, id) {
+                const p = new Panel(id || type, parent);
+                p.BLoadLayoutSnippet = name => {
+                    if (name === "AMKClientState") return statusPanel(p, ["1731", null]);
+                };
+                return p;
+            },
             CreatePanelWithProperties(type, parent, id, attrs) {
                 const control = new Panel(id, parent);
                 panels.push({control, type, attrs});
@@ -1739,7 +1810,7 @@ test("J31 reads a temporary fallback control and rejects disagreement with late 
         if (conflict) assert.equal(lateEntry.acceptsFocus, false);
         for (const {type, control, attrs} of panels) {
             assert.equal(type, "CitadelSettingsSlider");
-            assert.equal(attrs.convar, "amk_jump_reply_v31");
+            assert.equal(attrs.convar, "amk_jump_reply_v32");
             assert.equal(attrs.hittestchildren, "false");
             assert.equal(attrs.acceptsfocus, "false");
             assert.equal(control.FindChild("Value").acceptsFocus, false);
@@ -1755,7 +1826,7 @@ test("J31 competing file, engine and indexed sources never override each other",
         const c = client({api, output});
         visibility(c, true); c.tick(1.2);
         assert.equal(c.check(), "");
-        assert.match(c.messages.join("\n"), /J31 result=disagreement/);
+        assert.match(c.messages.join("\n"), /J32 result=disagreement/);
         noHints(c);
     }
 });

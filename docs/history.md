@@ -192,8 +192,14 @@ With the experimental VPK installed, Jump still showed only Space and J on the f
 
 Panorama received four empty queue events. The lookup reported `jsReaders=0 bridge=no-control` and ended with `no-reply`. The available output had no Lua marker. The two missing names establish that Settings had no usable command or variable in that session. The transcript cannot distinguish a missing client VM, a skipped module, an early return or a registration failure.
 
+## Windows test after PR #31
+
+With an empty session cache, the row still showed Space and J. F7 printed I and L for `+in_mantle`. The four queue notifications carried no text. All five native positions produced ambiguous results and all five command positions were empty. Settings reported `jsReaders=0` and `result=no-reply`.
+
+The hidden reply snippet loaded with its marker and both slider children. The text was absent and the slider stayed at zero. The console rejected the status and read names, and the player's separate check of `amk_jump_reply_v31` also returned unknown command. This distinguishes a working control from a registered Lua reader. No startup marker was present in the supplied excerpt, which cannot establish whether a client VM started.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).
 
-The [J31 experiment](build.md#reading-saved-jump-keys-in-j31) needs a Windows test before any edits, with an empty session cache. The row and both editors should show the same four keys without sending a bind or unbind command. Other actions, per-hero overrides and saving from the [mod's interface](usage.md#verify-that-the-editor-works) still need separate testing.
+The [J32 experiment](build.md#checking-binding-sources-in-j32) needs a Windows test before any edits, with an empty session cache. The row and both editors should show the same four keys without sending a bind or unbind command. Other actions, per-hero overrides and saving from the [mod's interface](usage.md#verify-that-the-editor-works) still need separate testing.

@@ -8,7 +8,7 @@ function actionForCommand(command) {
 
 // Experimental VPK only. Keep these reads independent of console delivery.
 // A missing API, a translated sentence and an unexpanded token are all unknown.
-function jumpSources(row, initial, keyName, removing) {
+function jumpSources(row, initial, keyName, removing, valid) {
     var pair = initial.split("|");
     var host, labels, notes, readReply, readPositions;
     var reports = [];
@@ -155,7 +155,7 @@ function jumpSources(row, initial, keyName, removing) {
             if (!removing) {
                 try { readPositions = beginIndexedJump(host, pair, "Mantle"); }
                 catch (_) { notes.push("ordinal=error"); }
-                readReply = requestJumpConfig(host, pair, function (owner) { return owner === host; }, phase);
+                readReply = requestJumpConfig(host, pair, function (owner) { return owner === host && valid(); });
             }
             function add(name, text, localize) {
                 try {
@@ -238,6 +238,13 @@ function jumpSources(row, initial, keyName, removing) {
     }
 
     function sample(reply) {
+        function record(line) { formats.push("[Jump] J32 " + line); }
+        if (!removing) {
+            try { readJumpText(row, host, pair, reply, record); }
+            catch (_) { record("text=unavailable"); }
+            try { readJumpCommands(pair, reply, record); }
+            catch (_) { record("reverse=unavailable"); }
+        }
         var samples = {};
         Object.keys(labels).forEach(function (name) {
             try {
@@ -367,16 +374,16 @@ function jumpSources(row, initial, keyName, removing) {
             if (readReply) status = readReply(reply, function (detail) { parts = detail; });
         } catch (_) { status = "unreadable"; }
         if (/^(?:ambiguous|disagreement|schema|invalid)$/.test(status)) reply("vcfg", null);
-        formats.push("[Jump] J31 " + notes[0] + " jsReaders=" + count + " bridge=" + status + parts);
+        formats.push("[Jump] J32 " + notes[0] + " jsReaders=" + count + " bridge=" + status + parts);
         clear();
     }
 
     function report(reason, brief) {
         clear();
         formats.forEach(function (line) {
-            if (!brief || /^\[Jump\] J(29|31) /.test(line)) $.Msg(line);
+            if (!brief || /^\[Jump\] J(29|31|32) /.test(line)) $.Msg(line);
         });
-        $.Msg("[Jump] J31 result=" + reason + " passes=" + reports.length);
+        $.Msg("[Jump] J32 result=" + reason + " passes=" + reports.length);
         if (brief) return;
         $.Msg("[Jump] J17 targets=" + (targetPaths.join(",") || "-") + " native=" + initial);
         surface.forEach(function (line) { $.Msg("[Jump] J17 api " + line); });

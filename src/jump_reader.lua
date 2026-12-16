@@ -1,12 +1,12 @@
 -- Experimental client module at the pinned, empty game.gameinit hook.
 -- No access to player files until Settings requests a fresh sample.
-local command, variable = "amk_jump_read_v31", "amk_jump_reply_v31"
+local command, variable = "amk_jump_read_v32", "amk_jump_reply_v32"
 
-local marker = "amk_jump_status_v31"
+local marker, ready = "amk_jump_status_v32", 1731
 local function report(status)
     local emit = type(Msg) == "function" and Msg or print
     if type(emit) ~= "function" then return end
-    local message = "[Jump] J31 lua=" .. status .. "\n"
+    local message = "[Jump] J32 lua=" .. status .. "\n"
     if type(pcall) == "function" then pcall(emit, message) else emit(message) end
 end
 report("game-entry")
@@ -86,7 +86,7 @@ end
 local function read(tag, first, second, ...)
     local nonce, primary, secondary = integer(tag, 4095), integer(first, 43), integer(second, 43)
     if not nonce or nonce == 0 or not primary or primary == 0 or not secondary
-        or primary == secondary or select("#", ...) ~= 0 then return end
+        or primary == secondary or select("#", ...) ~= 0 or Convars:GetInt(marker) ~= ready then return end
 
     -- Known game data distinguishes a working KV reader from visibility
     -- of the player files. Never pass defaults to the key parser.
@@ -121,6 +121,15 @@ local function receive(first, ...)
     end
 end
 
+-- A hidden Settings slider checks this numeric marker before sending a
+-- request. Registration is local, non-archived, and does not set a value.
+local function publish(code, status)
+    local value = tostring(code)
+    if Convars:RegisterConvar(marker, value, "Jump client reader status", 0) == false
+        or Convars:GetStr(marker) ~= value then return report("no-status") end
+    report(status)
+end
+
 local function setup()
     if type(IsServer) == "function" and IsServer() then return report("server-skip") end
     if type(IsClient) ~= "function" then return report("no-client-api") end
@@ -130,18 +139,21 @@ local function setup()
     if Convars:GetStr(marker) ~= nil or Convars:GetStr(variable) ~= nil
         or Convars:GetStr(command) ~= nil then return report("occupied") end
 
-    -- One non-archived registration records client capabilities even if
-    -- startup messages scroll away. It contains no player or file data.
-    local status = "capable"
-    if type(LoadKeyValues) ~= "function" then status = "no-reader"
-    elseif type(Convars.RegisterCommand) ~= "function" then status = "no-command"
-    elseif type(Convars.GetInt) ~= "function" or type(Convars.SetInt) ~= "function" then status = "no-integers" end
-    Convars:RegisterConvar(marker, status, "Jump client reader capabilities", 0)
-    if status ~= "capable" then return report(status) end
-    Convars:RegisterConvar(variable, "0", "Temporary Jump lookup reply", 0)
-    if Convars:GetInt(variable) ~= 0 then return report("no-variable") end
-    Convars:RegisterCommand(command, receive, "Read saved Jump assignments for Settings", 0)
-    report("ready")
+    if type(LoadKeyValues) ~= "function" then return publish(1732, "no-reader") end
+    if type(Convars.RegisterCommand) ~= "function" then return publish(1733, "no-command") end
+    if type(Convars.GetInt) ~= "function" or type(Convars.SetInt) ~= "function" then
+        return publish(1734, "no-integers")
+    end
+    if Convars:RegisterConvar(variable, "0", "Temporary Jump lookup reply", 0) == false
+        or Convars:GetStr(variable) == nil or Convars:GetInt(variable) ~= 0 then
+        return publish(1735, "no-variable")
+    end
+    -- RegisterCommand may have no return value. A failure or exception
+    -- must not publish the ready marker.
+    if Convars:RegisterCommand(command, receive, "Read saved Jump assignments for Settings", 0) == false then
+        return publish(1733, "no-command")
+    end
+    publish(ready, "ready")
 end
 
 if not pcall(setup) then report("setup-failed") end
