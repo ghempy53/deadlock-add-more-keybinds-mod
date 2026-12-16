@@ -13,7 +13,8 @@ const observed = [response("i"), response("l")];
 
 // Simulate possible recipients separately. Windows has only confirmed the
 // content printed in F7, not that an event sends it to any of these listeners.
-function client({output, available, setup, cached, extra, api, result, second = "J"} = {}) {
+function client({output, available, setup, cached, extra, api, result, second = "J", onConfig} = {}) {
+    const configRequests = [];
     const listeners = new Set(), sent = [], history = [], modeQueries = [];
     let requests = 0, start;
     function register(event, cb, panel) {
@@ -53,6 +54,10 @@ function client({output, available, setup, cached, extra, api, result, second = 
             UnregisterEventHandler: (e, p, h) => listeners.delete(h),
             ...api,
             DispatchEvent(name, command) {
+                if (typeof command === "string" && command.startsWith("amk_jump_read_v30 ")) {
+                    configRequests.push([name, command]);
+                    return onConfig?.(...command.split(" ").slice(1).map(Number));
+                }
                 if (command === "citadel_use_ui_keybindings") {
                     modeQueries.push(name);
                     return;
@@ -70,9 +75,15 @@ function client({output, available, setup, cached, extra, api, result, second = 
             }
         }
     }, experiment);
-    return Object.assign(u, {sent, history, listeners, modeQueries, hover: () => u.row.handlers.onmouseover(),
+    return Object.assign(u, {sent, history, listeners, modeQueries, configRequests, hover: () => u.row.handlers.onmouseover(),
         check() {
             assert.equal(listeners.size, 0);
+            for (const [event, cmd] of configRequests) {
+                assert.equal(event, "CitadelConCommand");
+                assert.match(cmd, /^amk_jump_read_v30 [1-9]\d{0,3} [1-9]\d? (?:0|[1-9]\d?)$/);
+                const [tag, a, b] = cmd.split(" ").slice(1).map(Number);
+                assert.ok(tag <= 4095 && a <= 43 && b <= 43 && a !== b);
+            }
             for (const [event, command] of sent) {
                 assert.equal(event, "CitadelConCommand");
                 assert.match(command, /^(?:echo AMK_\d+_\d+_1(?:_2(?:_3)?)?_(?:BEGIN|END)|key_findbinding \+in_mantle)$/);
@@ -88,7 +99,7 @@ function batch(lines = observed, name = "JSConsoleOutput") {
 
 test("normal build excludes the lookup experiment byte for byte", () => {
     assert.equal(build(false), script);
-    assert.doesNotMatch(script, /key_findbinding|JSConsoleOutput|J24|AMKBindingFormats|J28|J29|watchJumpSettings/);
+    assert.doesNotMatch(script, /key_findbinding|JSConsoleOutput|J24|AMKBindingFormats|J28|J29|J30|amk_jump_read|watchJumpSettings/);
 });
 
 function visibility(c, open, signal = true) {
@@ -802,7 +813,8 @@ function prompts(render) {
     api.CreatePanel = function (...args) {
         const p = create(...args);
         if (p.id.endsWith("_Hints")) pass++;
-        p.BLoadLayoutSnippet = function () {
+        p.BLoadLayoutSnippet = function (name) {
+            if (name === "AMKConfigReply") return;
             for (const [tag, fields] of formats) {
                 const prompt = tag === "CitadelBinding";
                 const panel = new Panel(fields.id, this);
@@ -1029,6 +1041,7 @@ test("J24 compares the positive and negative controls without trusting new label
     api.CreatePanel = function (...args) {
         const p = create(...args);
         p.BLoadLayoutSnippet = function (name) {
+            if (name === "AMKConfigReply") return;
             assert.equal(name, "AMKBindingFormats");
             assert.equal(this.id, "AMKFormats");
             for (const [suffix, values] of [["Native", ["SPACE","J"]], ["Command", ["I","L"]], ["Control", []]]) {
@@ -1342,4 +1355,237 @@ test("the experimental Jump script also routes J → 3 → 1 → 4 → 2 and dis
     u.tick(1);
     assert.deepEqual(u.nativeSaves, []);
     assert.deepEqual(u.commands.filter(command => /^(?:un)?bind\s/.test(command)), []);
+});
+
+// Simulate the stock Value text entry or Slider after a client command.
+// The Lua tests exercise the actual sender separately with both file shapes.
+const pairIL = 9 * 44 + 12;
+function configClient(sample, options = {}) {
+    const probes = [], tags = [];
+    let result;
+    const api = {
+        CreatePanel(type, parent, id) {
+            const p = new Panel(id || type, parent);
+            p.BLoadLayoutSnippet = function (name) {
+                if (name !== "AMKConfigReply") return;
+                probes.push(this);
+                if (result === undefined) return;
+                const control = new Panel("AMKJumpReply", this);
+                if (Array.isArray(result)) {
+                    new Panel("Value", control).text = result[0];
+                    new Panel("Slider", control).value = result[1];
+                } else if (typeof result === "number") new Panel("Slider", control).value = result;
+                else new Panel("Value", control).text = result;
+            };
+            return p;
+        },
+        ...options.api
+    };
+    const c = client({output: notifications, ...options, api, onConfig(tag, a, b) {
+        tags.push([tag, a, b]);
+        result = sample(tag, tags.length);
+    }});
+    return Object.assign(c, {probes, tags});
+}
+
+test("J30 opens Settings with the #29 empty notifications and fills both editors from fresh VCFG replies", () => {
+    const c = configClient(tag => String(tag * 2048 + pairIL));
+    c.tick(10);
+    assert.equal(c.tags.length, 0);
+    visibility(c, true);
+    c.tick(0.55);
+    assert.equal(c.root.GetAttributeString("amk_jump_keys"), "");
+    c.tick(0.55);
+    assert.equal(c.check(), "i|l", c.messages.join("\n"));
+    assert.deepEqual(c.tags.map(t => t.slice(1)), [[37,10],[37,10]]);
+    assert.notEqual(c.tags[0][0], c.tags[1][0]);
+    assert.equal(c.probes.length, 2);
+    for (const probe of c.probes) {
+        assert.equal(probe.parent.style.opacity, "0");
+        assert.equal(probe.hittestchildren, false);
+        assert.equal(probe.FindChildTraverse("Value").acceptsFocus, false);
+    }
+    noHints(c);
+    assert.equal(c.root.GetAttributeString("amk_jump_detected"), "i|l");
+    assert.match(c.messages.join("\n"), /J30 pass=2 jsReaders=0 bridge=matched-2/);
+    c.row.FindChildTraverse("AMKKey4").handlers.onactivate();
+    assert.deepEqual([c.rowEditor.face(3), c.rowEditor.face(4)], ["I","L"]);
+    c.rowEditor.click("AMKCancel");
+    const d = c.primary.handlers.onactivate();
+    assert.deepEqual([d.face(3), d.face(4)], ["I","L"]);
+    d.click("CancelBinding");
+    c.hover(); c.tick(1);
+    assert.equal(c.configRequests.length, 2);
+    assert.equal(c.check(), "i|l");
+});
+
+test("J30 numeric readback supports the whole key ID table and an empty native alternate", () => {
+    const keys = [..."abcdefghijklmnopqrstuvwxyz1234567890", "space","backspace","mouse3","mouse4",
+        "mouse5","mwheelup","mwheeldown"];
+    for (const [pos, key] of keys.entries()) {
+        const c = configClient(tag => tag * 2048 + (pos + 1) * 44, {available: [], second:""});
+        visibility(c, true, false);
+        c.body.handlers.onfocus();
+        c.tick(1);
+        assert.equal(c.check(), key === "space" ? "" : key + "|", key);
+        assert.equal(c.tags[0][2], 0);
+        noHints(c);
+    }
+});
+
+test("J30 rejects partial, unsupported, repeated, native, delayed and conflicting replies", () => {
+    for (const sample of [
+        () => undefined, () => "", () => "private", () => 0, () => NaN,
+        t => (t + 1) * 2048 + pairIL, t => t * 2048 + pairIL + 0.5,
+        t => String(t * 2048 + pairIL) + ".0", t => "0" + (t * 2048 + pairIL),
+        ...[0,1,2,3,4,5,43,44 * 44,9 * 44 + 9,9 * 44 + 8,10 * 44,9 * 44 + 37].map(n => t => t * 2048 + n),
+        (t,n) => t * 2048 + (n === 1 ? pairIL : 2 * 44),
+        (t,n) => n === 1 ? t * 2048 + pairIL : undefined
+    ]) {
+        const c = configClient(sample);
+        visibility(c, true); c.tick(1);
+        assert.equal(c.check(), "");
+        assert.doesNotMatch(c.messages.join("\n"), /private/);
+        noHints(c);
+    }
+    let old;
+    const late = configClient(t => old ??= t * 2048 + pairIL);
+    visibility(late, true); late.tick(1);
+    assert.equal(late.check(), "");
+    assert.match(late.messages.join("\n"), /bridge=stale/);
+    for (const code of [3, 4, 16 * 44]) {
+        const mixed = configClient(t => t * 2048 + code, {output: batch()});
+        visibility(mixed, true); mixed.tick(1);
+        assert.equal(mixed.check(), "");
+    }
+});
+
+test("J30 changes only previously imported file labels on reopen and never unbinds from file data", () => {
+    let code = pairIL;
+    const c = configClient(t => t * 2048 + code);
+    for (const [value, expected] of [[pairIL, "i|l"], [12 * 44 + 16, "l|p"], [1, "l|p"], [3, "l|p"]]) {
+        code = value;
+        visibility(c, true); c.tick(1);
+        assert.equal(c.check(), expected);
+        visibility(c, false); c.tick(1);
+    }
+    code = 12 * 44 + 16;
+    visibility(c, true); c.tick(1);
+    c.row.FindChildTraverse("AMKKey3").handlers.onactivate();
+    c.rowEditor.click("AMKClear3");
+    c.rowEditor.click("AMKConfirm");
+    c.tick(1);
+    assert.equal(c.check(), "l|p");
+    c.rowEditor.click("AMKCancel");
+    for (const cached of ["|", "7|p"]) {
+        const manual = configClient(t => t * 2048 + pairIL, {cached});
+        visibility(manual, true); manual.tick(1);
+        assert.equal(manual.check(), cached);
+    }
+});
+
+test("J30 invalidates pending samples on close or edit and excludes another binding's keys", () => {
+    for (const edit of [true, false]) {
+        const c = configClient(t => t * 2048 + pairIL);
+        visibility(c, true); c.tick(0.12);
+        if (edit) c.primary.handlers.onactivate().click("CancelBinding");
+        else visibility(c, false);
+        c.tick(1);
+        assert.equal(c.check(), "");
+        if (!edit) assert.equal(c.probes.length, 0);
+        noHints(c);
+    }
+    const conflict = configClient(t => t * 2048 + pairIL, {setup(root) {
+        const other = new Panel("Other", root.FindChildTraverse("SettingsBody"));
+        other.AddClass("BindingRow");
+        other.AddClass("hasPrimaryBinding");
+        glyph(other, "keyboardMainGlyph", "L");
+    }});
+    visibility(conflict, true); conflict.tick(1);
+    assert.equal(conflict.check(), "");
+    assert.match(conflict.messages.join("\n"), /native-conflict/);
+});
+
+test("J30 fixed Panorama paths support wrapped and flat maps and reject conflicting or accessor data", () => {
+    for (const [scope, name] of [["api","LoadKeyValues"],["extra","LoadKeyValuesFile"],["extra","LoadKeyValues"]]) {
+        const paths = [];
+        const c = client({[scope]:{[name](path) {
+            paths.push(path);
+            return path === "cfg/user_keys.vcfg" ?
+                {config:{bindings:{p:"+in_mantle",scancode36:" +IN_MANTLE ",q:"private"}}} :
+                {bindings:{P:"+in_mantle",7:"+in_mantle"}};
+        }}});
+        visibility(c, true); c.tick(1);
+        assert.equal(c.check(), "7|p");
+        assert.deepEqual(paths, ["cfg/user_keys.vcfg","cfg/user_keys_0_slot0.vcfg",
+            "cfg/user_keys.vcfg","cfg/user_keys_0_slot0.vcfg"]);
+        assert.doesNotMatch(c.messages.join("\n"), /private/);
+    }
+    let calls = 0;
+    for (const second of [{i:"+in_mantle"}, {get l() { calls++; return "+in_mantle"; }}]) {
+        const c = client({api:{LoadKeyValues(path) {
+            return {bindings: path === "cfg/user_keys.vcfg" ? {i:"+in_mantle",l:"+in_mantle"} : second};
+        }}});
+        visibility(c, true); c.tick(1);
+        assert.equal(c.check(), "");
+    }
+    assert.equal(calls, 0);
+});
+
+test("J30 checks both parts of the stock slider and rejects contradictory fresh values", () => {
+    for (const [render, expected] of [
+        [x => ["0", x], "i|l"], [x => ["formatted", x], "i|l"], [x => [String(x), 0], "i|l"],
+        [x => [String(x), x], "i|l"], [x => [String(x), x + 1], ""]
+    ]) {
+        const c = configClient(t => render(t * 2048 + pairIL));
+        visibility(c, true); c.tick(1);
+        assert.equal(c.check(), expected);
+        assert.match(c.messages.join("\n"), /J30 pass=1 .* text=\w+ slider=\w+/);
+    }
+});
+
+test("J30 never upgrades a live result to replaceable file labels due to intermittent console replies", () => {
+    for (const pass of [1,2]) {
+        let code = pairIL;
+        const c = configClient(t => t * 2048 + code, {
+            output(args) { if (args.requests === pass) batch()(args); }
+        });
+        visibility(c, true); c.tick(1);
+        assert.equal(c.check(), "i|l");
+        visibility(c, false); c.tick(1);
+        code = 16 * 44;
+        visibility(c, true); c.tick(1);
+        assert.equal(c.check(), "i|l");
+    }
+});
+
+test("J30 rejects duplicate physical keys and malformed alternate maps", () => {
+    for (const second of [{bindings:[]}, {config:{bindings:"bad"}}, {bindings:{i:"+in_mantle",I:"+in_use"}},
+        {bindings:{scancode12:"+in_use", i:"+in_mantle"}}, {bindings:{scancode012:"+in_mantle"}}]) {
+        const c = client({extra:{LoadKeyValues(path) {
+            return path === "cfg/user_keys.vcfg" ? {bindings:{i:"+in_mantle"}} : second;
+        }}});
+        visibility(c, true); c.tick(1);
+        assert.equal(c.check(), "");
+    }
+});
+
+test("J30 file readers also protect existing owners during editing and again on Confirm", () => {
+    for (const [scope, name] of [["api","LoadKeyValues"],["extra","LoadKeyValuesFile"],["extra","LoadKeyValues"]]) {
+        const bindings = {i:"+in_mantle", p:"+in_use"};
+        const c = client({[scope]:{[name]() { return {config:{bindings}}; }}});
+        visibility(c, true); c.tick(1);
+        assert.equal(c.check(), "i|");
+        const d = c.clickPlus();
+        d.type("P");
+        assert.equal(d.confirm.enabled, false);
+        d.select(4); d.type("N");
+        assert.equal(d.confirm.enabled, true);
+        bindings.n = "echo private";
+        d.click("AMKConfirm"); c.tick(1);
+        assert.equal(d.confirm.enabled, false);
+        assert.equal(c.check(), "i|");
+        assert.doesNotMatch(c.messages.join("\n"), /private/);
+        d.click("AMKCancel");
+    }
 });

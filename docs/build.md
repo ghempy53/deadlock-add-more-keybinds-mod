@@ -47,7 +47,7 @@ Only confirming a changed extra binding sends a bind or unbind command. The scri
 
 ## Automatic lookup experiment
 
-`python3 tools/build.py --binding-check` builds **add-more-keybinds-jump-check.vpk** separately. It adds the experimental JavaScript and one inactive Settings snippet. The script checks Jump each time Settings opens, even if slots 3 and 4 already have labels. Loading the hidden layout at startup sends no query. Hovering Jump is a fallback. One native key is enough to start the lookup. The script leaves an empty native second slot alone.
+`python3 tools/build.py --binding-check` builds **add-more-keybinds-jump-check.vpk** separately. It adds the experimental JavaScript, two inactive Settings snippets and a client Lua reader. The script checks Jump each time Settings opens, even if slots 3 and 4 already have labels. Loading the hidden layout at startup sends no query. Hovering Jump is a fallback. One native key is enough to start the lookup. The script leaves an empty native second slot alone.
 
 The check asks for `key_findbinding +in_mantle` between unique echo markers. It tries the Panorama `JSConsoleOutput` event and existing console panels reachable from Settings, in addition to the two unhandled events tried in PR #7. It never loads a script in the console, opens F7 or reads console history.
 
@@ -62,6 +62,30 @@ The [Windows test after PR #16](history.md#windows-test-after-pr-16) printed two
 
 All complete sources must agree, and the same source must return the same supported keys twice. A native conflict, changed pair or open editor prevents automatic population. File and hint data can be stale. Removing an automatically detected key requires two matching live command replies from a common source on Confirm. Without live verification the edit stays open and no commands change bindings.
 
+### Reading saved Jump keys in J30
+
+The [PR #29 log](history.md#windows-test-after-pr-29) showed that the engine printed the right keys twice while the Settings script received no text. J30 checks the global and Panorama versions of `LoadKeyValues` and `LoadKeyValuesFile` directly. Any available JavaScript reader also participates in the existing owner checks during editing and on Confirm.
+
+The second route uses the [client's script initialization sequence](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/core/pak01_dir/scripts/vscripts/init.lua#L26-L34). The experimental VPK provides `scripts/vscripts/game/gameinit.lua`, [empty in the pinned build](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/core/pak01_dir/scripts/vscripts/game/gameinit.lua). Another addon replacing this file can interfere. [ShowMMR](https://github.com/AveYo/ShowMMR/blob/9abae5edbfd6c3361f08b8b9e272caa6d19d5592/source/dota/scripts/vscripts/core/coreinit.lua#L3-L18) demonstrates a Lua key file read in Dota. Deadlock still needs to demonstrate client Lua startup, file visibility and reply delivery on Windows.
+
+1. If the client runs the module, it registers a private command and a non-archived reply variable. The module skips server execution. Startup reads no key files.
+2. On each discovery pass, Settings sends a request number and the two native key IDs. Lua can read only `cfg/user_keys_0_slot0.vcfg` and `cfg/user_keys.vcfg`. It accepts flat or wrapped binding tables, filters the native keys and recognizes standalone `+in_mantle` assignments. Conflicting files, ambiguous names, compound commands, unsupported keys and more than two extras cannot supply a partial list.
+3. Lua returns a single number in `amk_jump_reply_v30`. Each response contains the request number and either a status or up to two supported key IDs. Settings reads that variable through a temporary, invisible [stock slider](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/settings_slider.xml) under the existing noninteractive host. It checks both the numeric value and the text field. The control is removed after the pass.
+4. Two matching fresh reads can fill the existing row and both editors. A new nonempty pair from the files can refresh previously file-derived labels. A missing or empty file cannot erase labels. Manual edits and live results retain the live confirmation requirement. The Lua reply contains no unrelated command owners and cannot authorize an unbind.
+
+**Windows check** — Start with F7 closed. Open Settings → Keybinds → Movement, wait two seconds and read Jump before hovering or editing. If keys are missing, keep the `[Jump] J30` lines and any messages naming `amk_jump_read_v30` or `amk_jump_reply_v30`.
+
+| Log | Meaning |
+| --- | --- |
+| `lua=ready` | The module reached client registration. An unknown command without this marker suggests the reader was unavailable. |
+| `lua=posted slot=… user=…` | The client read back its own reply. Each path reports a status without its contents. |
+| `jsReaders` | Number of direct JavaScript readers found. Reader availability alone cannot establish file access. |
+| `bridge=no-control`, `idle`, `stale` or `format` | The temporary control could not return a usable response. The `text` and `slider` fields distinguish the two read paths. |
+| `bridge=missing`, `empty`, `schema`, `ambiguous` or `disagreement` | The client replied without a usable pair. |
+| `bridge=matched-1` or `matched-2` | One candidate sample reached Settings. Check the final J29 discovery result to see whether it was applied. |
+
+Run `lua5.1 tests/vcfg_reader.lua` from the repository root to exercise the client script with simulated engine functions. The Node suite exercises Settings with simulated replies. The Lua runtime is a development test dependency only.
+
 ### Checking a Settings refresh in J29
 
 1. Open **Settings → Keybinds → Movement** with F7 closed. Keep the pointer off Jump, wait two seconds and read the keys.
@@ -70,7 +94,7 @@ All complete sources must agree, and the same source must return the same suppor
 
 The [PR #28 test](history.md#windows-test-after-pr-28) showed that F7 can print both assignments while Settings receives no text. On the first queue notification, J29 checks whether the callback can reach a console panel that was unavailable on entry. If `newTargets` is positive and a listener attaches after an unanswered query, it gets up to two fresh attempts. The notification count alone says nothing about which keys are assigned.
 
-`found-2` means both extra keys were verified and displayed. `no-reply` leaves existing keys alone. Replacing cached keys requires two matching live responses from the same source. A pair of complete, empty responses can clear stale labels. Closing Settings or opening the editor invalidates the pending result. None of these checks writes a binding. Automatic detection still needs Windows verification.
+`found-2` means both extra keys were verified and displayed. `no-reply` leaves existing keys alone. Replacing manual or live keys requires two matching live responses from the same source. A pair of complete, empty live responses can clear stale labels. Closing Settings or opening the editor invalidates the pending result. None of these checks writes a binding. Automatic detection still needs Windows verification.
 
 ### Reading a J17 log
 
@@ -105,4 +129,4 @@ Only the experimental package runs the lookup. Both builds use the same Bind Hot
 
 ## After a game update
 
-Compare both layouts and the Jump action against the new client. Update `REV`, the hashes in `LAYOUTS` and the cached files together. Rerun the tests and build, then [verify the editor in game](usage.md#verify-that-the-editor-works). Check the restart and conflict cases in the [test history](history.md).
+Compare both layouts and the Jump action against the new client. Check that the game initialization module is still empty before repackaging the experiment. Update `REV`, the hashes in `LAYOUTS` and the cached files together. Rerun the tests and build, then [verify the editor in game](usage.md#verify-that-the-editor-works). Check the restart and conflict cases in the [test history](history.md).

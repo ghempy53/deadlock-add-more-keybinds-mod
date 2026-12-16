@@ -132,20 +132,24 @@ function watchJumpSettings(row, layer, sync) {
         open.checked = true;
         $.Msg("[Jump] J29 open=" + open.number + " entry=" + (report ? "hover" : "settings") +
             " native=" + initial + " cached=" + state.keys.filter(Boolean).length);
-        open.cancel = queryJump(row, initial, false, valid, function (reason, keys) {
+        // Only another saved lookup may refresh labels seeded entirely by
+        // a file. A player edit or live result retires this permission.
+        var snapshot = !!cached && !state.observed &&
+            root.GetAttributeString("amk_jump_snapshot", "") === cached;
+        open.cancel = queryJump(row, initial, false, valid, function (reason, keys, savedOnly) {
             if (keys && valid()) {
                 if (bindings(row).observed !== state.observed) reason = "changed";
-                else reason = applyJumpLookup(row, state, keys, detected);
+                else reason = applyJumpLookup(row, state, keys, detected, savedOnly);
             }
             $.Msg("[Jump] J29 open=" + open.number + " discovery=" + reason);
             return reason;
-        }, !!cached || !!state.observed, open.number > 1);
+        }, !!cached || !!state.observed, open.number > 1, snapshot);
     };
 }
 
 // Exclude the Jump row's own extra labels from the conflict scan. The query
 // already removes the native pair. Keep surviving keys in the player's order.
-function applyJumpLookup(row, state, keys, detected) {
+function applyJumpLookup(row, state, keys, detected, savedOnly) {
     var used = nativeKeys(row).used;
     if (keys.some(function (key) { return used[key]; })) return "native-conflict";
     var saved = root.GetAttributeString(cache, "").split("|");
@@ -158,6 +162,7 @@ function applyJumpLookup(row, state, keys, detected) {
     // hover or popup cannot resurrect the pre-refresh labels.
     if (state.observed) root.SetAttributeString(beforeSave, state.observed);
     root.SetAttributeString(cache, values.join("|"));
+    root.SetAttributeString("amk_jump_snapshot", savedOnly ? values.join("|") : "");
     root.SetAttributeString("amk_jump_detected", imported.join("|"));
     refreshRow(values);
     reportJumpRow(row, "lookup", values, state.observed);
@@ -165,6 +170,7 @@ function applyJumpLookup(row, state, keys, detected) {
 }
 
 function rememberJumpSave(values) {
+    root.SetAttributeString("amk_jump_snapshot", "");
     var detected = root.GetAttributeString("amk_jump_detected", "").split("|");
     root.SetAttributeString("amk_jump_detected", detected.filter(function (key) {
         return key && values.indexOf(key) >= 0;
@@ -228,8 +234,8 @@ function checkJumpRemoval(row, opening, getDraft, confirm, activeDialog, commit)
     });
 }
 
-function queryJump(row, initial, removing, valid, done, refreshing, brief) {
-    var sources = jumpSources(row, initial, keyName);
+function queryJump(row, initial, removing, valid, done, refreshing, brief, snapshot) {
+    var sources = jumpSources(row, initial, keyName, removing);
     var targets = sources.targets;
     var initialTargets = targets.length;
     var streams = [];
@@ -240,6 +246,7 @@ function queryJump(row, initial, removing, valid, done, refreshing, brief) {
     var previous = null;
     var needsLive = removing || refreshing;
     var previousSources = [];
+    var savedOnly = false, sawLive = false;
     var events = ["JSConsoleOutput", "PostConsoleText", "AddQueuedConsoleText"];
     // PR 14 saw four queue callbacks but no recognizable reply. Report only
     // argument types and counters, never payloads or arbitrary object fields.
@@ -282,7 +289,7 @@ function queryJump(row, initial, removing, valid, done, refreshing, brief) {
         closed = true;
         streams.forEach(function (s) { try { s.off(); } catch (_) {} });
         sources.clear();
-        reason = done(reason, keys);
+        reason = done(reason, keys, savedOnly);
         var paths = targets.map(function (p) {
             try { return p.IsValid() && p.id || "panel"; } catch (_) { return "gone"; }
         }).join(",") || "-";
@@ -418,8 +425,9 @@ function queryJump(row, initial, removing, valid, done, refreshing, brief) {
         token += "_" + (++phase);
         sources.begin(phase, token);
         streams.forEach(function (s) { s.collecting = false; s.result = null; });
-        var replies = [], ids = [], live = false;
-        function reply(id, keys, current) {
+        var replies = [], ids = [], files = [], live = false;
+        function reply(id, keys, current, file) {
+            if (!keys) { malformed = true; return; }
             if (keys.some(function (k, i) { return !allowed(k) || keys.indexOf(k) !== i; })) {
                 sources.note(id + "=invalid");
                 malformed = true;
@@ -433,7 +441,8 @@ function queryJump(row, initial, removing, valid, done, refreshing, brief) {
             }
             sources.note(id + "=[" + extra.join(",") + "]");
             replies.push(extra.join("|"));
-            if (!needsLive || current) ids.push(id);
+            if (file && extra.length) files.push(id);
+            if (!needsLive || current || (snapshot && file && extra.length)) ids.push(id);
             if (current) live = true;
         }
         if (streams.length) {
@@ -471,13 +480,14 @@ function queryJump(row, initial, removing, valid, done, refreshing, brief) {
             if (!replies.length) return finish(streams.length ? "no-reply" : "no-listener");
             if (replies.some(function (r) { return r !== replies[0]; })) return finish("disagreement");
             if (!replies[0] && !refreshing) return finish("empty");
-            // Replacing known keys (including a manual clear) requires
-            // the same live source twice. Silence never means unbound.
-            if (needsLive && !live) return finish("no-live-confirmation");
+            // Manual or live keys require the same live source twice.
+            // A file may refresh its own labels. Silence never means unbound.
+            sawLive = sawLive || live;
+            if (needsLive && !live && !(snapshot && files.length)) return finish("no-live-confirmation");
             if (previous !== null) {
-                if (previous !== replies[0] || !ids.some(function (id) {
-                    return previousSources.indexOf(id) !== -1;
-                })) return finish("changed");
+                var common = ids.filter(function (id) { return previousSources.indexOf(id) !== -1; });
+                if (previous !== replies[0] || !common.length) return finish("changed");
+                savedOnly = !sawLive && common.some(function (id) { return files.indexOf(id) >= 0; });
                 return finish("discarded", previous ? previous.split("|") : []);
             }
             previous = replies[0];
