@@ -8,12 +8,19 @@ var jumpNonce = Math.floor(Math.random() * 4095);
 // names without invoking getters. Use the same maps for owner checks.
 function visitJumpTables(visit) {
     var readers = [];
-    function probe(owner, method, prefix) {
-        var fn;
+    // Native wrappers can put methods on their prototype. Only consider
+    // the two reader names, stopping at accessors and the built-in roots.
+    function data(owner, name) {
         try {
-            var d = Object.getOwnPropertyDescriptor(owner, method);
-            fn = d && d.value;
-        } catch (_) { return; }
+            for (var n = 0; owner && n < 3 && owner !== Object.prototype && owner !== Function.prototype; n++) {
+                var d = Object.getOwnPropertyDescriptor(owner, name);
+                if (d) return d.value;
+                owner = Object.getPrototypeOf(owner);
+            }
+        } catch (_) {}
+    }
+    function probe(owner, method, prefix) {
+        var fn = data(owner, method);
         if (typeof fn !== "function" || readers.indexOf(fn) >= 0) return;
         readers.push(fn);
         function load(path, name) {
@@ -34,40 +41,69 @@ function visitJumpTables(visit) {
     if (typeof globalThis !== "undefined") {
         probe(globalThis, "LoadKeyValuesFile", "global-");
         probe(globalThis, "LoadKeyValues", "global-kv-");
+        var panorama = data(globalThis, "panorama");
+        probe(panorama, "LoadKeyValuesFile", "panorama-");
+        probe(panorama, "LoadKeyValues", "panorama-kv-");
     }
     return readers.length;
 }
 
-function requestJumpConfig(host, pair, active) {
+function requestJumpConfig(host, pair, active, phase) {
     var first = jumpKeyIds.indexOf(pair[0]), second = jumpKeyIds.indexOf(pair[1]);
-    if (!host || typeof host.BLoadLayoutSnippet !== "function" ||
-        first < 1 || second < 0 || first === second) return;
+    if (!host || first < 1 || second < 0 || first === second) return;
     var tag = jumpNonce = jumpNonce % 4095 + 1;
     try {
-        $.DispatchEvent("CitadelConCommand", "amk_jump_read_v30 " + tag + " " + first + " " + second);
+        // Ask once per visit, outside the live query's echo markers. A
+        // registered status survives even when early Lua output scrolls away.
+        if (phase === 1) $.DispatchEvent("CitadelConCommand", "amk_jump_status_v31");
+    } catch (_) {}
+    try {
+        $.DispatchEvent("CitadelConCommand", "amk_jump_read_v31 " + tag + " " + first + " " + second);
     } catch (_) { return function () { return "dispatch-error"; }; }
 
-    // Construct after the command has run so this also works for a control
-    // that reads its convar just once. The parent is the existing invisible
-    // per-pass host, outside the settings body. Never set a control value.
-    var control;
+    // #30 collapsed snippet failures and missing controls into one result.
+    // Check the marker independently, then look again after layout settles.
+    var probe, fallback, snippet = "pending", factory = "unused";
+    function shape(control) {
+        if (!control || !control.IsValid()) return "missing";
+        return (control.FindChildTraverse("Value") ? "V" : "-") +
+            (control.FindChildTraverse("Slider") ? "S" : "-");
+    }
+    function disableFocus(control) {
+        if (!control || !control.IsValid()) return;
+        [control, control.FindChildTraverse("Value"), control.FindChildTraverse("Slider")].forEach(function (p) {
+            if (p && typeof p.SetAcceptsFocus === "function") p.SetAcceptsFocus(false);
+        });
+    }
     $.Schedule(0.2, function () {
         try {
             if (!active(host) || !host.IsValid() || !host.GetParent()) return;
-            var probe = $.CreatePanel("Panel", host, "AMKReplyProbe");
+        } catch (_) { return; }
+        try {
+            probe = $.CreatePanel("Panel", host, "AMKReplyProbe");
             probe.hittest = probe.hittestchildren = false;
-            probe.BLoadLayoutSnippet("AMKConfigReply");
-            control = probe.FindChildTraverse("AMKJumpReply");
-            if (!control) return;
-            control.SetAcceptsFocus(false);
-            var entry = control.FindChildTraverse("Value");
-            if (entry) entry.SetAcceptsFocus(false);
-        } catch (_) {}
+            snippet = typeof probe.BLoadLayoutSnippet !== "function" ? "absent" :
+                probe.BLoadLayoutSnippet("AMKConfigReply") === false ? "rejected" : "loaded";
+            var control = probe.FindChildTraverse("AMKJumpReply");
+            disableFocus(control);
+            if (control && /[VS]/.test(shape(control))) return;
+        } catch (_) { snippet = "error"; }
+        // Some contexts may allow construction by type but lack access
+        // to a snippet in the parent layout. Never set a slider value.
+        try {
+            if (typeof $.CreatePanelWithProperties !== "function") { factory = "absent"; return; }
+            fallback = $.CreatePanelWithProperties("CitadelSettingsSlider", host, "AMKFastReply", {
+                convar: "amk_jump_reply_v31", min: "0", max: "8388607", snap: "1", displayprecision: "0",
+                percentage: "false", textentry: "true", hittest: "false", hittestchildren: "false", acceptsfocus: "false"
+            });
+            disableFocus(fallback);
+            factory = shape(fallback);
+        } catch (_) { factory = "error"; }
     });
 
     // A localized text field and the underlying numeric slider may update
     // on different frames. Accept only complete replies for this request.
-    function readPart(id) {
+    function readPart(control, id) {
         var value;
         try {
             var child = control.FindChildTraverse(id);
@@ -85,13 +121,35 @@ function requestJumpConfig(host, pair, active) {
     }
 
     return function (reply, detail) {
-        if (!control || !control.IsValid()) return "no-control";
-        var text = readPart("Value"), slider = readPart("Slider");
-        var t = typeof text === "number", s = typeof slider === "number";
-        detail(" text=" + (t ? "fresh" : text) + " slider=" + (s ? "fresh" : slider));
-        if (!t && !s) return text === "absent" ? slider : text;
-        if (t && s && text !== slider) return "disagreement";
-        var payload = t ? text : slider;
+        var marker = false, control, stock = "unavailable";
+        if (probe && probe.IsValid()) {
+            marker = !!probe.FindChildTraverse("AMKReplyMarker");
+            control = probe.FindChildTraverse("AMKJumpReply");
+        }
+        // Presence only. Never read a value or change the stock control.
+        try { stock = shape(panel.FindChildTraverse("FpsMaxSlider")); } catch (_) {}
+        if (fallback) factory = shape(fallback);
+        var info = " snippet=" + snippet + " marker=" + Number(marker) + " xml=" + shape(control) +
+            " factory=" + factory + " stock=" + stock;
+        var values = [], status = "no-control";
+        function part(c, id) {
+            var value = readPart(c, id);
+            if (typeof value === "number") {
+                values.push(value);
+                return "fresh";
+            }
+            if (status === "no-control" || status === "absent") status = value;
+            return value;
+        }
+        [control, fallback].forEach(function (c) {
+            if (!c || !c.IsValid()) return;
+            disableFocus(c);
+            info += (c === fallback ? " alt" : "") + " text=" + part(c, "Value") + " slider=" + part(c, "Slider");
+        });
+        detail(info);
+        if (!values.length) return status;
+        var payload = values[0];
+        if (values.some(function (v) { return v !== payload; })) return "disagreement";
         if (payload === 1) reply("vcfg", [], false, true);
         if (payload < 5) return ["missing", "empty", "schema", "ambiguous", "disagreement"][payload];
         var a = Math.floor(payload / 44), b = payload % 44;

@@ -186,8 +186,14 @@ Jump still showed only Space and J on two Settings visits. Both started with an 
 
 Settings received four queue notifications on the first visit and three on the second. All seven lacked text. The callback stayed in the Settings context and found no additional console panel. Both lookups ended with `no-reply`. Reopening Settings triggered the expected refresh, so another timing change alone would leave the reader problem unresolved.
 
+## Windows test after PR #30
+
+With the experimental VPK installed, Jump still showed only Space and J on the first Settings visit. The cache was empty. F7 printed I and L as `+in_mantle` between the markers, then reported `Unknown command: amk_jump_read_v30`. The player separately queried `amk_jump_reply_v30` and got another unknown command.
+
+Panorama received four empty queue events. The lookup reported `jsReaders=0 bridge=no-control` and ended with `no-reply`. The available output had no Lua marker. The two missing names establish that Settings had no usable command or variable in that session. The transcript cannot distinguish a missing client VM, a skipped module, an early return or a registration failure.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).
 
-The [J30 experiment](build.md#reading-saved-jump-keys-in-j30) needs a Windows test before any edits, with an empty session cache. The row and both editors should show the same four keys without sending a bind or unbind command. Other actions, per-hero overrides and saving from the [mod's interface](usage.md#verify-that-the-editor-works) still need separate testing.
+The [J31 experiment](build.md#reading-saved-jump-keys-in-j31) needs a Windows test before any edits, with an empty session cache. The row and both editors should show the same four keys without sending a bind or unbind command. Other actions, per-hero overrides and saving from the [mod's interface](usage.md#verify-that-the-editor-works) still need separate testing.
