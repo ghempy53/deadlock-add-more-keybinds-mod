@@ -1,8 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
-const path = require("node:path");
-const { ui, Panel, glyph, read } = require("./panorama.js");
+const { ui, Panel, glyph, read, bindingRows } = require("./panorama.js");
 
 function bind(u, id, name, key, secondary = false) {
     const row = new Panel(id, u.body);
@@ -189,15 +187,7 @@ function checkOwner(u, d, slot, name, label) {
 }
 
 test("each of the other 110 actions, both stock keys, against each Jump slot in the pinned Settings layout", () => {
-    // Read the same hash-checked XML as the VPK builder. Only the panel
-    // states are simulated. The inventory comes from the shipped layout.
-    const rows = JSON.parse(execFileSync("python3", ["-B", "-c", [
-        "import build, json, xml.etree.ElementTree as ET",
-        "root = ET.fromstring(build.reference('popup_settings'))",
-        "print(json.dumps([[section.get('id'), p.tag, p.get('id', ''), p.get('bind')]",
-        "    for section in root.iter('PopupSettingsSettingsSubsection')",
-        "    for p in section.iter() if p.get('bind')]))"
-    ].join("\n")], {cwd: path.join(__dirname, "../tools"), encoding: "utf8"}));
+    const rows = bindingRows();
     assert.equal(rows.length, 111);
     assert.equal(new Set(rows.map(r => r[3])).size, 111);
     assert.equal(new Set(rows.map(r => r[0])).size, 12);

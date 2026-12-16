@@ -245,20 +245,46 @@
         });
     }
 
-    function extendRow(row, second, add) {
-        // Keep the original binder and Reset together in the stock row.
-        var first = row.FindChildTraverse("LabelFXContainer");
-        var layer = find("AMKRowEditor");
-        var groups = slots.map(function (slot) { return find("AMKSlot" + slot); });
+    function eachBindingRow(settings, visit) {
+        settings.FindChildrenWithClassTraverse("BindingRow").forEach(visit);
+        // Quick pings use a distinct control. Some are collapsed until
+        // previous pings are assigned. The AltCast row has no id at all.
+        for (var i = 1; i <= 12; ++i) {
+            var ping = settings.FindChildTraverse("ChatWheelOption" + i);
+            if (ping && !ping.BHasClass("BindingRow")) visit(ping);
+        }
+    }
+
+    function keyHover(row, includeExtras) {
         // The native glyphs load their own row-hover rules. Paint the faces
         // directly, leaving the game's customBinding flags and clicks intact.
+        var ids = ["BindingLabelContainer", "BindingLabelContainer2"];
+        if (includeExtras) ids.push("AMKKey3", "AMKKey4");
         var buttons = [];
+        var painted = [];
         var hovered = null;
+        function editable() {
+            if (!row.IsValid() || !row.enabled) return false;
+            var container = row.FindChildTraverse("KeybindContainer");
+            return container && !container.BHasClass("CannotEdit");
+        }
         function paintKey(button, index) {
             if (!button || !button.IsValid() || !row.IsValid()) return;
-            if (index < 2 && !row.BHasClass(index ? "hasSecondaryBinding" : "hasPrimaryBinding")) return;
+            var restore = !editable() || !button.enabled ||
+                (index < 2 && !row.BHasClass(index ? "hasSecondaryBinding" : "hasPrimaryBinding"));
+            if (restore && button === hovered) hovered = null;
+            if (restore && !painted[index]) return;
             var glyph = index < 2 ? button.FindChildTraverse(index ? "keyboardSecondaryGlyph" : "keyboardMainGlyph") : button;
             if (!glyph) return;
+            // A key can become unbound or read-only while Settings is open.
+            // Remove our overrides so the game's disabled styles take over.
+            painted[index] = !restore;
+            function style(target, property, value) {
+                if (restore) target.ClearPropertyFromCode(property.replace(/[A-Z]/g, "-$&").toLowerCase());
+                else target.style[property] = value;
+            }
+            var combiner = glyph.FindChildTraverse("ModifierCombinerLabel");
+            if (combiner) style(combiner, "color", "#FFEFD766");
             // The stock Move keys reveal the paper inset through a transparent
             // housing and use offWhite&66 text, even when the row stays lit.
             var active = button === hovered;
@@ -267,31 +293,43 @@
             ).forEach(function (face) {
                 if (!face.style) return;
                 // Switch the fill and lettering together when crossing keys.
-                face.style.transitionDuration = "0s";
-                face.style.backgroundColor = active ? "#ACA39500" : "#ACA395";
-                if (face.BHasClass("MouseGlyphBackground")) face.style.washColor = "none";
+                style(face, "transitionDuration", "0s");
+                style(face, "backgroundColor", active ? "#ACA39500" : "#ACA395");
+                if (face.BHasClass("MouseGlyphBackground")) style(face, "washColor", "none");
                 var letter = face.FindChildTraverse("KeyboardLetter");
                 if (letter && letter.style) {
-                    letter.style.transitionDuration = "0s";
-                    letter.style.color = active ? "#FFEFD766" : "#10130D";
+                    style(letter, "transitionDuration", "0s");
+                    style(letter, "color", active ? "#FFEFD766" : "#10130D");
                 }
             });
             glyph.FindChildrenWithClassTraverse("MouseButtonGlyph").concat(
                 glyph.FindChildrenWithClassTraverse("KeyboardButtonGlyph")
             ).forEach(function (icon) {
                 if (icon.style && !icon.BHasClass("UnboundKeyboardGlyph")) {
-                    icon.style.washColor = active ? "#ACA395" : "#10130D";
+                    style(icon, "washColor", active ? "#ACA395" : "#10130D");
+                    // Settings also swaps mouse artwork on whole-row hover.
+                    // The two extra buttons already do this in their own CSS.
+                    if (index < 2 && icon.BHasClass("MouseButtonGlyph")) {
+                        var cls = Object.keys(mouse).find(function (name) { return icon.BHasClass(name); });
+                        if (cls) {
+                            var asset = cls.toLowerCase().replace("button", "");
+                            style(icon, "backgroundImage", 'url("s2r://panorama/images/glyphs/' +
+                                asset + (active ? "_dark" : "") + '.vsvg")');
+                        }
+                    }
                 }
             });
         }
         function syncHighlight() {
+            if (!row.IsValid()) return;
             // Bind to the key itself. The surrounding flow also contains OR,
             // the other keys and the add button. Snippets may change on edit.
-            ["BindingLabelContainer", "BindingLabelContainer2", "AMKKey3", "AMKKey4"].forEach(function (id, i) {
+            ids.forEach(function (id, i) {
                 var button = row.FindChildTraverse(id);
                 if (buttons[i] !== button) {
                     if (hovered === buttons[i]) hovered = null;
                     buttons[i] = button;
+                    painted[i] = false;
                     if (!button) return;
                     button.SetPanelEvent("onmouseover", function () {
                         if (button !== buttons[i]) return;
@@ -307,6 +345,37 @@
                 paintKey(button, i);
             });
         }
+        return syncHighlight;
+    }
+
+    function watchStockRows(settings) {
+        // Some binders populate after layout. Limit discovery to startup,
+        // then refresh only the binder being entered, never its tooltip wrapper.
+        var handlers = new Map();
+        function attach() {
+            if (!settings.IsValid()) return;
+            eachBindingRow(settings, function (row) {
+                if (row.id === "MantleBinder") return;
+                var sync = handlers.get(row);
+                if (!sync) {
+                    sync = keyHover(row, false);
+                    handlers.set(row, sync);
+                    row.SetPanelEvent("onmouseover", sync);
+                }
+                sync();
+            });
+        }
+        attach();
+        $.Schedule(0.1, attach);
+        $.Schedule(0.5, attach);
+    }
+
+    function extendRow(row, second, add) {
+        // Keep the original binder and Reset together in the stock row.
+        var first = row.FindChildTraverse("LabelFXContainer");
+        var layer = find("AMKRowEditor");
+        var groups = slots.map(function (slot) { return find("AMKSlot" + slot); });
+        var syncHighlight = keyHover(row, true);
         function place() {
             var host = row.BHasClass("hasSecondaryBinding") ? second : first;
             if (groups[0].GetParent() === host) return;
@@ -417,15 +486,7 @@
                 else if (text && text.visible) include(read(text));
             });
         }
-        if (settings) {
-            settings.FindChildrenWithClassTraverse("BindingRow").forEach(scan);
-            // Quick pings use a distinct control. Some are collapsed until
-            // previous pings are assigned. The AltCast row has no id at all.
-            for (var i = 1; i <= 12; ++i) {
-                var ping = settings.FindChildTraverse("ChatWheelOption" + i);
-                if (ping && !ping.BHasClass("BindingRow")) scan(ping);
-            }
-        }
+        if (settings) eachBindingRow(settings, scan);
         return { used: used, shared: shared };
     }
 
@@ -1112,6 +1173,7 @@
             (row.BHasClass("hasSecondaryBinding") && !read(find("SecondaryDisplayGlyph")));
     }
 
+    var watchingRows = false;
     function init(attempt) {
         if (!panel.IsValid()) return;
         root = panel;
@@ -1135,6 +1197,12 @@
             $.Schedule(0.05, function () { init(attempt + 1); });
         } else if (row || find("AMKAdd")) {
             $.Msg("[Jump] Could not attach the extra slots to the Jump row.");
+        }
+        // This script also runs in Bind Hotkey. Search the local layout only.
+        var settings = !watchingRows && find("SettingsBody");
+        if (settings) {
+            watchingRows = true;
+            watchStockRows(settings);
         }
     }
 

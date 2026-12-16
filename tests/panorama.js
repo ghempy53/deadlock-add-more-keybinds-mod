@@ -1,11 +1,24 @@
 // Exercise the shipped script against a minimal Panorama panel and event model.
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
 const read = name => fs.readFileSync(path.join(__dirname, "../src", name), "utf8");
 const script = read("extra_jump.js");
+
+function bindingRows() {
+    // Read the same hash-checked XML as the VPK builder. Only the panel
+    // states are simulated. The inventory comes from the shipped layout.
+    return JSON.parse(execFileSync("python3", ["-B", "-c", [
+        "import build, json, xml.etree.ElementTree as ET",
+        "root = ET.fromstring(build.reference('popup_settings'))",
+        "print(json.dumps([[section.get('id'), p.tag, p.get('id', ''), p.get('bind')]",
+        "    for section in root.iter('PopupSettingsSettingsSubsection')",
+        "    for p in section.iter() if p.get('bind')]))"
+    ].join("\n")], {cwd: path.join(__dirname, "../tools"), encoding: "utf8"}));
+}
 
 class Panel {
     constructor(id, parent = null) {
@@ -44,8 +57,7 @@ class Panel {
     MoveChildAfter(child, after) { this.MoveChildBefore(child, after, 1); }
     SetPanelEvent(name, fn) { this.handlers[name] = fn; }
     ClearPropertyFromCode(name) {
-        assert.equal(name, "background-color");
-        delete this.style.backgroundColor;
+        delete this.style[name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())];
     }
     all() { return this.children.flatMap(p => [p, ...p.all()]); }
     FindChildTraverse(id) { return this.all().find(p => p.id === id); }
@@ -352,4 +364,4 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
         commands, messages, requests, nativeSaves, clearedDrafts, tick};
 }
 
-module.exports = {ui, Panel, glyph, read, script};
+module.exports = {ui, Panel, glyph, read, script, bindingRows};
