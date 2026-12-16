@@ -2,7 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { ui, Panel, glyph, read } = require("./panorama.js");
 
-test("only the pointed Jump key fills green, including stock Space and custom J", () => {
+test("only the hovered Jump key shows the stock dark inset and gray text across all four slots", () => {
     let other;
     const u = ui("i|l", "J", {setup(root) {
         const row = root.FindChildTraverse("MantleBinder");
@@ -15,10 +15,11 @@ test("only the pointed Jump key fills green, including stock Space and custom J"
     function check(active) {
         keys.forEach((key, i) => {
             const face = key.FindChildrenWithClassTraverse("KeyboardKeyGlyphContainer")[0];
-            assert.equal(face.style.backgroundColor, i === active ? "#5FE69E" : "#ACA395");
+            assert.equal(face.style.backgroundColor, i === active ? "#ACA39500" : "#ACA395");
             assert.equal(face.style.transitionDuration, "0s");
             const letter = face.FindChildTraverse("KeyboardLetter");
-            assert.equal(letter.style.color, "#10130D");
+            assert.equal(letter.style.color, i === active ? "#FFEFD766" : "#10130D");
+            assert.equal(letter.style.transitionDuration, "0s");
             assert.equal(letter.text, ["SPACE","J","I","L"][i]);
         });
     }
@@ -53,19 +54,31 @@ test("only the pointed Jump key fills green, including stock Space and custom J"
     assert.deepEqual(u.commands, []);
 });
 
-test("native and extra mouse keys use a dark icon on the same per-key fill", () => {
+test("native and extra mouse keys switch only the hovered icon to gray over the inset", () => {
     const u = ui("mouse5|mwheelup", "MouseButton4");
     const keys = [u.secondary, u.row.FindChildTraverse("AMKKey3"), u.row.FindChildTraverse("AMKKey4")];
     for (const current of keys) {
         current.handlers.onmouseover();
         for (const key of keys) {
             const bg = key.FindChildTraverse("MouseButtonBG");
-            assert.equal(bg.style.backgroundColor, key === current ? "#5FE69E" : "#ACA395");
+            assert.equal(bg.style.backgroundColor, key === current ? "#ACA39500" : "#ACA395");
             assert.equal(bg.style.washColor, "none");
-            assert.equal(key.FindChildTraverse("MouseButtonImage").style.washColor, "#10130D");
+            assert.equal(key.FindChildTraverse("MouseButtonImage").style.washColor, key === current ? "#ACA395" : "#10130D");
         }
         current.handlers.onmouseout();
         assert.equal(current.FindChildTraverse("MouseButtonBG").style.backgroundColor, "#ACA395");
+        assert.equal(current.FindChildTraverse("MouseButtonImage").style.washColor, "#10130D");
+    }
+});
+
+test("extra keycaps use the binding inset and the dark mouse artwork only on the pointed key", () => {
+    const css = read("extra_jump.css").split("/* Only the native Jump dialog")[0];
+    assert.match(css, /\.AMKSlot \.InputField \.Background\s*\{[^}]*background-color: #000000bf;[^}]*brightness: 0\.75;/);
+    assert.match(css, /\.AMKSlot \.InputField \.Border\s*\{\s*brightness: 1;/);
+    for (const name of ["MouseButton3", "MouseButton4", "MouseButton5", "MouseWheelUp", "MouseWheelDown"]) {
+        const image = name.replace("Button", "").toLowerCase() + "_dark.vsvg";
+        const rule = css.split("}").find(rule => rule.includes(".AMKSlot .AMKCap:hover ." + name + " "));
+        assert.ok(rule?.includes("panorama/images/glyphs/" + image), name);
     }
 });
 
@@ -112,7 +125,7 @@ test("a replacement native snippet picks up hover and returns to gray on leave",
     const u = ui();
     const face = u.secondary.FindChildTraverse("KeyboardKey");
     u.secondary.handlers.onmouseover();
-    assert.equal(face.style.backgroundColor, "#5FE69E");
+    assert.equal(face.style.backgroundColor, "#ACA39500");
     const main = face.GetParent();
     face.DeleteAsync();
     const replacement = new Panel("", main);
@@ -120,10 +133,11 @@ test("a replacement native snippet picks up hover and returns to gray on leave",
     const arrow = new Panel("KeyboardButtonImage", replacement);
     arrow.AddClass("KeyboardButtonGlyph");
     u.tick(0.6);
-    assert.equal(replacement.style.backgroundColor, "#5FE69E");
-    assert.equal(arrow.style.washColor, "#10130D");
+    assert.equal(replacement.style.backgroundColor, "#ACA39500");
+    assert.equal(arrow.style.washColor, "#ACA395");
     u.secondary.handlers.onmouseout();
     assert.equal(replacement.style.backgroundColor, "#ACA395");
+    assert.equal(arrow.style.washColor, "#10130D");
 });
 
 test("a single fixed-size plus follows the extra keys and leaves Reset in its native wrapper", () => {

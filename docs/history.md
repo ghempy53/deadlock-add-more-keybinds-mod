@@ -156,6 +156,12 @@ Before editing, F7 listed I and L for `+in_mantle`. The localized and XML probes
 
 A simulation that echoed script messages through `JSConsoleOutput` reproduced the three callbacks in this log. Their source in the Windows client remains unconfirmed.
 
+## Windows test after PR #25
+
+Space and J highlighted individually. Moving over OR and the Jump label restored the idle keycaps. The player chose the dark inset and gray lettering on the default Move right key as the visual reference for the next build.
+
+F7 still listed I and L before any edit. With the formatter logs delayed until after the lookup, Settings received zero script callbacks and four queue notifications without text. Only Space and J appeared on first open.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).
