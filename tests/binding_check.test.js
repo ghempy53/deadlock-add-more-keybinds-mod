@@ -19,6 +19,13 @@ function client({output, available, setup, cached, extra, api, result, second = 
     function register(event, cb, panel) {
         const name = (panel ? panel.id + "." : "") + event;
         if (available && !available.includes(name)) throw Error("unavailable");
+        // The visibility listener belongs to the Settings panel. All
+        // console subscriptions below must still disconnect after a query.
+        if (event === "CitadelSettingsVisibilityChanged" && panel.id === "PopupSettings") {
+            assert.equal(panel.handlers[event], undefined);
+            panel.handlers[event] = cb;
+            return;
+        }
         const handle = { name, cb };
         listeners.add(handle);
         history.push(handle);
@@ -68,7 +75,7 @@ function client({output, available, setup, cached, extra, api, result, second = 
             assert.equal(listeners.size, 0);
             for (const [event, command] of sent) {
                 assert.equal(event, "CitadelConCommand");
-                assert.match(command, /^(?:echo AMK_\d+_\d+_1(?:_2)?_(?:BEGIN|END)|key_findbinding \+in_mantle)$/);
+                assert.match(command, /^(?:echo AMK_\d+_\d+_1(?:_2(?:_3)?)?_(?:BEGIN|END)|key_findbinding \+in_mantle)$/);
             }
             return u.root.GetAttributeString("amk_jump_keys", "");
         }
@@ -81,7 +88,254 @@ function batch(lines = observed, name = "JSConsoleOutput") {
 
 test("normal build excludes the lookup experiment byte for byte", () => {
     assert.equal(build(false), script);
-    assert.doesNotMatch(script, /key_findbinding|JSConsoleOutput|J24|AMKBindingFormats|J28|watchJumpSettings/);
+    assert.doesNotMatch(script, /key_findbinding|JSConsoleOutput|J24|AMKBindingFormats|J28|J29|watchJumpSettings/);
+});
+
+function visibility(c, open, signal = true) {
+    c.settings.SetHasClass("SettingsPopupVisible", open);
+    c.settings.SetHasClass("Hidden", !open);
+    if (signal) c.settings.handlers.CitadelSettingsVisibilityChanged();
+}
+
+test("J29 refreshes on every opening after a Windows-style no-reply, never on repeated focus or hover", () => {
+    let send = notifications;
+    const c = client({output: args => send(args)});
+    c.tick(90);
+    assert.equal(c.sent.length, 0);
+    for (const [source, expected] of [
+        [notifications, ""], [batch(), "i|l"], [notifications, "i|l"],
+        [batch([response("7"),response("l")]), "l|7"], [batch([response("p")]), "p|"],
+        [batch([]), "|"], [batch(), "i|l"]
+    ]) {
+        send = source;
+        visibility(c, true);
+        c.tick(1.1);
+        assert.equal(c.check(), expected, c.messages.join("\n"));
+        const sent = c.sent.length;
+        for (let j = 0; j < 4; j++) {
+            c.hover();
+            c.body.handlers.onfocus();
+            c.settings.handlers.ondescendantblur();
+            c.settings.handlers.CitadelSettingsVisibilityChanged();
+            c.tick(0.15);
+        }
+        const d = c.primary.handlers.onactivate();
+        assert.deepEqual([d.face(3), d.face(4)], [0,1].map(i => expected.split("|")[i]?.toUpperCase() || undefined));
+        d.click("CancelBinding");
+        c.settings.handlers.ondescendantfocus();
+        c.tick(1);
+        visibility(c, false);
+        c.tick(10);
+        assert.equal(c.sent.length, sent);
+        noHints(c);
+    }
+    assert.equal(c.modeQueries.length, 7);
+    assert.equal(c.sent.length, 36);
+    assert.equal(c.messages.filter(line => line.includes("J17 targets=")).length, 1);
+    assert.match(c.messages.join("\n"), /J29 open=7 discovery=found-2/);
+});
+
+test("J29 starts the close watcher even if hover arrived before the visible class", () => {
+    const c = client({available: ["JSConsoleOutput"], output: batch()});
+    c.tick(1);
+    c.hover();
+    for (let n = 1; n <= 2; n++) {
+        visibility(c, true, false);
+        c.body.handlers.onfocus();
+        c.tick(1);
+        assert.equal(c.modeQueries.length, n);
+        assert.equal(c.check(), "i|l");
+        visibility(c, false, false);
+        c.tick(0.35);
+    }
+});
+
+test("J29 a close during Confirm cancels a delayed removal in either editor", () => {
+    for (const native of [true, false]) for (const immediate of [true, false]) {
+        const c = client({output:batch()});
+        visibility(c,true);
+        c.tick(1);
+        if (!native) c.row.FindChildTraverse("AMKKey3").handlers.onactivate();
+        const editor = native ? c.open() : c.rowEditor;
+        editor.click("AMKClear3");
+        editor.click("AMKConfirm");
+        c.tick(0.45);
+        assert.equal(c.listeners.size, 3);
+        if (immediate) {
+            visibility(c, false);
+            c.tick(0.002);
+            visibility(c, true);
+        } else {
+            c.settings.RemoveClass("SettingsPopupVisible");
+        }
+        c.tick(1.3);
+        assert.equal(c.check(), "i|l");
+        assert.equal(c.rowEditor.dialog.BHasClass("AMKEditing"),false);
+        if (!native && immediate) assert.equal(c.modeQueries.length,2);
+    }
+});
+
+test("J29 live results take precedence over a stale prompt in the row and editor", () => {
+    for (const [lines, expected] of [[observed,"i|l"], [[response("p"),response("7")],"7|p"]]) {
+        const c = client({output:batch(lines), setup(root) {
+            const kb = root.FindChildTraverse("AMKMantleMulti").FindChildTraverse("KeyboardBindingComponent");
+            for (const key of ["I","L"]) {
+                glyph(kb,key,key);
+                kb.FindChild(key).AddClass("KeyboardGlyph");
+            }
+        }});
+        visibility(c,true);
+        c.tick(1);
+        c.hover();
+        const d = c.primary.handlers.onactivate();
+        assert.deepEqual([d.face(3),d.face(4)], expected.toUpperCase().split("|"));
+        d.click("CancelBinding");
+        assert.equal(c.root.GetAttributeString("amk_jump_detected",""), expected);
+        assert.equal(c.check(), expected);
+    }
+});
+
+test("J29 removing a prompt-only key without live confirmation sends no unbind", () => {
+    const c = client({output:notifications, setup(root) {
+        const kb = root.FindChildTraverse("AMKMantleMulti").FindChildTraverse("KeyboardBindingComponent");
+        glyph(kb,"I","I");
+        kb.FindChild("I").AddClass("KeyboardGlyph");
+    }});
+    visibility(c,true);
+    c.tick(1);
+    c.row.FindChildTraverse("AMKKey3").handlers.onactivate();
+    c.rowEditor.click("AMKClear3");
+    c.rowEditor.click("AMKConfirm");
+    c.tick(1);
+    assert.equal(c.check(), "");
+    assert.equal(c.rowEditor.dialog.BHasClass("AMKEditing"),true);
+});
+
+test("J29 removing and then manually rebinding the same key clears its discovery flag", () => {
+    const c = client({output(args) { if (args.requests <= 4) batch()(args); }});
+    c.hover();
+    c.tick(1);
+    for (const slot of [3,4]) {
+        c.row.FindChildTraverse("AMKKey" + slot).handlers.onactivate();
+        c.rowEditor.click("AMKClear" + slot);
+        c.rowEditor.click("AMKConfirm");
+        c.tick(1);
+        assert.equal(c.root.GetAttributeString("amk_jump_detected", ""), "l");
+        if (slot === 3) {
+            c.clickPlus().type("I");
+            c.rowEditor.click("AMKConfirm");
+        }
+    }
+    assert.deepEqual(c.sent.map(([,cmd]) => cmd).filter(cmd => /^(un)?bind /.test(cmd)),
+        ['unbind "i"', 'bind "i" "+in_mantle"', 'unbind "i"']);
+});
+
+test("J29 close watcher and focus fallback work without the optional visibility event", () => {
+    const c = client({available: ["JSConsoleOutput"], output: batch()});
+    c.tick(5);
+    for (const wake of [c.body.handlers.onfocus, c.settings.handlers.ondescendantfocus]) {
+        wake(); // event can precede the class change
+        visibility(c, true, false);
+        c.tick(1.1);
+        assert.equal(c.check(), "i|l");
+        visibility(c, false, false);
+        c.tick(0.25);
+    }
+    assert.equal(c.modeQueries.length, 2);
+});
+
+test("J29 a reused layout waits for late native keys without another focus event", () => {
+    const c = client({output:batch()});
+    c.tick(30);
+    for (let n = 1; n <= 2; n++) {
+        c.row.RemoveClass("hasPrimaryBinding");
+        visibility(c,true);
+        c.tick(0.65);
+        assert.equal(c.modeQueries.length, n-1);
+        c.row.AddClass("hasPrimaryBinding");
+        c.tick(1.3);
+        assert.equal(c.modeQueries.length, n);
+        assert.equal(c.check(), "i|l");
+        visibility(c,false);
+        c.tick(10);
+    }
+});
+
+test("J29 closing mid-read disconnects the previous visit even on immediate reopen", () => {
+    for (const delay of [0.2,0.55]) {
+        let send = batch();
+        const c = client({output: args => send(args)});
+        visibility(c, true);
+        c.tick(delay);
+        assert.equal(c.listeners.size, 3);
+        const stale = [...c.listeners];
+        visibility(c, false);
+        assert.equal(c.listeners.size, 0);
+        noHints(c);
+        send = batch([response("p"),response("7")]);
+        visibility(c, true);
+        c.tick(0.12);
+        for (const listener of stale) listener.cb("old reply");
+        c.tick(1);
+        assert.equal(c.check(), "7|p");
+        assert.equal(c.modeQueries.length, 2);
+        noHints(c);
+    }
+});
+
+test("J29 refresh keeps manual slot order, tracks only imported keys and ignores stale sources", () => {
+    for (const [options, expected, imported] of [
+        [{output:batch()}, "l|i", ""],
+        [{output:batch([response("i"),response("7")])}, "i|7", "7"],
+        [{output:notifications}, "l|i", ""],
+        [{output:batch(["[Console] Unknown command"])}, "l|i", ""],
+        [{output:batch([response("p"),response("q"),response("r")])}, "l|i", ""],
+        [{output:args => batch(args.requests === 1 ? [] : observed)(args)}, "l|i", ""],
+        [{api:{LoadKeyValuesFile: () => ({bindings:{p:"+in_mantle"}})}}, "l|i", ""],
+        [{output:args => batch([response("p")],args.requests === 1 ? "JSConsoleOutput" : "PostConsoleText")(args),
+            api:{LoadKeyValuesFile: () => ({bindings:{p:"+in_mantle"}})}}, "l|i", ""]
+    ]) {
+        const c = client({cached:"l|i", ...options});
+        visibility(c, true);
+        c.tick(1);
+        assert.equal(c.check(), expected, c.messages.join("\n"));
+        assert.equal(c.root.GetAttributeString("amk_jump_detected", ""), imported);
+        assert.equal(c.modeQueries.length, 1);
+    }
+});
+
+test("J29 opening an editor during discovery invalidates even a result arriving after Cancel", () => {
+    for (const native of [true, false]) {
+        const c = client({output: batch()});
+        visibility(c, true);
+        c.tick(0.52);
+        if (native) c.primary.handlers.onactivate().click("CancelBinding");
+        else c.clickPlus().click("AMKCancel");
+        c.tick(1);
+        assert.equal(c.check(), "");
+        assert.match(c.messages.join("\n"), /J29 open=1 discovery=changed/);
+    }
+});
+
+test("J29 cannot resurrect a manual clear or duplicate a promoted native key", () => {
+    const c = client({cached:"|", api:{LoadKeyValuesFile: () => ({bindings:{i:"+in_mantle"}})}});
+    visibility(c, true);
+    c.tick(1);
+    assert.equal(c.check(), "|");
+    const promoted = client({cached:"i|l", output:notifications});
+    visibility(promoted, true);
+    promoted.tick(1);
+    promoted.row.FindChildTraverse("keyboardSecondaryGlyph").FindChildTraverse("KeyboardLetter").text = "I";
+    promoted.body.handlers.onfocus();
+    promoted.tick(0.1);
+    assert.equal(promoted.row.FindChildTraverse("AMKKey3").FindChildTraverse("KeyboardLetter").text, "L");
+    promoted.row.FindChildTraverse("keyboardMainGlyph").FindChildTraverse("KeyboardLetter").text = "SHIFT";
+    promoted.hover();
+    const d = promoted.primary.handlers.onactivate();
+    assert.deepEqual([d.face(3),d.face(4)], ["L",undefined]);
+    d.click("CancelBinding");
+    assert.equal(promoted.check(), "i|l");
+    assert.equal(promoted.modeQueries.length, 1);
 });
 
 test("late Settings entry discovers keys without hovering Jump or changing a binding", () => {
@@ -148,7 +402,7 @@ test("Settings entry places extras after the last assigned key even when the pai
             assert.equal(host.FindChild("AMKSlot3").FindChildTraverse("KeyboardLetter").text, "I");
             assert.equal(host.FindChild("AMKSlot4").FindChildTraverse("KeyboardLetter").text, "L");
         }
-        assert.equal(c.sent.length, cached ? 0 : 6);
+        assert.equal(c.sent.length, 6);
     }
 });
 
@@ -666,7 +920,7 @@ test("J28 discards a bare name when the full command returned different keys", (
         const c = client({api, output: notifications});
         c.hover(); c.tick(1);
         assert.equal(c.check(), "");
-        assert.match(c.messages.join("\n"), /J28 discovery=disagreement/);
+        assert.match(c.messages.join("\n"), /J29 open=1 discovery=disagreement/);
         noHints(c);
     }
 });
@@ -685,7 +939,7 @@ test("one default Jump key still permits console discovery without filling nativ
     assert.deepEqual([d.face(3), d.face(4)], ["I","L"]);
     d.click("CancelBinding");
     for (let i = 0; i < 5; i++) c.hover();
-    assert.equal(c.messages.filter(line => line.includes("J17 hover")).length, 1);
+    assert.equal(c.messages.filter(line => line.includes("J24 hover promptExtras=")).length, 1);
 });
 
 test("removal ignores an inactive stale secondary glyph and stops on either slot changing assignment", () => {
@@ -839,6 +1093,78 @@ test("a Settings layout scope can reach an existing event target outside the pop
     assert.equal(c.check(), "i|l");
     assert.match(c.messages.join("\n"), /J17 targets=context.ConsoleText/);
     noHints(c);
+});
+
+test("J29 can discover a console target during the queue callback and requires two fresh replies", () => {
+    for (const route of ["context","late","disagreement","missing","closed","expired"]) {
+        const outer = new Panel("ConsoleWindow");
+        const consoleText = new Panel("ConsoleText", outer);
+        const context = new Panel("Child", outer);
+        let settings, reading = false, accesses = 0, contexts = 0;
+        Object.defineProperty(consoleText, "text", { get() { accesses++; throw Error("private"); } });
+        const c = client({api: {
+            GetContextPanel() {
+                if (!reading) return settings;
+                contexts++;
+                return route === "late" ? settings : context;
+            },
+            FindChildInContext(id) {
+                if (reading && route === "late" && id === "#ConsoleText") return consoleText;
+            }
+        }, setup(root) { settings = root.FindChildTraverse("PopupSettings"); },
+        output(args) {
+            if (args.requests === 1) {
+                reading = true;
+                notifications(args);
+                reading = false;
+                if (route === "expired") consoleText.closed = true;
+            } else if (!(route === "missing" && args.requests === 3)) {
+                const changed = route === "disagreement" && args.requests === 3;
+                batch(changed ? [response("q")] : observed, "ConsoleText.PostConsoleText")(args);
+            }
+        }});
+        visibility(c, true);
+        c.tick(0.95);
+        assert.equal(c.root.GetAttributeString("amk_jump_keys", ""), "");
+        if (route === "closed") visibility(c, false);
+        c.tick(0.6);
+        assert.equal(c.check(), ["context","late"].includes(route) ? "i|l" : "", c.messages.join("\n"));
+        assert.equal(c.sent.length, route === "expired" ? 3 : 9);
+        assert.equal(contexts, 1);
+        assert.equal(accesses, 0);
+        assert.equal(c.modeQueries.length, 1);
+        assert.match(c.messages.join("\n"), /J29 queueContext=(settings|other) newTargets=1/);
+        assert.doesNotMatch(c.messages.join("\n"), /private/);
+        noHints(c);
+    }
+});
+
+test("J29 no new registered target means no repeat after four blank Windows callbacks", () => {
+    for (const mode of ["missing", "unchanged", "throws", "cannot-register"]) {
+        const target = new Panel("ConsoleText");
+        let visible = false, settings;
+        const c = client({
+            setup(root) { settings = root.FindChildTraverse("PopupSettings"); },
+            available: mode === "cannot-register" ? [queued, "PopupSettings.CitadelSettingsVisibilityChanged"] : undefined,
+            api: {
+                GetContextPanel() {
+                    if (mode === "throws" && visible) throw Error("context unavailable");
+                    return settings;
+                },
+                FindChildInContext(id) {
+                    return id === "#ConsoleText" && (mode === "unchanged" ||
+                        (mode === "cannot-register" && visible)) && target;
+                }
+            },
+            output(args) { visible = true; notifications(args); visible = false; }
+        });
+        visibility(c, true);
+        c.tick(2);
+        assert.equal(c.check(), "");
+        assert.equal(c.sent.length, 3);
+        assert.match(c.messages.join("\n"), /J29 open=1 discovery=no-reply/);
+        noHints(c);
+    }
 });
 
 test("independent double reads seed both editors even if all console notifications are empty", () => {

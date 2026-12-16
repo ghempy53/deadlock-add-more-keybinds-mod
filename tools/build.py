@@ -138,12 +138,17 @@ def script_source(binding_check=False):
         check = "\n".join((SOURCE / name).read_text(encoding="utf-8")
                           for name in ("lookup_sources.js", "binding_check.js"))
         code = insert_after(code, "    var slots = [3, 4];", textwrap.indent(check, " " * 4))
-        code = insert_after(code, "        $.Schedule(0.5, sync);",
-                            "        watchJumpSettings(row, layer, sync);")
+        code = insert_after(code, "        var syncHighlight = keyHover(row, true);",
+                            "        var refreshJump = watchJumpSettings(row, layer, sync);")
         code = insert_after(code, "            refreshRow(state.keys);",
-                            "            checkExistingJumpKeys(row, layer, state, report);")
+                            "            refreshJump(state, report);")
+        code = insert_after(code, '        var confirmed = compact(root.GetAttributeString(cache, "").split("|"));',
+                            "        confirmed = excludeJumpNative(row, confirmed);")
+        code = insert_after(code, "        opening = opening || bindings(row);", "        advanceJumpEdit();")
+        code = insert_after(code, '            layer.AddClass("AMKEditing");', "            cancelJumpDraft = dismiss;")
+        code = insert_after(code, '            layer.RemoveClass("AMKEditing");', "            cancelJumpDraft = null;")
         code = insert_after(code, "        root.SetAttributeString(cache, values.join(\"|\"));\n        refreshRow(values);",
-                            '        reportJumpRow(row, "confirm", values, current.observed);')
+                            '        rememberJumpSave(values);\n        reportJumpRow(row, "confirm", values, current.observed);')
         click = '        confirm.SetPanelEvent("onactivate", function () {'
         if code.count(click) != 1:
             raise ValueError("Unexpected Jump confirmation handler")

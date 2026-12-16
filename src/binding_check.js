@@ -30,31 +30,152 @@ function reportJumpRow(row, phase, keys, observed) {
     });
 }
 
-// Settings is often built hidden well before the player opens it. These two
-// stock panels have no hover/focus handlers in the pinned layout. Leave all
-// navigation, tooltips and binder handlers alone. No polling while hidden.
+var cancelJumpDraft;
+
+// Both layouts share root attributes. Invalidate delayed replies even if
+// the editor opened and closed entirely between two reads.
+function advanceJumpEdit() {
+    root.SetAttributeString("amk_jump_edit", String(Number(root.GetAttributeString("amk_jump_edit", "0")) + 1));
+}
+
+// Settings can reuse its panel. Keep one lookup per visible visit,
+// including visits that start with manually saved or discovered keys.
 function watchJumpSettings(row, layer, sync) {
-    var pending = false;
-    var secondary;
-    function enter() {
-        if (pending || !row.IsValid() || !root.IsValid()) return;
-        if (secondary === row.BHasClass("hasSecondaryBinding") &&
-                (row.GetAttributeString("amk_checked", "") || root.GetAttributeString(cache, ""))) return;
+    var visit, pending = false, count = 0;
+    function alive() {
+        return panel.IsValid() && root.IsValid() && row.IsValid() && layer.IsValid();
+    }
+    function shown() {
+        return alive() && panel.BHasClass("SettingsPopupVisible") && !panel.BHasClass("Hidden");
+    }
+    function leave() {
+        if (!visit) return;
+        var old = visit;
+        visit = null;
+        if (root.IsValid()) advanceJumpEdit();
+        if (alive() && cancelJumpDraft) cancelJumpDraft();
+        if (old.cancel) old.cancel();
+    }
+    function watch(open, attempts) {
+        // Only watch for a close while open. Hidden Settings can still have
+        // visibility:visible during its fade. Never use geometry as a signal.
+        if (visit !== open) return;
+        if (!shown()) return leave();
+        // Reused layouts can regain focus before the native glyphs load.
+        // Wait briefly for readiness, never retry a completed lookup here.
+        if (attempts > 0 && attempts <= 15 && !open.checked && jumpNativePair(row)) sync();
+        $.Schedule(0.1, function () { watch(open, attempts + 1); });
+    }
+    function signal() {
+        if (!shown()) leave();
+        else if (visit && !visit.watching) {
+            visit.watching = true;
+            watch(visit, 0);
+        }
+        if (pending) return;
         pending = true;
         $.Schedule(0.05, function () {
             pending = false;
-            if (!panel.IsValid() || !root.IsValid() || !row.IsValid() || !layer.IsValid() ||
-                    !panel.BHasClass("SettingsPopupVisible") || panel.BHasClass("Hidden") ||
-                    layer.BHasClass("AMKEditing")) return;
-            // Move the extra keys under the visible native key before a
-            // lookup. The secondary binding may have loaded since startup.
-            secondary = row.BHasClass("hasSecondaryBinding");
-            sync();
+            if (!shown()) return leave();
+            if (!visit || !visit.watching || !visit.checked || visit.pair !== jumpNativePair(row)) sync();
         });
     }
+    // A focus change is only a wakeup. Switching tabs or returning from a
+    // key editor must not count as another Settings open.
     var container = find("SettingsContainer"), body = find("SettingsBody");
-    if (container) container.SetPanelEvent("onmouseover", enter);
-    if (body) body.SetPanelEvent("onfocus", enter);
+    if (container) {
+        container.SetPanelEvent("onmouseover", signal);
+        container.SetPanelEvent("onmouseout", signal);
+    }
+    if (body) body.SetPanelEvent("onfocus", signal);
+    try {
+        panel.SetPanelEvent("ondescendantfocus", signal);
+        panel.SetPanelEvent("ondescendantblur", signal);
+    } catch (_) {}
+    try {
+        // Panel-scoped hint. The pinned client names the event but does
+        // not document its arguments or guarantee delivery to script.
+        $.RegisterEventHandler("CitadelSettingsVisibilityChanged", panel, signal);
+    } catch (_) {}
+
+    return function (state, report) {
+        var visible = shown();
+        if (!visible && (!report || panel.BHasClass("Hidden"))) return;
+        if (!visit) visit = { number: ++count, checked: false };
+        if (visible && !visit.watching) {
+            visit.watching = true;
+            watch(visit, 0);
+        }
+        var open = visit;
+        open.pair = jumpNativePair(row);
+        if (report) {
+            if (!report.length && jumpNativePair(row)) {
+                report.push(read(row.FindChildTraverse("keyboardMainGlyph")) + ",-", "-", "-");
+            }
+            if (report.length) reportJumpRow(row, "hover", state.keys, state.observed);
+        }
+        if (open.checked) return;
+        var cached = root.GetAttributeString(cache, "");
+        if (!visible && (cached || state.keys.some(Boolean))) return;
+        var detected = root.GetAttributeString("amk_jump_detected", "");
+        var edit = root.GetAttributeString("amk_jump_edit", "");
+        var initial = open.pair;
+        function valid() {
+            return visit === open && alive() && (!open.watching || shown()) && !panel.BHasClass("Hidden") &&
+                panel.visible && row.visible && row.enabled && !layer.BHasClass("AMKEditing") &&
+                !root.FindChildTraverse("BindingCommandName") && root.FindChildTraverse("MantleBinder") === row &&
+                root.GetAttributeString(cache, "") === cached &&
+                root.GetAttributeString("amk_jump_detected", "") === detected &&
+                root.GetAttributeString("amk_jump_edit", "") === edit && jumpNativePair(row) === initial;
+        }
+        if (!initial || !valid()) return;
+        open.checked = true;
+        $.Msg("[Jump] J29 open=" + open.number + " entry=" + (report ? "hover" : "settings") +
+            " native=" + initial + " cached=" + state.keys.filter(Boolean).length);
+        open.cancel = queryJump(row, initial, false, valid, function (reason, keys) {
+            if (keys && valid()) {
+                if (bindings(row).observed !== state.observed) reason = "changed";
+                else reason = applyJumpLookup(row, state, keys, detected);
+            }
+            $.Msg("[Jump] J29 open=" + open.number + " discovery=" + reason);
+            return reason;
+        }, !!cached || !!state.observed, open.number > 1);
+    };
+}
+
+// Exclude the Jump row's own extra labels from the conflict scan. The query
+// already removes the native pair. Keep surviving keys in the player's order.
+function applyJumpLookup(row, state, keys, detected) {
+    var used = nativeKeys(row).used;
+    if (keys.some(function (key) { return used[key]; })) return "native-conflict";
+    var saved = root.GetAttributeString(cache, "").split("|");
+    var kept = state.keys.filter(function (key) { return keys.indexOf(key) >= 0; });
+    var values = compact(kept.concat(keys));
+    var imported = values.filter(function (key) {
+        return key && (saved.indexOf(key) < 0 || detected.split("|").indexOf(key) >= 0);
+    });
+    // Apply the same stale-prompt guard as a confirmed edit so a later
+    // hover or popup cannot resurrect the pre-refresh labels.
+    if (state.observed) root.SetAttributeString(beforeSave, state.observed);
+    root.SetAttributeString(cache, values.join("|"));
+    root.SetAttributeString("amk_jump_detected", imported.join("|"));
+    refreshRow(values);
+    reportJumpRow(row, "lookup", values, state.observed);
+    return "found-" + keys.length;
+}
+
+function rememberJumpSave(values) {
+    var detected = root.GetAttributeString("amk_jump_detected", "").split("|");
+    root.SetAttributeString("amk_jump_detected", detected.filter(function (key) {
+        return key && values.indexOf(key) >= 0;
+    }).join("|"));
+}
+
+function excludeJumpNative(row, keys) {
+    if (!row || !row.IsValid()) return keys;
+    var primary = row.BHasClass("hasPrimaryBinding") && read(row.FindChildTraverse("keyboardMainGlyph"));
+    var secondary = row.BHasClass("hasSecondaryBinding") && read(row.FindChildTraverse("keyboardSecondaryGlyph"));
+    return compact(keys.filter(function (key) { return key !== primary && key !== secondary; }));
 }
 
 function jumpNativePair(row) {
@@ -68,53 +189,6 @@ function jumpNativePair(row) {
     return allowed(b) && a !== b ? a + "|" + b : "";
 }
 
-function checkExistingJumpKeys(row, layer, state, report) {
-    if (report && !report.length && jumpNativePair(row)) {
-        report.push(read(row.FindChildTraverse("keyboardMainGlyph")) + ",-", "-", "-");
-    }
-    if (report) {
-        $.Msg("[Jump] J17 hover checked=" + !!row.GetAttributeString("amk_checked", "") +
-            " extras=" + state.keys.filter(Boolean).length);
-        if (report.length) reportJumpRow(row, "hover", state.keys, state.observed);
-    }
-    if (row.GetAttributeString("amk_checked", "") || state.keys.some(Boolean)) return;
-    // A prepared but hidden Settings layout can exist at startup.
-    function pair() {
-        if (!root.IsValid() || !panel.IsValid() || !row.IsValid() || !layer.IsValid() ||
-                (!report && !panel.BHasClass("SettingsPopupVisible")) ||
-                panel.BHasClass("Hidden") || !panel.visible || !row.visible || !row.enabled ||
-                layer.BHasClass("AMKEditing") || root.FindChildTraverse("BindingCommandName") ||
-                root.GetAttributeString(cache, "") || root.FindChildTraverse("MantleBinder") !== row) return "";
-        return jumpNativePair(row);
-    }
-    var initial = pair();
-    if (!initial) return;
-    row.SetAttributeString("amk_checked", "1");
-    $.Msg("[Jump] J28 entry=" + (report ? "hover" : "settings") + " native=" + initial);
-
-    queryJump(row, initial, false, function () { return pair() === initial; }, function (reason, keys) {
-        if (keys && pair() === initial && !bindings(row).keys.some(Boolean)) {
-            var used = nativeKeys().used;
-            if (keys.some(function (key) { return used[key]; })) reason = "native-conflict";
-            else {
-                // Only populate the existing session labels. No bind, unbind
-                // or other change to the player's configuration.
-                var values = compact(keys);
-                root.SetAttributeString("amk_jump_detected", values.join("|"));
-                root.SetAttributeString(cache, values.join("|"));
-                refreshRow(values);
-                reportJumpRow(row, "lookup", values, state.observed);
-                reason = "found-" + keys.length;
-            }
-        }
-        if (reason === "changed" || reason === "discarded") {
-            if (row.IsValid()) row.SetAttributeString("amk_checked", "");
-        }
-        $.Msg("[Jump] J28 discovery=" + reason);
-        return reason;
-    });
-}
-
 // A console key can change externally. Never remove a discovered key using
 // only its cached label. Recheck the mapping and original draft on Confirm.
 function checkJumpRemoval(row, opening, getDraft, confirm, activeDialog, commit) {
@@ -123,20 +197,28 @@ function checkJumpRemoval(row, opening, getDraft, confirm, activeDialog, commit)
     // exact draft the player confirmed, even after a reset and a new edit.
     var draft = getDraft();
     var detected = root.GetAttributeString("amk_jump_detected", "").split("|");
+    var saved = root.GetAttributeString(cache, "").split("|");
     var removing = opening.keys.filter(function (key) {
-        return key && detected.indexOf(key) >= 0 && draft.indexOf(key) < 0;
+        return key && draft.indexOf(key) < 0 && (detected.indexOf(key) >= 0 || saved.indexOf(key) < 0);
     });
     if (!removing.length) return commit();
     var original = draft.join("|");
+    var edit = root.GetAttributeString("amk_jump_edit", "");
     var initial = jumpNativePair(row);
     if (!initial) return;
+    // The native popup is a separate layout. Its own Hidden class does
+    // not tell us that the parent Settings visit has ended.
+    var settings = row;
+    while (settings && !settings.BHasClass("SettingsPopupVisible")) settings = settings.GetParent();
     var id = String(Number(confirm.GetAttributeString("amk_check", "0")) + 1);
     confirm.SetAttributeString("amk_check", id);
     function unchanged() {
         return panel.IsValid() && row.IsValid() && confirm.IsValid() && !panel.BHasClass("Hidden") &&
+            (!settings || (settings.IsValid() && settings.BHasClass("SettingsPopupVisible") && !settings.BHasClass("Hidden"))) &&
             confirm.GetAttributeString("amk_check", "") === id && activeDialog() && confirm.enabled &&
             getDraft() === draft && draft.join("|") === original &&
-            root.IsValid() && root.FindChildTraverse("MantleBinder") === row && jumpNativePair(row) === initial;
+            root.IsValid() && root.GetAttributeString("amk_jump_edit", "") === edit &&
+            root.FindChildTraverse("MantleBinder") === row && jumpNativePair(row) === initial;
     }
     queryJump(row, initial, true, unchanged, function (reason, keys) {
         if (!keys || !unchanged()) return reason;
@@ -146,16 +228,17 @@ function checkJumpRemoval(row, opening, getDraft, confirm, activeDialog, commit)
     });
 }
 
-function queryJump(row, initial, removing, valid, done) {
+function queryJump(row, initial, removing, valid, done, refreshing, brief) {
     var sources = jumpSources(row, initial, keyName);
     var targets = sources.targets;
-    var paths = targets.map(function (p) { return p.id || "panel"; }).join(",") || "-";
+    var initialTargets = targets.length;
     var streams = [];
     var closed = false;
     var malformed = false;
     var token = "AMK_" + Date.now() + "_" + Math.floor(Math.random() * 1000000);
     var phase = 0;
-    var previous = "";
+    var previous = null;
+    var needsLive = removing || refreshing;
     var previousSources = [];
     var events = ["JSConsoleOutput", "PostConsoleText", "AddQueuedConsoleText"];
     // PR 14 saw four queue callbacks but no recognizable reply. Report only
@@ -200,6 +283,9 @@ function queryJump(row, initial, removing, valid, done) {
         streams.forEach(function (s) { try { s.off(); } catch (_) {} });
         sources.clear();
         reason = done(reason, keys);
+        var paths = targets.map(function (p) {
+            try { return p.IsValid() && p.id || "panel"; } catch (_) { return "gone"; }
+        }).join(",") || "-";
         var counts = events.map(function (name) {
             var group = streams.filter(function (s) { return s.name === name; });
             return group.length + "/" + group.reduce(function (n, s) { return n + s.count; }, 0);
@@ -208,7 +294,7 @@ function queryJump(row, initial, removing, valid, done) {
             " queueArgs=" + (shapes.join(",") || "-") + " queueText=" + queueText +
             " queueHits=" + hits.join("/") + " queueParsed=" + parsed.join("/") +
             " readers=" + sources.readers + " queueThis=" + (receivers.join(",") || "-"));
-        sources.report(reason);
+        sources.report(reason, brief);
     }
 
     function bindingLine(line) {
@@ -240,15 +326,17 @@ function queryJump(row, initial, removing, valid, done) {
                     s.collecting = true;
                     s.source = source;
                     s.keys = [];
+                    s.unknown = false;
                     if (queued) parsed[0]++;
                 } else if (s.collecting && line === token + "_END") {
-                    if (s.source !== source) { malformed = true; return; }
+                    if (s.source !== source || (s.unknown && !s.keys.length)) { malformed = true; return; }
                     s.collecting = false;
                     s.result = s.keys.sort().join("|");
                     if (queued) parsed[2]++;
                 } else if (s.collecting) {
                     var match = bindingLine(line);
                     if (!match) {
+                        if (line && !/^>\s*key_findbinding \+in_mantle$/.test(line)) s.unknown = true;
                         if ((binding || /\[Player 0\]|key_findbinding/i.test(line)) &&
                                 !/^>\s*key_findbinding \+in_mantle$/.test(line)) malformed = true;
                         return;
@@ -266,7 +354,10 @@ function queryJump(row, initial, removing, valid, done) {
         function receive() {
             if (closed) return;
             s.count++;
-            if (queued) describe(arguments);
+            if (queued) {
+                describe(arguments);
+                if (phase === 1) sources.inspectQueue();
+            }
             if (s.count > 128 || arguments.length > 16) { malformed = true; return; }
             // On #16 the queue callback had no arguments. Check whether the
             // event delivered a message as its receiver instead. Never walk
@@ -293,8 +384,10 @@ function queryJump(row, initial, removing, valid, done) {
         try {
             var handle;
             if (target) {
+                if (!target.IsValid()) return;
                 if (typeof $.RegisterEventHandler !== "function" || typeof $.UnregisterEventHandler !== "function") return;
                 handle = $.RegisterEventHandler(name, target, receive);
+                if (handle === false || handle === null) return;
                 s.off = function () { $.UnregisterEventHandler(name, target, handle === undefined ? receive : handle); };
             } else {
                 if (typeof $.RegisterForUnhandledEvent !== "function" || typeof $.UnregisterForUnhandledEvent !== "function") return;
@@ -340,7 +433,7 @@ function queryJump(row, initial, removing, valid, done) {
             }
             sources.note(id + "=[" + extra.join(",") + "]");
             replies.push(extra.join("|"));
-            if (!removing || current) ids.push(id);
+            if (!needsLive || current) ids.push(id);
             if (current) live = true;
         }
         if (streams.length) {
@@ -365,17 +458,27 @@ function queryJump(row, initial, removing, valid, done) {
                 if (s.result !== null) reply(s.name + i, s.result ? s.result.split("|") : [], true);
             });
             if (malformed || streams.some(function (s) { return s.collecting; })) return finish("incomplete");
+            // A newly reachable console panel missed the original markers.
+            // Attach after that window and require two *new* complete reads.
+            if (!replies.length && phase === 1 && targets.length > initialTargets) {
+                var oldCount = streams.length;
+                targets.slice(initialTargets).forEach(function (target) {
+                    events.forEach(function (name) { listen(name, target); });
+                });
+                sources.note("newListeners=" + (streams.length - oldCount));
+                if (streams.length > oldCount) return query();
+            }
             if (!replies.length) return finish(streams.length ? "no-reply" : "no-listener");
             if (replies.some(function (r) { return r !== replies[0]; })) return finish("disagreement");
-            if (!replies[0]) return finish("empty");
-            // A cached config or rendered hint can describe yesterday's
-            // bindings. Neither can authorize removing a key on Confirm.
-            if (removing && !live) return finish("no-live-confirmation");
-            if (phase === 2) {
+            if (!replies[0] && !refreshing) return finish("empty");
+            // Replacing known keys (including a manual clear) requires
+            // the same live source twice. Silence never means unbound.
+            if (needsLive && !live) return finish("no-live-confirmation");
+            if (previous !== null) {
                 if (previous !== replies[0] || !ids.some(function (id) {
                     return previousSources.indexOf(id) !== -1;
                 })) return finish("changed");
-                return finish("discarded", previous.split("|"));
+                return finish("discarded", previous ? previous.split("|") : []);
             }
             previous = replies[0];
             previousSources = ids;
@@ -388,4 +491,5 @@ function queryJump(row, initial, removing, valid, done) {
         targets.forEach(function (target) { listen(name, target); });
     });
     query();
+    return function () { finish("closed"); };
 }

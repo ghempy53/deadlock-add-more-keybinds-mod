@@ -41,13 +41,13 @@ The mod only loads its script in the two settings layouts. Two noninteractive Ma
 
 Both named glyphs must match the native pair before any extra keys count. Conflicting extra lists are never combined. In the [PR #13 Windows test](history.md#windows-test-after-pr-13), both prompts supplied only the native pair, leaving the editor dependent on keys confirmed in this session. The [Keybind Map](history.md#windows-test-after-pr-12) also missed the console bindings. Tests that supply additional glyphs simulate how the editor would handle them.
 
-Only confirming a changed extra binding sends a command to the game. The script compares the observed keys again before saving and stops if they changed. It cannot check changes that the game never exposes to Settings.
+Only confirming a changed extra binding sends a bind or unbind command. The script compares the observed keys again before saving and stops if they changed. It cannot check changes that the game never exposes to Settings.
 
 [Modlock](https://paralin.github.io/modlock/reference/cli#game-files) compiles four resources into a single VPK. The build checks an independent list of allowed paths, the script includes, the structure of both decompiled layouts, the JavaScript and the expected CSS selectors. The [launch regression](history.md#windows-test-after-pr-8) shows why package checks also need a Windows launch test.
 
 ## Automatic lookup experiment
 
-`python3 tools/build.py --binding-check` builds **add-more-keybinds-jump-check.vpk** separately. It adds the experimental JavaScript and one inactive Settings snippet. Settings can load hidden. The script checks on initial layout, pointer entry or focus while Settings is visible. Hovering Jump is a fallback. One native key is enough to start the lookup. The script leaves an empty native second slot alone.
+`python3 tools/build.py --binding-check` builds **add-more-keybinds-jump-check.vpk** separately. It adds the experimental JavaScript and one inactive Settings snippet. The script checks Jump each time Settings opens, even if slots 3 and 4 already have labels. Loading the hidden layout at startup sends no query. Hovering Jump is a fallback. One native key is enough to start the lookup. The script leaves an empty native second slot alone.
 
 The check asks for `key_findbinding +in_mantle` between unique echo markers. It tries the Panorama `JSConsoleOutput` event and existing console panels reachable from Settings, in addition to the two unhandled events tried in PR #7. It never loads a script in the console, opens F7 or reads console history.
 
@@ -62,13 +62,23 @@ The [Windows test after PR #16](history.md#windows-test-after-pr-16) printed two
 
 All complete sources must agree, and the same source must return the same supported keys twice. A native conflict, changed pair or open editor prevents automatic population. File and hint data can be stale. Removing an automatically detected key requires two matching live command replies from a common source on Confirm. Without live verification the edit stays open and no commands change bindings.
 
+### Checking a Settings refresh in J29
+
+1. Open **Settings → Keybinds → Movement** with F7 closed. Keep the pointer off Jump, wait two seconds and read the keys.
+2. Close Settings completely, wait a second, then reopen it and compare the same row after two seconds. Leave all keys untouched.
+3. For diagnostics, open F7 and look for `[Jump] J29`. Each opening should have its own `entry=settings` and `discovery` result. `entry=hover` identifies the fallback. A reused panel increments `open` on each visit.
+
+The [PR #28 test](history.md#windows-test-after-pr-28) showed that F7 can print both assignments while Settings receives no text. On the first queue notification, J29 checks whether the callback can reach a console panel that was unavailable on entry. If `newTargets` is positive and a listener attaches after an unanswered query, it gets up to two fresh attempts. The notification count alone says nothing about which keys are assigned.
+
+`found-2` means both extra keys were verified and displayed. `no-reply` leaves existing keys alone. Replacing cached keys requires two matching live responses from the same source. A pair of complete, empty responses can clear stale labels. Closing Settings or opening the editor invalidates the pending result. None of these checks writes a binding. Automatic detection still needs Windows verification.
+
 ### Reading a J17 log
 
 Hover Jump once with F7 closed, wait two seconds and open F7. The game prints the engine assignments between unique `AMK_` markers. No console input or saved change is required. In the [Windows test after PR #17](history.md#windows-test-after-pr-17), the player saw both assignments in F7 and neither reached Settings. Successful reader tests are simulations.
 
 | Log line | Evidence |
 | --- | --- |
-| `[Jump] J17 start` and `hover` | Discovery or removal check, original pair and number of known extras on hover |
+| `[Jump] J17 start` | Discovery or removal check and original key pair |
 | `[Jump] Lookup` | Listener and callback counts, argument and receiver types, text counts and recognized frame boundaries |
 | `[Jump] J17 targets` and `api` | Reachable console panel scopes and candidate method names on Settings, the binder, keyboard and game APIs. Discovery never calls unknown methods. |
 | `[Jump] J17 pass` | Command return type, localized and rendered hint results, unassigned controls, available binding tables and each complete reply |
