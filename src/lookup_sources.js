@@ -1,8 +1,8 @@
 // Experimental VPK only. Keep these reads independent of console delivery.
 // A missing API, a translated sentence and an unexpanded token are all unknown.
-function jumpSources(row, initial, keyName) {
+function jumpSources(row, initial, keyName, removing) {
     var pair = initial.split("|");
-    var host, labels, notes;
+    var host, labels, notes, readReply;
     var reports = [];
     var formats = [];
     var targetPaths = [];
@@ -116,6 +116,7 @@ function jumpSources(row, initial, keyName) {
     }
 
     function clear() {
+        readReply = null;
         if (host) {
             try { if (host.IsValid()) host.DeleteAsync(0); } catch (_) {}
         }
@@ -143,6 +144,7 @@ function jumpSources(row, initial, keyName) {
                     host.visible = true;
                 } catch (_) { notes.push("host=collapsed"); }
             }
+            if (!removing) readReply = requestJumpConfig(host, pair, function (owner) { return owner === host; });
             function add(name, text, localize) {
                 try {
                     var label = $.CreatePanel("Label", host, "AMK_" + name);
@@ -195,25 +197,29 @@ function jumpSources(row, initial, keyName) {
         } catch (_) { notes.push("hints=unavailable"); clear(); }
     }
 
-    function config(path, name, reply) {
+    function config(map, name, reply) {
         try {
-            var map = bindingTable(path);
             if (!map) {
                 notes.push(name + "=no-map");
                 return;
             }
-            var keys = [];
+            var keys = [], seen = Object.create(null);
             var invalid = Object.keys(map).some(function (raw) {
                 var d = Object.getOwnPropertyDescriptor(map, raw);
                 if (!d || typeof d.value !== "string") return true;
-                if (d.value.toLowerCase() !== "+in_mantle") return /\+in_mantle/i.test(d.value);
                 var key = keyName(raw);
-                if (!key || keys.indexOf(key) !== -1) return true;
+                if (key && (seen[key] || /^scancode0/i.test(raw))) return true;
+                if (key) seen[key] = true;
+                if (d.value.trim().toLowerCase() !== "+in_mantle") return /\+in_mantle/i.test(d.value);
+                if (!key) return true;
                 keys.push(key);
                 return false;
             });
-            if (invalid) return notes.push(name + "=unsupported");
-            reply(name, keys, false);
+            if (invalid) {
+                notes.push(name + "=unsupported");
+                return reply(name, null);
+            }
+            reply(name, keys, false, true);
         } catch (_) { notes.push(name + "=error"); }
     }
 
@@ -331,17 +337,27 @@ function jumpSources(row, initial, keyName) {
             }
             reply(name, keys, false);
         });
-        if (typeof $.LoadKeyValuesFile === "function") {
-            config("cfg/user_keys.vcfg", "user", reply);
-            config("cfg/user_keys_0_slot0.vcfg", "slot", reply);
-        } else notes.push("config=unavailable");
+        var status = "unavailable", parts = "";
+        var count = visitJumpTables(function (map, name, malformed) {
+            if (malformed) {
+                notes.push(name + "=schema");
+                return reply(name, null);
+            }
+            config(map, name, reply);
+        });
+        if (!count) notes.push("config=unavailable");
+        try {
+            if (readReply) status = readReply(reply, function (detail) { parts = detail; });
+        } catch (_) { status = "unreadable"; }
+        if (/^(?:ambiguous|disagreement|schema|invalid)$/.test(status)) reply("vcfg", null);
+        formats.push("[Jump] J30 " + notes[0] + " jsReaders=" + count + " bridge=" + status + parts);
         clear();
     }
 
     function report(reason, brief) {
         clear();
         formats.forEach(function (line) {
-            if (!brief || line.indexOf("[Jump] J29 ") === 0) $.Msg(line);
+            if (!brief || /^\[Jump\] J(29|30) /.test(line)) $.Msg(line);
         });
         if (brief) return;
         $.Msg("[Jump] J17 targets=" + (targetPaths.join(",") || "-") + " native=" + initial);

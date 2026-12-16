@@ -25,6 +25,7 @@ POPUPS = "panorama/layout/popups"
 CLI = os.environ.get("MODLOCK") or shutil.which("modlock") or str(ROOT / ".tools" / "modlock")
 SCRIPT = "panorama/scripts/extra_jump"
 STYLE = "panorama/styles/extra_jump"
+CLIENT_READER = "scripts/vscripts/game/gameinit.lua"
 
 
 def run(*args):
@@ -64,7 +65,8 @@ def patch(name, binding_check=False):
         if binding_check:
             # Dormant until the experimental Settings lookup creates its
             # temporary host. Use the same inline format as the shipped HUD.
-            probe = (SOURCE / "binding-check.xml").read_text(encoding="utf-8")
+            probe = "\n".join((SOURCE / name).read_text(encoding="utf-8")
+                              for name in ("binding-check.xml", "vcfg-check.xml"))
             xml = insert_after(xml, "<snippets>", probe)
         marker = '<CitadelSettingsKeyBinder id="MantleBinder" bind="Mantle" />'
         row = string.Template((SOURCE / "jump-row.xml").read_text(encoding="utf-8"))
@@ -135,8 +137,20 @@ def script_source(binding_check=False):
     if binding_check:
         # The normal script stays byte-identical. In the experiment, share
         # the lookup between the row and both editors' existing Confirm path.
+        # Feed every exposed saved map into the original owner checks too.
+        for old, new in [
+            ('function bindingTable(path) {\n        var data = $.LoadKeyValuesFile(path);',
+             'function bindingTable(data) {'),
+            ('        if (typeof $.LoadKeyValuesFile !== "function") return;\n'
+             '        ["cfg/user_keys.vcfg", "cfg/user_keys_0_slot0.vcfg"].forEach(function (path) {\n'
+             '            try {\n                var map = bindingTable(path);',
+             '        visitJumpTables(function (map) {\n            try {'),
+        ]:
+            if code.count(old) != 1:
+                raise ValueError("Expected a single saved binding reader")
+            code = code.replace(old, new)
         check = "\n".join((SOURCE / name).read_text(encoding="utf-8")
-                          for name in ("lookup_sources.js", "binding_check.js"))
+                          for name in ("vcfg_reader.js", "lookup_sources.js", "binding_check.js"))
         code = insert_after(code, "    var slots = [3, 4];", textwrap.indent(check, " " * 4))
         code = insert_after(code, "        var syncHighlight = keyHover(row, true);",
                             "        var refreshJump = watchJumpSettings(row, layer, sync);")
@@ -162,7 +176,7 @@ def script_source(binding_check=False):
     return code.encode()
 
 
-def verify(archive, expected, code):
+def verify(archive, expected, code, binding_check=False):
     def decompile(path):
         return run("panorama", "decompile", "--archive", archive, path)
 
@@ -177,8 +191,15 @@ def verify(archive, expected, code):
         "panorama/scripts/extra_jump.vjs_c",
         "panorama/styles/extra_jump.vcss_c",
     ]
+    if binding_check:
+        files.append("scripts/vscripts/game/gameinit.lua")
     if sorted(entries) != sorted(files):
         raise ValueError(f"Unexpected package contents: {entries}")
+    if binding_check:
+        with tempfile.TemporaryDirectory(dir=BUILD) as folder:
+            run("vpk", "unpack", archive, folder, CLIENT_READER)
+            if (Path(folder) / CLIENT_READER).read_bytes() != (SOURCE / "jump_reader.lua").read_bytes():
+                raise ValueError("Client reader changed during packaging")
     for name, xml in expected.items():
         layout = ET.fromstring(decompile(f"{POPUPS}/{name}.vxml_c"))
         if [item.get("src") for item in layout.findall(".//scripts/include")] != [f"s2r://{SCRIPT}.vjs"]:
@@ -234,7 +255,17 @@ def main():
             target.write_bytes(code if path == SCRIPT + ".js" else (SOURCE / target.name).read_bytes())
         archive = Path(tmp) / dest.name
         run("panorama", "compile", "-o", archive, stage)
-        verify(archive, layouts, code)
+        if args.binding_check:
+            # The pinned game.gameinit module is empty. Keep core init,
+            # the console layout and the standard package untouched.
+            payload = Path(tmp) / "payload"
+            run("vpk", "unpack", archive, payload)
+            hook = payload / CLIENT_READER
+            hook.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(SOURCE / "jump_reader.lua", hook)
+            archive = Path(tmp) / "check.vpk"
+            run("vpk", "pack", payload, archive)
+        verify(archive, layouts, code, args.binding_check)
         archive.replace(dest)
         print(hashlib.sha256(dest.read_bytes()).hexdigest(), dest.name)
 
