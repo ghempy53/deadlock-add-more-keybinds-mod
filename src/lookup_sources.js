@@ -64,7 +64,8 @@ function jumpSources(row, initial, keyName) {
             targetPaths.push(path);
         } catch (_) {}
     }
-    ["EngineConsole", "ConsoleLog", "ConsoleText"].forEach(function (id) {
+    var consoleIds = ["EngineConsole", "ConsoleLog", "ConsoleText"];
+    consoleIds.forEach(function (id) {
         target("tree." + id, function () { return root.FindChildTraverse(id); });
         if (typeof $.FindChildInContext === "function") {
             target("context." + id, function () { return $.FindChildInContext("#" + id); });
@@ -77,6 +78,42 @@ function jumpSources(row, initial, keyName) {
         }
     });
     target("class", function () { return root.FindChildrenWithClassTraverse("ConsolePanel")[0]; });
+
+    // The queue notifications on Windows have no payload. The event may
+    // nevertheless run in a different layout, or after a panel was created.
+    // Check just once, without accessing console history or launching F7.
+    var queueContext = "none";
+    function inspectQueue() {
+        if (queueContext !== "none") return;
+        queueContext = "unavailable";
+        var before = consoleTargets.length;
+        try {
+            var context = $.GetContextPanel();
+            if (context && context.IsValid()) {
+                queueContext = context === panel ? "settings" : context === root ? "root" : "other";
+                var top = context;
+                for (var i = 0; i < 12; i++) {
+                    var parent = top.GetParent();
+                    if (!parent || parent === top) break;
+                    top = parent;
+                }
+                consoleIds.forEach(function (id) {
+                    target("queue." + id, function () {
+                        return top.id === id ? top : top.FindChildTraverse(id);
+                    });
+                });
+                target("queue.class", function () {
+                    return top.BHasClass("ConsolePanel") ? top : top.FindChildrenWithClassTraverse("ConsolePanel")[0];
+                });
+            }
+        } catch (_) {}
+        if (typeof $.FindChildInContext === "function") {
+            consoleIds.forEach(function (id) {
+                target("queue.context." + id, function () { return $.FindChildInContext("#" + id); });
+            });
+        }
+        formats.push("[Jump] J29 queueContext=" + queueContext + " newTargets=" + (consoleTargets.length - before));
+    }
 
     function clear() {
         if (host) {
@@ -301,15 +338,18 @@ function jumpSources(row, initial, keyName) {
         clear();
     }
 
-    function report(reason) {
+    function report(reason, brief) {
         clear();
-        formats.forEach(function (line) { $.Msg(line); });
+        formats.forEach(function (line) {
+            if (!brief || line.indexOf("[Jump] J29 ") === 0) $.Msg(line);
+        });
+        if (brief) return;
         $.Msg("[Jump] J17 targets=" + (targetPaths.join(",") || "-") + " native=" + initial);
         surface.forEach(function (line) { $.Msg("[Jump] J17 api " + line); });
         reports.forEach(function (line) { $.Msg("[Jump] J17 " + line.join(" ")); });
         $.Msg("[Jump] J17 done=" + reason + " passes=" + reports.length);
     }
-    return { targets: consoleTargets, readers: readers.slice(0, 12).join(",") || "-",
+    return { targets: consoleTargets, inspectQueue: inspectQueue, readers: readers.slice(0, 12).join(",") || "-",
         begin: begin, sample: sample, report: report, clear: clear,
         note: function (text) { notes.push(text); } };
 }

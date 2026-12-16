@@ -174,6 +174,12 @@ Dash highlighted only the pointed key. Clicking its mouse key opened the origina
 
 Before any edits, Jump showed only Space and J in both the row and the dialog. The supplied `dump_panorama_events` list had no entries for `JSConsoleOutput`, `PostConsoleText`, `AddQueuedConsoleText` or `JSConsoleText`. That list describes documented events. Earlier Windows tests did receive empty queue callbacks.
 
+## Windows test after PR #28
+
+Jump still showed only Space and J. The player confirmed I and L each made the hero jump and both were bound to `+in_mantle`. The log recorded `J28 entry=settings native=space|j` before the first Jump hover. F7 printed I and L between the lookup markers.
+
+Settings received four queue notifications with no arguments. The dispatch returned a boolean. No console text, console panel or saved binding reader was available to the script. The native controls rendered Space and J. Six command formats returned empty results like their unassigned controls, and both percent formats stayed literal. The lookup ended with `no-reply`.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).
