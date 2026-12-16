@@ -1,9 +1,9 @@
 -- Lua 5.1. Exercise the client entry point with in-memory files and an
 -- isolated command registry. No game installation or player data needed.
-local command, variable = "amk_jump_read_v31", "amk_jump_reply_v31"
+local command, variable = "amk_jump_read_v32", "amk_jump_reply_v32"
 local slotPath, userPath = "cfg/user_keys_0_slot0.vcfg", "cfg/user_keys.vcfg"
 local jump = "+in_mantle"
-local marker = "amk_jump_status_v31"
+local marker = "amk_jump_status_v32"
 local defaultPath = "cfg/user_keys_default.vcfg"
 local function equal(actual, expected, context)
     assert(actual == expected, (context or "value") .. " expected " .. tostring(expected) ..
@@ -29,10 +29,13 @@ local function loadReader(options)
     function Convars:GetInt(name) return tonumber(m.values[name]) end
     function Convars:RegisterConvar(name, value, help, flags)
         table.insert(m.registrations, {name, value, flags})
-        if not o.rejectVariable then m.values[name] = value end
+        if (o.rejectVariable and name == variable) or (o.rejectMarker and name == marker) then return end
+        m.values[name] = value
     end
     function Convars:RegisterCommand(name, callback, help, flags)
         table.insert(m.registrations, {name, callback, flags})
+        if o.throwCommand then error("private registration failure") end
+        if o.rejectCommand then return false end
         m.callback = callback
     end
     function Convars:SetInt(name, value)
@@ -42,14 +45,14 @@ local function loadReader(options)
     if o.missing then _G[o.missing] = nil end
     if o.missingMethod then Convars[o.missingMethod] = nil end
     dofile("src/jump_boot.lua")
-    equal(table.remove(m.messages, 1), "[Jump] J31 lua=core-entry\n")
+    equal(table.remove(m.messages, 1), "[Jump] J32 lua=core-entry\n")
     equal(#m.registrations, 0, "early registration")
     dofile("src/jump_reader.lua")
-    equal(table.remove(m.messages, 1), "[Jump] J31 lua=game-entry\n")
+    equal(table.remove(m.messages, 1), "[Jump] J32 lua=game-entry\n")
     equal(#m.paths, 0, "startup reads")
     equal(#m.writes, 0, "startup writes")
     function m:log(status)
-        equal(table.remove(self.messages, 1), "[Jump] J31 lua=" .. status .. "\n", "status")
+        equal(table.remove(self.messages, 1), "[Jump] J32 lua=" .. status .. "\n", "status")
         equal(#self.messages, 0, "unexpected output")
     end
     return m
@@ -59,16 +62,16 @@ local function client(options)
     local m = loadReader(options)
     m:log("ready")
     equal(#m.registrations, 3)
-    equal(m.registrations[1][1], marker)
-    equal(m.registrations[1][2], "capable")
-    equal(m.registrations[1][3], 0, "status flags")
-    local reply, request = m.registrations[2], m.registrations[3]
+    local reply, request, gate = unpack(m.registrations)
     equal(reply[1], variable)
     equal(reply[2], "0")
     equal(reply[3], 0, "reply flags")
     equal(request[1], command)
     equal(type(request[2]), "function")
     equal(request[3], 0, "command flags")
+    equal(gate[1], marker, "last registration")
+    equal(gate[2], "1731")
+    equal(gate[3], 0, "status flags")
     return m
 end
 
@@ -163,7 +166,7 @@ check(m, original, flat({f11 = jump}), 4, "match", "unsupported")
 -- GetStr only models registered variables, not command-only collisions.
 local callback, lastReply = m.callback, m.values[variable]
 dofile("src/jump_reader.lua")
-equal(table.remove(m.messages, 1), "[Jump] J31 lua=game-entry\n")
+equal(table.remove(m.messages, 1), "[Jump] J32 lua=game-entry\n")
 m:log("occupied")
 equal(#m.registrations, 3, "duplicate load registrations")
 equal(m.callback, callback)
@@ -195,19 +198,34 @@ for _, case in ipairs({
     if case[2] then idle:log(case[2]) else equal(#idle.messages, 0) end
 end
 for _, case in ipairs({
-    {{missing = "LoadKeyValues"}, "no-reader"}, {{missingMethod = "GetInt"}, "no-integers"},
-    {{missingMethod = "SetInt"}, "no-integers"}, {{missingMethod = "RegisterCommand"}, "no-command"}
+    {{missing = "LoadKeyValues"}, "no-reader", "1732"}, {{missingMethod = "GetInt"}, "no-integers", "1734"},
+    {{missingMethod = "SetInt"}, "no-integers", "1734"}, {{missingMethod = "RegisterCommand"}, "no-command", "1733"}
 }) do
     local partial = loadReader(case[1])
     partial:log(case[2])
     equal(#partial.registrations, 1, "only status")
-    equal(partial.values[marker], case[2])
+    equal(partial.values[marker], case[3])
     equal(partial.callback, nil)
 end
 local failed = loadReader({rejectVariable = true})
 failed:log("no-variable")
 equal(#failed.registrations, 2)
+equal(failed.values[marker], "1735")
 equal(failed.callback, nil)
+local rejected = loadReader({rejectCommand = true})
+rejected:log("no-command")
+equal(rejected.values[marker], "1733")
+equal(rejected.callback, nil)
+local aborted = loadReader({throwCommand = true})
+aborted:log("setup-failed")
+equal(aborted.values[marker], nil)
+local unavailable = loadReader({rejectMarker = true})
+unavailable:log("no-status")
+equal(unavailable.values[marker], nil)
+unavailable.callback(command, "1", "37", "0")
+unavailable:log("invalid-request")
+equal(#unavailable.paths, 0)
+equal(#unavailable.writes, 0)
 local denied = client({rejectWrite = true})
 denied.callback(command, "1", "37", "0")
 denied:log("write-failed slot=missing user=missing default=missing")
@@ -220,6 +238,6 @@ pcall = nil
 dofile("src/jump_boot.lua")
 dofile("src/jump_reader.lua")
 print, pcall = originalPrint, originalPcall
-equal(table.concat(messages), "[Jump] J31 lua=core-entry\n[Jump] J31 lua=game-entry\n[Jump] J31 lua=no-pcall\n")
+equal(table.concat(messages), "[Jump] J32 lua=core-entry\n[Jump] J32 lua=game-entry\n[Jump] J32 lua=no-pcall\n")
 equal(#denied.registrations, 3)
 print("Jump client reader tests passed")

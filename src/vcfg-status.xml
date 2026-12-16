@@ -1,0 +1,8 @@
+<snippet name="AMKClientState">
+    <Panel hittest="false" hittestchildren="false" acceptsfocus="false"
+        style="ignore-parent-flow: true; opacity: 0;">
+        <CitadelSettingsSlider id="AMKJumpStatus" convar="amk_jump_status_v32"
+            min="0" max="2047" snap="1" percentage="false" displayprecision="0" textentry="true"
+            hittest="false" hittestchildren="false" acceptsfocus="false" />
+    </Panel>
+</snippet>

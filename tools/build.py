@@ -75,7 +75,7 @@ def patch(name, binding_check=False):
             # Dormant until the experimental Settings lookup creates its
             # temporary host. Use the same inline format as the shipped HUD.
             probe = "\n".join((SOURCE / name).read_text(encoding="utf-8")
-                              for name in ("binding-check.xml", "vcfg-check.xml"))
+                              for name in ("binding-check.xml", "vcfg-status.xml", "vcfg-check.xml"))
             xml = insert_after(xml, "<snippets>", probe)
         marker = '<CitadelSettingsKeyBinder id="MantleBinder" bind="Mantle" />'
         row = string.Template((SOURCE / "jump-row.xml").read_text(encoding="utf-8"))
@@ -155,13 +155,14 @@ def script_source(binding_check=False):
             ('        if (typeof $.LoadKeyValuesFile !== "function") return;\n'
              '        ["cfg/user_keys.vcfg", "cfg/user_keys_0_slot0.vcfg"].forEach(function (path) {\n'
              '            try {\n                var map = bindingTable(path);',
-             '        visitJumpTables(function (map) {\n            try {'),
+             '        visitJumpOwners(keys, function (map) {\n            try {'),
         ]:
             if code.count(old) != 1:
                 raise ValueError("Expected a single saved binding reader")
             code = code.replace(old, new)
         check = "\n".join((SOURCE / name).read_text(encoding="utf-8")
-                          for name in ("vcfg_reader.js", "indexed_jump.js", "lookup_sources.js", "binding_check.js"))
+                          for name in ("vcfg_reader.js", "indexed_jump.js", "binding_sources.js",
+                                       "lookup_sources.js", "binding_check.js"))
         code = insert_after(code, "    var slots = [3, 4];", textwrap.indent(check, " " * 4))
         code = insert_after(code, "        var syncHighlight = keyHover(row, true);",
                             "        var refreshJump = watchJumpSettings(row, layer, sync);")

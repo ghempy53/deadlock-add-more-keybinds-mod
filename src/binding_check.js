@@ -235,7 +235,7 @@ function checkJumpRemoval(row, opening, getDraft, confirm, activeDialog, commit)
 }
 
 function queryJump(row, initial, removing, valid, done, refreshing, brief, snapshot) {
-    var sources = jumpSources(row, initial, keyName, removing);
+    var sources = jumpSources(row, initial, keyName, removing, valid);
     var targets = sources.targets;
     var initialTargets = targets.length;
     var streams = [];
