@@ -47,7 +47,9 @@ Only confirming a changed extra binding sends a command to the game. The script 
 
 ## Automatic lookup experiment
 
-`python3 tools/build.py --binding-check` builds **add-more-keybinds-jump-check.vpk** separately. It adds the experimental JavaScript and one inactive Settings snippet. The stock Settings layout starts hidden. The check waits for `SettingsPopupVisible` or a Jump hover, then asks for `key_findbinding +in_mantle` between unique echo markers. It tries the Panorama `JSConsoleOutput` event and existing console panels reachable from Settings, in addition to the two unhandled events tried in PR #7. It never loads a script in the console, opens F7 or reads console history.
+`python3 tools/build.py --binding-check` builds **add-more-keybinds-jump-check.vpk** separately. It adds the experimental JavaScript and one inactive Settings snippet. Settings can load hidden. The script checks on initial layout, pointer entry or focus while Settings is visible. Hovering Jump is a fallback. One native key is enough to start the lookup. The script leaves an empty native second slot alone.
+
+The check asks for `key_findbinding +in_mantle` between unique echo markers. It tries the Panorama `JSConsoleOutput` event and existing console panels reachable from Settings, in addition to the two unhandled events tried in PR #7. It never loads a script in the console, opens F7 or reads console history.
 
 Each read has a 400 ms response window. Only two matching, complete replies can seed the existing extra fields. Opening an editor mid-query prevents changes to the draft. Removing a discovered binding requires a fresh check on Confirm. The Jump query cannot identify other commands. The saved table check above runs separately.
 
@@ -78,9 +80,18 @@ On a fresh launch, hover Jump for two seconds before editing. Keep the `[Jump] J
 
 - `hover`, `lookup` and `confirm` distinguish first hover, successful lookup and a player save. Each reports extra prompt keys, the session cache, previous lookup results and displayed extras. A cached label alone cannot prove a current console binding.
 - `widthsPx` reports four keycap widths in slot order after layout, the UI scale and whether the mod can find and style each native custom keycap by class. A dash means absent and a question mark means unmeasured.
-- `format=direct`, `local` and `xml` compare plain label assignment, localization and a temporary compiled label. Each tries the known Mantle action, the console command and an unassigned control. If even the known action remains literal, that route has not demonstrated binding expansion. The script prints these lines after closing its listeners so it can exclude its own output from the event counts. The localized and XML observations are diagnostic only. They cannot populate or remove keys.
+- `format=direct`, `local` and `xml` compare plain label assignment, localization and a temporary compiled label. Each tries the known Mantle action, the console command and an unassigned control. If even the known action remains literal, that route has not demonstrated binding expansion. The script prints these lines after closing its listeners so it can exclude its own output from the event counts.
 
-Only the experimental package runs the lookup. The two builds share the same editing behavior, Bind Hotkey layout and stylesheet. Keep raw logs and player identifiers out of commits.
+### Reading the J28 lines
+
+On a fresh launch open Settings → Keybinds → Movement. Leave the pointer off Jump for two seconds, read the row, then click Space and compare the four fields. Cancel without typing. The [PR #27 check](history.md#windows-test-after-pr-27) showed only Space and J. A manual save can mask a failed lookup.
+
+- `[Jump] J28 entry` identifies whether the check started in Settings or on Jump hover.
+- `promptCommand` and `promptBare` request keyboard glyphs directly from temporary [CitadelBinding controls](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/citadel_ui_binding.xml) for `+in_mantle` and `in_mantle`. The `xml` and `local` checks compare the same spellings through compiled and localized labels. `localPercent` and `localBracket` pass percent tokens through localization before rendering.
+- Each new route must reproduce the current native Mantle glyphs and leave an invented command empty or literal. `candidate` still needs a second matching read and the normal conflict checks. A prompt alone cannot authorize removing an existing key.
+- `[Jump] J28 discovery=found-2` means Settings populated both extra labels. `no-reply` means no reader produced a usable answer. The tests simulate each renderer. Whether Deadlock exposes console assignments through any of them still needs Windows verification.
+
+Only the experimental package runs the lookup. Both builds use the same Bind Hotkey layout and stylesheet. Keep raw logs and player identifiers out of commits.
 
 ## After a game update
 

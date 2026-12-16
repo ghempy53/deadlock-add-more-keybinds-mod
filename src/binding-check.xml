@@ -3,5 +3,12 @@
         <Label id="AMKXmlNative" html="true" text="{g:citadel_binding:&apos;Mantle&apos;}" />
         <Label id="AMKXmlCommand" html="true" text="{g:citadel_binding:&apos;+in_mantle&apos;}" />
         <Label id="AMKXmlControl" html="true" text="{g:citadel_binding:&apos;+amk_unassigned_control&apos;}" />
+        <Label id="AMKXmlBare" html="true" text="{g:citadel_binding:&apos;in_mantle&apos;}" />
+        <Label id="AMKXmlBareControl" html="true" text="{g:citadel_binding:&apos;in_amk_unassigned_control&apos;}" />
+        <CitadelBinding id="AMKPromptNative" action="Mantle" show_single_bind="false" />
+        <CitadelBinding id="AMKPromptCommand" action="+in_mantle" show_single_bind="false" />
+        <CitadelBinding id="AMKPromptControl" action="+amk_unassigned_control" show_single_bind="false" />
+        <CitadelBinding id="AMKPromptBare" action="in_mantle" show_single_bind="false" />
+        <CitadelBinding id="AMKPromptBareControl" action="in_amk_unassigned_control" show_single_bind="false" />
     </Panel>
 </snippet>

@@ -30,29 +30,67 @@ function reportJumpRow(row, phase, keys, observed) {
     });
 }
 
+// Settings is often built hidden well before the player opens it. These two
+// stock panels have no hover/focus handlers in the pinned layout. Leave all
+// navigation, tooltips and binder handlers alone. No polling while hidden.
+function watchJumpSettings(row, layer, sync) {
+    var pending = false;
+    var secondary;
+    function enter() {
+        if (pending || !row.IsValid() || !root.IsValid()) return;
+        if (secondary === row.BHasClass("hasSecondaryBinding") &&
+                (row.GetAttributeString("amk_checked", "") || root.GetAttributeString(cache, ""))) return;
+        pending = true;
+        $.Schedule(0.05, function () {
+            pending = false;
+            if (!panel.IsValid() || !root.IsValid() || !row.IsValid() || !layer.IsValid() ||
+                    !panel.BHasClass("SettingsPopupVisible") || panel.BHasClass("Hidden") ||
+                    layer.BHasClass("AMKEditing")) return;
+            // Move the extra keys under the visible native key before a
+            // lookup. The secondary binding may have loaded since startup.
+            secondary = row.BHasClass("hasSecondaryBinding");
+            sync();
+        });
+    }
+    var container = find("SettingsContainer"), body = find("SettingsBody");
+    if (container) container.SetPanelEvent("onmouseover", enter);
+    if (body) body.SetPanelEvent("onfocus", enter);
+}
+
+function jumpNativePair(row) {
+    if (!row || !row.IsValid() || !row.BHasClass("hasPrimaryBinding")) return "";
+    var a = read(row.FindChildTraverse("keyboardMainGlyph"));
+    if (!allowed(a)) return "";
+    // Leave an unassigned slot empty even if its old glyph still exists.
+    // Wait if an assigned key's glyph hasn't loaded.
+    if (!row.BHasClass("hasSecondaryBinding")) return a + "|";
+    var b = read(row.FindChildTraverse("keyboardSecondaryGlyph"));
+    return allowed(b) && a !== b ? a + "|" + b : "";
+}
+
 function checkExistingJumpKeys(row, layer, state, report) {
+    if (report && !report.length && jumpNativePair(row)) {
+        report.push(read(row.FindChildTraverse("keyboardMainGlyph")) + ",-", "-", "-");
+    }
     if (report) {
         $.Msg("[Jump] J17 hover checked=" + !!row.GetAttributeString("amk_checked", "") +
             " extras=" + state.keys.filter(Boolean).length);
         if (report.length) reportJumpRow(row, "hover", state.keys, state.observed);
     }
     if (row.GetAttributeString("amk_checked", "") || state.keys.some(Boolean)) return;
-    // A prepared but hidden Settings layout can exist at startup. Only query
-    // once the row is on screen or the player has actually hovered it.
-    if (!report && !panel.BHasClass("SettingsPopupVisible")) return;
+    // A prepared but hidden Settings layout can exist at startup.
     function pair() {
         if (!root.IsValid() || !panel.IsValid() || !row.IsValid() || !layer.IsValid() ||
+                (!report && !panel.BHasClass("SettingsPopupVisible")) ||
                 panel.BHasClass("Hidden") || !panel.visible || !row.visible || !row.enabled ||
                 layer.BHasClass("AMKEditing") || root.FindChildTraverse("BindingCommandName") ||
-                root.GetAttributeString(cache, "") || root.FindChildTraverse("MantleBinder") !== row ||
-                !row.BHasClass("hasPrimaryBinding") || !row.BHasClass("hasSecondaryBinding")) return "";
-        var a = read(row.FindChildTraverse("keyboardMainGlyph"));
-        var b = read(row.FindChildTraverse("keyboardSecondaryGlyph"));
-        return allowed(a) && allowed(b) && a !== b ? a + "|" + b : "";
+                root.GetAttributeString(cache, "") || root.FindChildTraverse("MantleBinder") !== row) return "";
+        return jumpNativePair(row);
     }
     var initial = pair();
     if (!initial) return;
     row.SetAttributeString("amk_checked", "1");
+    $.Msg("[Jump] J28 entry=" + (report ? "hover" : "settings") + " native=" + initial);
 
     queryJump(row, initial, false, function () { return pair() === initial; }, function (reason, keys) {
         if (keys && pair() === initial && !bindings(row).keys.some(Boolean)) {
@@ -72,6 +110,7 @@ function checkExistingJumpKeys(row, layer, state, report) {
         if (reason === "changed" || reason === "discarded") {
             if (row.IsValid()) row.SetAttributeString("amk_checked", "");
         }
+        $.Msg("[Jump] J28 discovery=" + reason);
         return reason;
     });
 }
@@ -89,18 +128,17 @@ function checkJumpRemoval(row, opening, getDraft, confirm, activeDialog, commit)
     });
     if (!removing.length) return commit();
     var original = draft.join("|");
-    var main = read(row.FindChildTraverse("keyboardMainGlyph"));
-    var alt = read(row.FindChildTraverse("keyboardSecondaryGlyph"));
+    var initial = jumpNativePair(row);
+    if (!initial) return;
     var id = String(Number(confirm.GetAttributeString("amk_check", "0")) + 1);
     confirm.SetAttributeString("amk_check", id);
     function unchanged() {
         return panel.IsValid() && row.IsValid() && confirm.IsValid() && !panel.BHasClass("Hidden") &&
             confirm.GetAttributeString("amk_check", "") === id && activeDialog() && confirm.enabled &&
             getDraft() === draft && draft.join("|") === original &&
-            main === read(row.FindChildTraverse("keyboardMainGlyph")) &&
-            alt === read(row.FindChildTraverse("keyboardSecondaryGlyph"));
+            root.IsValid() && root.FindChildTraverse("MantleBinder") === row && jumpNativePair(row) === initial;
     }
-    queryJump(row, main + "|" + alt, true, unchanged, function (reason, keys) {
+    queryJump(row, initial, true, unchanged, function (reason, keys) {
         if (!keys || !unchanged()) return reason;
         if (keys.join("|") !== opening.keys.filter(Boolean).sort().join("|")) return "changed";
         commit();
