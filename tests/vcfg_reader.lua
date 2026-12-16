@@ -1,8 +1,10 @@
 -- Lua 5.1. Exercise the client entry point with in-memory files and an
 -- isolated command registry. No game installation or player data needed.
-local command, variable = "amk_jump_read_v30", "amk_jump_reply_v30"
+local command, variable = "amk_jump_read_v31", "amk_jump_reply_v31"
 local slotPath, userPath = "cfg/user_keys_0_slot0.vcfg", "cfg/user_keys.vcfg"
 local jump = "+in_mantle"
+local marker = "amk_jump_status_v31"
+local defaultPath = "cfg/user_keys_default.vcfg"
 local function equal(actual, expected, context)
     assert(actual == expected, (context or "value") .. " expected " .. tostring(expected) ..
         ", got " .. tostring(actual))
@@ -17,6 +19,7 @@ local function loadReader(options)
     function LoadKeyValues(path)
         table.insert(m.paths, path)
         if o.throw == path then error("private read error") end
+        if path == defaultPath then return o.defaults end
         if path == slotPath then return m.slot end
         if path == userPath then return m.user end
         error("unexpected file")
@@ -38,11 +41,15 @@ local function loadReader(options)
     end
     if o.missing then _G[o.missing] = nil end
     if o.missingMethod then Convars[o.missingMethod] = nil end
+    dofile("src/jump_boot.lua")
+    equal(table.remove(m.messages, 1), "[Jump] J31 lua=core-entry\n")
+    equal(#m.registrations, 0, "early registration")
     dofile("src/jump_reader.lua")
+    equal(table.remove(m.messages, 1), "[Jump] J31 lua=game-entry\n")
     equal(#m.paths, 0, "startup reads")
     equal(#m.writes, 0, "startup writes")
     function m:log(status)
-        equal(table.remove(self.messages, 1), "[Jump] J30 lua=" .. status .. "\n", "status")
+        equal(table.remove(self.messages, 1), "[Jump] J31 lua=" .. status .. "\n", "status")
         equal(#self.messages, 0, "unexpected output")
     end
     return m
@@ -51,8 +58,11 @@ end
 local function client(options)
     local m = loadReader(options)
     m:log("ready")
-    equal(#m.registrations, 2)
-    local reply, request = m.registrations[1], m.registrations[2]
+    equal(#m.registrations, 3)
+    equal(m.registrations[1][1], marker)
+    equal(m.registrations[1][2], "capable")
+    equal(m.registrations[1][3], 0, "status flags")
+    local reply, request = m.registrations[2], m.registrations[3]
     equal(reply[1], variable)
     equal(reply[2], "0")
     equal(reply[3], 0, "reply flags")
@@ -68,15 +78,16 @@ local function check(m, slot, user, code, a, b, first, second, nonce)
     m.slot, m.user = slot, user
     nonce = nonce or 1
     m.callback(command, tostring(nonce), tostring(first or 37), tostring(second or 10))
-    equal(#m.paths, 2, "read count")
-    equal(m.paths[1], slotPath)
-    equal(m.paths[2], userPath)
+    equal(#m.paths, 3, "read count")
+    equal(m.paths[1], defaultPath)
+    equal(m.paths[2], slotPath)
+    equal(m.paths[3], userPath)
     equal(#m.writes, 1, "write count")
     equal(m.writes[1][1], variable, "write destination")
     equal(m.writes[1][2], nonce * 2048 + code, "packed reply")
     -- Compare the entire output, including failures. No key names, unrelated
     -- commands, paths or error details should be copied to the console.
-    m:log("posted slot=" .. a .. " user=" .. b)
+    m:log("posted slot=" .. a .. " user=" .. b .. " default=" .. (m.control or "missing"))
     m.paths, m.writes = {}, {}
 end
 
@@ -87,14 +98,33 @@ local pair = 9 * 44 + 12
 check(m, original, nil, pair, "match", "missing")
 check(m, nil, equivalent, pair, "missing", "match")
 check(m, equivalent, original, pair, "match", "match", 37, 10, 4095)
-check(m, wrapped({p = jump, ["7"] = jump}), {}, 16 * 44 + 33, "match", "missing")
+check(m, wrapped({p = jump, ["7"] = jump}), {}, 16 * 44 + 33, "match", "no-data")
 check(m, flat({spacebar = jump, J = jump, I = jump, L = jump}), equivalent, pair, "match", "match")
 check(m, wrapped({scancode44 = jump, l = jump}), nil, 12 * 44, "match", "missing", 37, 0)
 check(m, flat({space = jump, j = jump}), nil, 1, "empty", "missing")
 check(m, nil, flat({}), 1, "missing", "empty")
-check(m, {}, nil, 0, "missing", "missing")
-check(client({throw = slotPath}), nil, equivalent, pair, "missing", "match")
-check(client({throw = userPath}), nil, nil, 0, "missing", "missing")
+check(m, {}, nil, 0, "no-data", "missing")
+check(client({throw = slotPath}), nil, equivalent, pair, "read-error", "match")
+check(client({throw = userPath}), nil, nil, 0, "missing", "read-error")
+
+-- A working default file never supplies a player key. Probe errors
+-- must not prevent a successful read of the actual user configuration.
+for _, pairCase in ipairs({
+    {{defaults = original}, "ok"}, {{defaults = {}}, "no-data"},
+    {{defaults = {bindings = "bad"}}, "schema"}, {{throw = defaultPath}, "read-error"}
+}) do
+    local control = client(pairCase[1])
+    control.control = pairCase[2]
+    check(control, nil, nil, 0, "missing", "missing")
+    check(control, nil, flat({r = jump}), 18 * 44, "missing", "match")
+end
+local bare = client()
+bare.user = original
+bare.callback("17", "37", "10")
+bare:log("posted slot=missing user=match default=missing")
+equal(bare.values[variable], tostring(17 * 2048 + pair))
+equal(#bare.paths, 3)
+check(client(), flat({i = "+jump", l = "+in_jump", p = "Mantle"}), nil, 1, "empty", "missing")
 
 -- Pin each wire ID independently, including the SDL number row with 0 last.
 m = client()
@@ -133,8 +163,9 @@ check(m, original, flat({f11 = jump}), 4, "match", "unsupported")
 -- GetStr only models registered variables, not command-only collisions.
 local callback, lastReply = m.callback, m.values[variable]
 dofile("src/jump_reader.lua")
+equal(table.remove(m.messages, 1), "[Jump] J31 lua=game-entry\n")
 m:log("occupied")
-equal(#m.registrations, 2, "duplicate load registrations")
+equal(#m.registrations, 3, "duplicate load registrations")
 equal(m.callback, callback)
 equal(m.values[variable], lastReply)
 
@@ -151,25 +182,44 @@ m.callback(command, "1", "37", "0", nil)
 equal(#m.paths, 0, "invalid request reads")
 equal(#m.writes, 0, "invalid request writes")
 equal(m.values[variable], prior)
-equal(#m.messages, 0)
+m:log("invalid-request")
 
 for _, case in ipairs({
-    {{server = true}}, {{client = false}, "no-client"}, {{missing = "IsClient"}, "no-client"},
-    {{missing = "LoadKeyValues"}, "no-reader"}, {{missing = "Convars"}, "no-convars"},
-    {{missingMethod = "SetInt"}, "no-convars"}, {{missingMethod = "RegisterCommand"}, "no-convars"},
+    {{server = true}, "server-skip"}, {{client = false}, "no-client"}, {{missing = "IsClient"}, "no-client-api"},
+    {{missing = "Convars"}, "no-convars"}, {{missingMethod = "GetStr"}, "no-convars"},
+    {{missingMethod = "RegisterConvar"}, "no-convars"}, {{values = {[marker] = "other"}}, "occupied"},
     {{values = {[command] = ""}}, "occupied"}, {{values = {[variable] = "123"}}, "occupied"}
 }) do
     local idle = loadReader(case[1])
     equal(#idle.registrations, 0, "disabled or occupied")
     if case[2] then idle:log(case[2]) else equal(#idle.messages, 0) end
 end
+for _, case in ipairs({
+    {{missing = "LoadKeyValues"}, "no-reader"}, {{missingMethod = "GetInt"}, "no-integers"},
+    {{missingMethod = "SetInt"}, "no-integers"}, {{missingMethod = "RegisterCommand"}, "no-command"}
+}) do
+    local partial = loadReader(case[1])
+    partial:log(case[2])
+    equal(#partial.registrations, 1, "only status")
+    equal(partial.values[marker], case[2])
+    equal(partial.callback, nil)
+end
 local failed = loadReader({rejectVariable = true})
 failed:log("no-variable")
-equal(#failed.registrations, 1)
+equal(#failed.registrations, 2)
 equal(failed.callback, nil)
 local denied = client({rejectWrite = true})
 denied.callback(command, "1", "37", "0")
-denied:log("write-failed slot=missing user=missing")
+denied:log("write-failed slot=missing user=missing default=missing")
 equal(denied.values[variable], "0")
 
+local messages, originalPrint, originalPcall = {}, print, pcall
+Msg = nil
+print = function(text) table.insert(messages, text) end
+pcall = nil
+dofile("src/jump_boot.lua")
+dofile("src/jump_reader.lua")
+print, pcall = originalPrint, originalPcall
+equal(table.concat(messages), "[Jump] J31 lua=core-entry\n[Jump] J31 lua=game-entry\n[Jump] J31 lua=no-pcall\n")
+equal(#denied.registrations, 3)
 print("Jump client reader tests passed")

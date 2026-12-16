@@ -1,8 +1,16 @@
+// Verified action translations. No player key names or defaults belong here.
+// Keep the native action until a reader needs a literal console command.
+var jumpActions = { Mantle: "+in_mantle" };
+function actionForCommand(command) {
+    var exact = command.trim().toLowerCase();
+    return Object.keys(jumpActions).find(function (action) { return jumpActions[action] === exact; });
+}
+
 // Experimental VPK only. Keep these reads independent of console delivery.
 // A missing API, a translated sentence and an unexpanded token are all unknown.
 function jumpSources(row, initial, keyName, removing) {
     var pair = initial.split("|");
-    var host, labels, notes, readReply;
+    var host, labels, notes, readReply, readPositions;
     var reports = [];
     var formats = [];
     var targetPaths = [];
@@ -116,7 +124,7 @@ function jumpSources(row, initial, keyName, removing) {
     }
 
     function clear() {
-        readReply = null;
+        readPositions = readReply = null;
         if (host) {
             try { if (host.IsValid()) host.DeleteAsync(0); } catch (_) {}
         }
@@ -144,7 +152,11 @@ function jumpSources(row, initial, keyName, removing) {
                     host.visible = true;
                 } catch (_) { notes.push("host=collapsed"); }
             }
-            if (!removing) readReply = requestJumpConfig(host, pair, function (owner) { return owner === host; });
+            if (!removing) {
+                try { readPositions = beginIndexedJump(host, pair, "Mantle"); }
+                catch (_) { notes.push("ordinal=error"); }
+                readReply = requestJumpConfig(host, pair, function (owner) { return owner === host; }, phase);
+            }
             function add(name, text, localize) {
                 try {
                     var label = $.CreatePanel("Label", host, "AMK_" + name);
@@ -166,7 +178,7 @@ function jumpSources(row, initial, keyName, removing) {
             add("first", "#Sandbox_Tutorial_Controls_Jump");
             add("hint", "#citadel_hint_mantle");
             add("base", "#Sandbox_Tutorial_Zipline_desc");
-            ["+in_mantle", "+amk_unassigned_control"].forEach(function (command, i) {
+            [jumpActions.Mantle, "+amk_unassigned_control"].forEach(function (command, i) {
                 var suffix = i ? "Control" : "";
                 add("percent" + suffix, "[%" + command + "%]");
                 add("dollar" + suffix, "$" + "{" + command + "}");
@@ -184,7 +196,7 @@ function jumpSources(row, initial, keyName, removing) {
                     snippet.BLoadLayoutSnippet("AMKBindingFormats");
                 } else notes.push("xml=unavailable");
             } catch (_) { notes.push("xml=error"); }
-            ["Mantle", "+in_mantle", "+amk_unassigned_control", "in_mantle", "in_amk_unassigned_control"].forEach(function (value, i) {
+            ["Mantle", jumpActions.Mantle, "+amk_unassigned_control", jumpActions.Mantle.slice(1), "in_amk_unassigned_control"].forEach(function (value, i) {
                 var suffix = ["Native", "Command", "Control", "Bare", "BareControl"][i];
                 var text = "{g:citadel_binding:'" + value + "'}";
                 if (i < 3) add("direct" + suffix, text);
@@ -210,7 +222,9 @@ function jumpSources(row, initial, keyName, removing) {
                 var key = keyName(raw);
                 if (key && (seen[key] || /^scancode0/i.test(raw))) return true;
                 if (key) seen[key] = true;
-                if (d.value.trim().toLowerCase() !== "+in_mantle") return /\+in_mantle/i.test(d.value);
+                if (actionForCommand(d.value) !== "Mantle") {
+                    return d.value.toLowerCase().indexOf(jumpActions.Mantle) >= 0;
+                }
                 if (!key) return true;
                 keys.push(key);
                 return false;
@@ -337,6 +351,9 @@ function jumpSources(row, initial, keyName, removing) {
             }
             reply(name, keys, false);
         });
+        try {
+            if (readPositions) readPositions(reply, function (line) { formats.push(line); });
+        } catch (_) { formats.push("[Jump] J31 ordinal=error"); }
         var status = "unavailable", parts = "";
         var count = visitJumpTables(function (map, name, malformed) {
             if (malformed) {
@@ -350,15 +367,16 @@ function jumpSources(row, initial, keyName, removing) {
             if (readReply) status = readReply(reply, function (detail) { parts = detail; });
         } catch (_) { status = "unreadable"; }
         if (/^(?:ambiguous|disagreement|schema|invalid)$/.test(status)) reply("vcfg", null);
-        formats.push("[Jump] J30 " + notes[0] + " jsReaders=" + count + " bridge=" + status + parts);
+        formats.push("[Jump] J31 " + notes[0] + " jsReaders=" + count + " bridge=" + status + parts);
         clear();
     }
 
     function report(reason, brief) {
         clear();
         formats.forEach(function (line) {
-            if (!brief || /^\[Jump\] J(29|30) /.test(line)) $.Msg(line);
+            if (!brief || /^\[Jump\] J(29|31) /.test(line)) $.Msg(line);
         });
+        $.Msg("[Jump] J31 result=" + reason + " passes=" + reports.length);
         if (brief) return;
         $.Msg("[Jump] J17 targets=" + (targetPaths.join(",") || "-") + " native=" + initial);
         surface.forEach(function (line) { $.Msg("[Jump] J17 api " + line); });

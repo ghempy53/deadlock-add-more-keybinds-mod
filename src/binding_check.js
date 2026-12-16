@@ -305,7 +305,8 @@ function queryJump(row, initial, removing, valid, done, refreshing, brief, snaps
     }
 
     function bindingLine(line) {
-        return /^\[Player 0\]\s*:\s*"([a-z0-9]+)"\s*=\s*"\+in_mantle"$/i.exec(line);
+        var match = /^\[Player 0\]\s*:\s*"([a-z0-9]+)"\s*=\s*"([+][a-z0-9_]+)"$/i.exec(line);
+        return match && actionForCommand(match[2]) === "Mantle" ? match : null;
     }
 
     // Each recipient must deliver a complete, fresh response by itself.
@@ -322,7 +323,7 @@ function queryJump(row, initial, removing, valid, done, refreshing, brief, snaps
                 var line = consoleLine(text);
                 var begin = line.indexOf(token + "_BEGIN") >= 0;
                 var end = line.indexOf(token + "_END") >= 0;
-                var binding = /\+in_mantle/i.test(line);
+                var binding = line.toLowerCase().indexOf(jumpActions.Mantle) >= 0;
                 if (queued) {
                     if (begin) hits[0]++;
                     if (binding) hits[1]++;
@@ -343,9 +344,10 @@ function queryJump(row, initial, removing, valid, done, refreshing, brief, snaps
                 } else if (s.collecting) {
                     var match = bindingLine(line);
                     if (!match) {
-                        if (line && !/^>\s*key_findbinding \+in_mantle$/.test(line)) s.unknown = true;
-                        if ((binding || /\[Player 0\]|key_findbinding/i.test(line)) &&
-                                !/^>\s*key_findbinding \+in_mantle$/.test(line)) malformed = true;
+                        var echoed = line.charAt(0) === ">" &&
+                            line.slice(1).replace(/^\s+/, "") === "key_findbinding " + jumpActions.Mantle;
+                        if (line && !echoed) s.unknown = true;
+                        if (!echoed && (binding || /\[Player 0\]|key_findbinding/i.test(line))) malformed = true;
                         return;
                     }
                     var key = keyName(match[1]);
@@ -439,7 +441,7 @@ function queryJump(row, initial, removing, valid, done, refreshing, brief, snaps
                 malformed = true;
                 return;
             }
-            sources.note(id + "=[" + extra.join(",") + "]");
+            sources.note(id + "=count-" + extra.length);
             replies.push(extra.join("|"));
             if (file && extra.length) files.push(id);
             if (!needsLive || current || (snapshot && file && extra.length)) ids.push(id);
@@ -454,7 +456,7 @@ function queryJump(row, initial, removing, valid, done, refreshing, brief, snaps
             }
             try {
                 $.DispatchEvent("CitadelConCommand", "echo " + token + "_BEGIN");
-                direct($.DispatchEvent("CitadelConCommand", "key_findbinding +in_mantle"), reply);
+                direct($.DispatchEvent("CitadelConCommand", "key_findbinding " + jumpActions.Mantle), reply);
                 $.DispatchEvent("CitadelConCommand", "echo " + token + "_END");
             } catch (_) { sources.note("dispatch=error"); }
         } else sources.note("dispatch=no-listener");

@@ -1,6 +1,9 @@
 <snippet name="AMKConfigReply">
-    <CitadelSettingsSlider id="AMKJumpReply" convar="amk_jump_reply_v30"
-        min="0" max="8388607" snap="1" percentage="false" displayprecision="0" textentry="true"
-        hittest="false" hittestchildren="false" acceptsfocus="false"
-        style="ignore-parent-flow: true; opacity: 0;" />
+    <Panel hittest="false" hittestchildren="false" acceptsfocus="false"
+        style="ignore-parent-flow: true; opacity: 0;">
+        <Panel id="AMKReplyMarker" hittest="false" hittestchildren="false" acceptsfocus="false" />
+        <CitadelSettingsSlider id="AMKJumpReply" convar="amk_jump_reply_v31"
+            min="0" max="8388607" snap="1" percentage="false" displayprecision="0" textentry="true"
+            hittest="false" hittestchildren="false" acceptsfocus="false" />
+    </Panel>
 </snippet>

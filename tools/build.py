@@ -25,7 +25,12 @@ POPUPS = "panorama/layout/popups"
 CLI = os.environ.get("MODLOCK") or shutil.which("modlock") or str(ROOT / ".tools" / "modlock")
 SCRIPT = "panorama/scripts/extra_jump"
 STYLE = "panorama/styles/extra_jump"
-CLIENT_READER = "scripts/vscripts/game/gameinit.lua"
+# Both are required by init.lua. Refuse to replace an upstream module
+# containing code after a pin change. Paths are relative to core/pak01_dir.
+HOOKS = {
+    "scripts/vscripts/core/coreinit.lua": ("jump_boot.lua", "ef3da6769dbda02e74d8505ce6265ae390140d3a2625869bacec0b5012a22823"),
+    "scripts/vscripts/game/gameinit.lua": ("jump_reader.lua", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+}
 
 
 def run(*args):
@@ -34,20 +39,24 @@ def run(*args):
     )
 
 
-def reference(name):
-    cached = BUILD / "reference" / f"{name}.xml"
+def pinned_resource(resource, digest):
+    cached = BUILD / "reference" / Path(resource).name
     if cached.exists():
         data = cached.read_bytes()
     else:
-        url = f"https://raw.githubusercontent.com/SteamTracking/GameTracking-Deadlock/{REV}/game/citadel/pak01_dir/{POPUPS}/{name}.xml"
+        url = f"https://raw.githubusercontent.com/SteamTracking/GameTracking-Deadlock/{REV}/game/{resource}"
         with urllib.request.urlopen(url, timeout=40) as response:
             data = response.read()
-    if hashlib.sha256(data).hexdigest() != LAYOUTS[name]:
-        raise ValueError(f"Unexpected {name} layout. Review the new game version first.")
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError(f"Unexpected {resource}. Review the new game version first.")
     if not cached.exists():
         cached.parent.mkdir(parents=True, exist_ok=True)
         cached.write_bytes(data)
     return data.decode("utf-8")
+
+
+def reference(name):
+    return pinned_resource(f"citadel/pak01_dir/{POPUPS}/{name}.xml", LAYOUTS[name])
 
 
 def insert_after(xml, marker, text):
@@ -139,6 +148,8 @@ def script_source(binding_check=False):
         # the lookup between the row and both editors' existing Confirm path.
         # Feed every exposed saved map into the original owner checks too.
         for old, new in [
+            ('command.toLowerCase() === "+in_mantle"', 'actionForCommand(command) === "Mantle"'),
+            ("""'bind "' + key + '" "+in_mantle"'""", """'bind "' + key + '" "' + jumpActions.Mantle + '"'"""),
             ('function bindingTable(path) {\n        var data = $.LoadKeyValuesFile(path);',
              'function bindingTable(data) {'),
             ('        if (typeof $.LoadKeyValuesFile !== "function") return;\n'
@@ -150,7 +161,7 @@ def script_source(binding_check=False):
                 raise ValueError("Expected a single saved binding reader")
             code = code.replace(old, new)
         check = "\n".join((SOURCE / name).read_text(encoding="utf-8")
-                          for name in ("vcfg_reader.js", "lookup_sources.js", "binding_check.js"))
+                          for name in ("vcfg_reader.js", "indexed_jump.js", "lookup_sources.js", "binding_check.js"))
         code = insert_after(code, "    var slots = [3, 4];", textwrap.indent(check, " " * 4))
         code = insert_after(code, "        var syncHighlight = keyHover(row, true);",
                             "        var refreshJump = watchJumpSettings(row, layer, sync);")
@@ -192,14 +203,15 @@ def verify(archive, expected, code, binding_check=False):
         "panorama/styles/extra_jump.vcss_c",
     ]
     if binding_check:
-        files.append("scripts/vscripts/game/gameinit.lua")
+        files.extend(["scripts/vscripts/core/coreinit.lua", "scripts/vscripts/game/gameinit.lua"])
     if sorted(entries) != sorted(files):
         raise ValueError(f"Unexpected package contents: {entries}")
     if binding_check:
         with tempfile.TemporaryDirectory(dir=BUILD) as folder:
-            run("vpk", "unpack", archive, folder, CLIENT_READER)
-            if (Path(folder) / CLIENT_READER).read_bytes() != (SOURCE / "jump_reader.lua").read_bytes():
-                raise ValueError("Client reader changed during packaging")
+            for path, (name, _) in HOOKS.items():
+                run("vpk", "unpack", archive, folder, path)
+                if (Path(folder) / path).read_bytes() != (SOURCE / name).read_bytes():
+                    raise ValueError(f"{name} changed during packaging")
     for name, xml in expected.items():
         layout = ET.fromstring(decompile(f"{POPUPS}/{name}.vxml_c"))
         if [item.get("src") for item in layout.findall(".//scripts/include")] != [f"s2r://{SCRIPT}.vjs"]:
@@ -256,13 +268,14 @@ def main():
         archive = Path(tmp) / dest.name
         run("panorama", "compile", "-o", archive, stage)
         if args.binding_check:
-            # The pinned game.gameinit module is empty. Keep core init,
-            # the console layout and the standard package untouched.
+            # Preserve init.lua itself and the console layout.
             payload = Path(tmp) / "payload"
             run("vpk", "unpack", archive, payload)
-            hook = payload / CLIENT_READER
-            hook.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(SOURCE / "jump_reader.lua", hook)
+            for path, (name, digest) in HOOKS.items():
+                pinned_resource("core/pak01_dir/" + path, digest)
+                hook = payload / path
+                hook.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(SOURCE / name, hook)
             archive = Path(tmp) / "check.vpk"
             run("vpk", "pack", payload, archive)
         verify(archive, layouts, code, args.binding_check)
