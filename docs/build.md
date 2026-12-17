@@ -47,7 +47,7 @@ Only confirming a changed extra binding sends a bind or unbind command. The scri
 
 ## Automatic lookup experiment
 
-`python3 tools/build.py --binding-check` builds **add-more-keybinds-jump-check.vpk** separately. It adds the experimental JavaScript, three inactive Settings snippets, an early Lua log marker and a client Lua reader. The script checks Jump each time Settings opens, even if slots 3 and 4 already have labels. Loading the hidden layout at startup sends no query. Hovering Jump is a fallback. One native key is enough to start the lookup. The script leaves an empty native second slot alone.
+`python3 tools/build.py --binding-check` builds **add-more-keybinds-jump-check.vpk** separately. The J33 package includes the same four resource paths as the standard build. Only the JavaScript and one dormant binding-format snippet in Settings differ. No Lua or console layout overrides are included. The script checks Jump each time Settings opens, even if slots 3 and 4 already have labels. Loading the hidden layout at startup sends no query. Hovering Jump is a fallback. One native key is enough to start the lookup. The script leaves an empty native second slot alone.
 
 The check asks for `key_findbinding +in_mantle` between unique echo markers. It tries the Panorama `JSConsoleOutput` event and existing console panels reachable from Settings, in addition to the two unhandled events tried in PR #7. It never loads a script in the console, opens F7 or reads console history.
 
@@ -62,9 +62,28 @@ The [Windows test after PR #16](history.md#windows-test-after-pr-16) printed two
 
 All complete sources must agree, and the same source must return the same supported keys twice. A native conflict, changed pair or open editor prevents automatic population. File and hint data can be stale. Removing an automatically detected key requires two matching live command replies from a common source on Confirm. Without live verification the edit stays open and no commands change bindings.
 
+### Windows comparison in J33
+
+Use the check VPK alone with the existing Space/J pair and the two confirmed console assignments. Keep F7 closed until the end. **Cancel every dialog.** Never press Confirm, Reset or a trash button during this comparison.
+
+1. Open **Settings → Keybinds → Movement**, wait two seconds before editing, and note which keys are visible on Jump / mantle. Click Space, wait one second and Cancel.
+2. On **Move right (strafe)** click the **+** beside D. Press J, wait one second and Cancel. Repeat from **+** with I and then L. Skip this step if the row already has a second key. All three attempts use Deadlock’s stock editor.
+3. Collect the `[Jump] J33` lines and the nearby `[Player 0]` lines for `+in_mantle` from F7. No commands are required.
+
+The extra measurements only report observations. They never feed the draft, change focus or authorize a write. Settings uses the existing guarded lookup described above. The short J33 trace includes the following fields.
+
+| Log | Interpretation |
+| --- | --- |
+| `open`, `result`, `pass` | The starting native pair, cache presence, query outcome, queue subscription/callback counts, text count and available readers. Output visible to the player in F7 can be absent from the callbacks. |
+| `tree` | Walk the native keyboard descendants of both existing prompts, a native action, the exact command and an invalid control. A star marks a payload outside the usual glyph class, a plus marks a modifier and a tilde marks hidden content within the keyboard component. These include potentially stale values. Missing, unreadable, limited and empty trees are separate results. |
+| `hints`, `popup=jump` | Compare the legacy Jump string, nonexistent string, legacy native formatter, exact command formatter and nonexistent command in that order. A slash separates probes. `action` means the result still refers to a renderer. `commandMatch` checks whether the popup's own command name resolved. |
+| `popup=right` | Two consecutive samples must agree. Only slot 2 of the localized Move right popup is sampled for up to 30 seconds or ten changes. `labelJump` records a title match even if the duplicate is stale. Trust `owner=jump` only with a matching duplicate key in a visible warning after capture ends. No keyboard events, chat, console history or arbitrary label text are recorded by this observer. |
+
+J is the positive control. If Deadlock identifies Jump for J alone, the native warning cannot establish ownership of I or L. If it also recognizes the console keys, look for a way to query that same native data before a key is pressed. A positive manual capture alone cannot supply a complete key list on startup. A missing J warning makes this comparison inconclusive.
+
 ### Checking binding sources in J32
 
-On a clean launch, leave F7 closed and open **Settings → Keybinds → Movement**. Wait two seconds before touching Jump. Read the row, then collect the `[Jump] J32` lines from F7. No command, save or import is needed. The [PR #31 test](history.md#windows-test-after-pr-31) established that a working slider alone cannot confirm Lua registration.
+The [Windows result](history.md#windows-test-after-pr-32) is recorded. J33 retains these older lookup diagnostics alongside its own lines.
 
 The experimental build tests two additional sources before hover. Both can populate empty extra fields only after two matching samples. They cannot overwrite manual assignments or authorize an unbind. Whether the Windows client exposes either source remains unverified.
 
@@ -81,7 +100,11 @@ The [PR #30 run](history.md#windows-test-after-pr-30) showed that F7 knew both k
 
 **Saved keys.** Panorama checks for `LoadKeyValues` and `LoadKeyValuesFile` on the global object, `$` and `panorama`, including their immediate prototypes. It skips getters and duplicate functions. The same readers check known owners during editing and on Confirm. [GameInfo](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/gameinfo.gi#L73-L78) gives user settings their own search path. Reading a game file alone does not establish access to player data.
 
-**Lua startup.** The [initialization script](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/core/pak01_dir/scripts/vscripts/init.lua#L6-L34) loads [core.coreinit](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/core/pak01_dir/scripts/vscripts/core/coreinit.lua) before [game.gameinit](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/core/pak01_dir/scripts/vscripts/game/gameinit.lua). The builder checks both pinned hashes. The first module contains only comments and the second is empty at this revision. The experimental package replaces both, so another mod supplying either path can interfere. A [reported Deadlock Lua demonstration](https://forums.playdeadlock.com/threads/lua-vscript-modding.6292/) required a server addon. Client execution from a normal VPK remains unverified.
+#### Archived Lua startup through J32
+
+Only the isolated replay tests include the old handshake now. The following signals describe the previous package. Do not run the old commands in F7.
+
+The [initialization script](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/core/pak01_dir/scripts/vscripts/init.lua#L6-L34) loads [core.coreinit](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/core/pak01_dir/scripts/vscripts/core/coreinit.lua) before [game.gameinit](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/core/pak01_dir/scripts/vscripts/game/gameinit.lua). The builder checks both pinned hashes. The first module contains only comments and the second is empty at this revision. The experimental package replaces both, so another mod supplying either path can interfere. A [reported Deadlock Lua demonstration](https://forums.playdeadlock.com/threads/lua-vscript-modding.6292/) required a server addon. Client execution from a normal VPK remains unverified.
 
 1. The early module only prints a marker. The later module reports entry before any guards. Only a confirmed client can register the temporary capabilities variable, request command and numeric reply. Flags are zero. Startup reads no key files.
 2. On each pass, a temporary noninteractive slider checks `amk_jump_status_v32`. Only a ready value of 1731 after 100 ms allows Settings to send a fresh request number and both native key IDs to `amk_jump_read_v32`. The status must still be ready when the sample is collected. Lua checks the shape of `cfg/user_keys_default.vcfg` as a control and discards its contents. Only `cfg/user_keys_0_slot0.vcfg` and `cfg/user_keys.vcfg` can supply assignments.
@@ -146,4 +169,4 @@ Only the experimental package runs the lookup. Both builds use the same Bind Hot
 
 ## After a game update
 
-Compare both layouts and the Jump action against the new client. Check that the early and late Lua modules still contain no executable code before updating their hashes. Update `REV`, the hashes in `LAYOUTS` and the cached files together. Rerun the tests and build, then [verify the editor in game](usage.md#verify-that-the-editor-works). Check the restart and conflict cases in the [test history](history.md).
+Compare both layouts and the Jump action against the new client. Update `REV`, the hashes in `LAYOUTS` and the cached files together. Rerun the tests and build, then [verify the editor in game](usage.md#verify-that-the-editor-works). Check the restart and conflict cases in the [test history](history.md).

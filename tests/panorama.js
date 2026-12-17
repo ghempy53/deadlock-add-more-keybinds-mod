@@ -44,6 +44,7 @@ class Panel {
     RemoveClass(cls) { this.classes.delete(cls); }
     SetHasClass(cls, on) { if (on) this.AddClass(cls); else this.RemoveClass(cls); }
     BHasClass(cls) { return this.classes.has(cls); }
+    Children() { return this.children.slice(); }
     GetChild(i) { return this.children[i]; }
     FindChild(id) { return this.children.find(p => p.id === id); }
     DeleteAsync() { this.parent.children = this.parent.children.filter(p => p !== this); }

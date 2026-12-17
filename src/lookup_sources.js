@@ -155,7 +155,10 @@ function jumpSources(row, initial, keyName, removing, valid) {
             if (!removing) {
                 try { readPositions = beginIndexedJump(host, pair, "Mantle"); }
                 catch (_) { notes.push("ordinal=error"); }
-                readReply = requestJumpConfig(host, pair, function (owner) { return owner === host && valid(); });
+                // Only the archived J32 tests include the client Lua transport.
+                if (typeof requestJumpConfig === "function") {
+                    readReply = requestJumpConfig(host, pair, function (owner) { return owner === host && valid(); });
+                }
             }
             function add(name, text, localize) {
                 try {
@@ -240,6 +243,10 @@ function jumpSources(row, initial, keyName, removing, valid) {
     function sample(reply) {
         function record(line) { formats.push("[Jump] J32 " + line); }
         if (!removing) {
+            if (typeof traceJumpPrompts === "function") {
+                // Keep diagnostic output outside the console capture interval.
+                traceJumpPrompts(row, labels, function (line) { formats.push("[Jump] J33 " + line); });
+            }
             try { readJumpText(row, host, pair, reply, record); }
             catch (_) { record("text=unavailable"); }
             try { readJumpCommands(pair, reply, record); }
@@ -374,14 +381,18 @@ function jumpSources(row, initial, keyName, removing, valid) {
             if (readReply) status = readReply(reply, function (detail) { parts = detail; });
         } catch (_) { status = "unreadable"; }
         if (/^(?:ambiguous|disagreement|schema|invalid)$/.test(status)) reply("vcfg", null);
-        formats.push("[Jump] J32 " + notes[0] + " jsReaders=" + count + " bridge=" + status + parts);
+        if (typeof requestJumpConfig === "function") {
+            formats.push("[Jump] J32 " + notes[0] + " jsReaders=" + count + " bridge=" + status + parts);
+        } else {
+            formats.push("[Jump] J33 " + notes[0] + " jsReaders=" + count);
+        }
         clear();
     }
 
     function report(reason, brief) {
         clear();
         formats.forEach(function (line) {
-            if (!brief || /^\[Jump\] J(29|31|32) /.test(line)) $.Msg(line);
+            if (!brief || /^\[Jump\] J(29|31|32|33) /.test(line)) $.Msg(line);
         });
         $.Msg("[Jump] J32 result=" + reason + " passes=" + reports.length);
         if (brief) return;
