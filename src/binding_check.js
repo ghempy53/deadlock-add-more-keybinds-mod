@@ -130,6 +130,10 @@ function watchJumpSettings(row, layer, sync) {
         }
         if (!initial || !valid()) return;
         open.checked = true;
+        if (typeof traceJumpPrompts === "function") {
+            $.Msg("[Jump] J33 open=" + open.number + " native=" + initial +
+                " cached=" + Number(!!cached) + " extras=" + state.keys.filter(allowed).length);
+        }
         $.Msg("[Jump] J29 open=" + open.number + " entry=" + (report ? "hover" : "settings") +
             " native=" + initial + " cached=" + state.keys.filter(Boolean).length);
         // Only another saved lookup may refresh labels seeded entirely by
@@ -297,6 +301,10 @@ function queryJump(row, initial, removing, valid, done, refreshing, brief, snaps
             var group = streams.filter(function (s) { return s.name === name; });
             return group.length + "/" + group.reduce(function (n, s) { return n + s.count; }, 0);
         });
+        if (typeof traceJumpPrompts === "function") {
+            $.Msg("[Jump] J33 result=" + reason + " passes=" + phase + " queue=" + counts[2] +
+                " queueText=" + queueText + " readers=" + sources.readers);
+        }
         $.Msg("[Jump] Lookup " + reason + " panels=" + paths + " js,post,queue=" + counts.join(",") +
             " queueArgs=" + (shapes.join(",") || "-") + " queueText=" + queueText +
             " queueHits=" + hits.join("/") + " queueParsed=" + parsed.join("/") +

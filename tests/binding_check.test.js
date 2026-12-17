@@ -4,16 +4,18 @@ const { execFileSync } = require("node:child_process");
 const path = require("node:path");
 const { ui, Panel, glyph, script } = require("./panorama.js");
 
-const build = check => execFileSync("python3", ["-B", "-c",
-    "import build, sys; sys.stdout.buffer.write(build.script_source(" + (check ? "True" : "False") + "))"
+const build = (check, replay = false) => execFileSync("python3", ["-B", "-c",
+    "import build, sys; sys.stdout.buffer.write(build.script_source(" + (check ? "True" : "False") +
+    ", replay_32=" + (replay ? "True" : "False") + "))"
 ], { cwd: path.join(__dirname, "../tools"), encoding: "utf8" });
 const experiment = build(true);
+const archived = build(true, true);
 const response = key => '[Console] [Player 0] : "' + key + '" = "+in_mantle"';
 const observed = [response("i"), response("l")];
 
 // Simulate possible recipients separately. Windows has only confirmed the
 // content printed in F7, not that an event sends it to any of these listeners.
-function client({output, available, setup, cached, extra, api, result, second = "J", onConfig} = {}) {
+function client({output, available, setup, cached, extra, api, result, second = "J", onConfig, replay} = {}) {
     const configRequests = [];
     const listeners = new Set(), sent = [], history = [], modeQueries = [];
     let requests = 0, start;
@@ -74,7 +76,7 @@ function client({output, available, setup, cached, extra, api, result, second = 
                 }
             }
         }
-    }, experiment);
+    }, replay ? archived : experiment);
     return Object.assign(u, {sent, history, listeners, modeQueries, configRequests, hover: () => u.row.handlers.onmouseover(),
         check() {
             assert.equal(listeners.size, 0);
@@ -1395,7 +1397,7 @@ function configClient(sample, options = {}) {
         },
         ...options.api
     };
-    const c = client({output: notifications, ...options, api, onConfig(tag, a, b) {
+    const c = client({output: notifications, ...options, api, replay: true, onConfig(tag, a, b) {
         tags.push([tag, a, b]);
         result = sample(tag, tags.length);
     }});
@@ -1425,7 +1427,7 @@ test("J32 never issues a status command or requests a file without an exact clie
 });
 
 test("J32 ignores missing or late readiness and rejects a status change during a read", () => {
-    const missing = client({available: []});
+    const missing = client({replay: true, available: []});
     visibility(missing, true, false); missing.body.handlers.onfocus(); missing.tick(1);
     assert.equal(missing.check(), "");
     assert.deepEqual(missing.sent, []);
@@ -1759,7 +1761,7 @@ test("J31 reports #30's empty result with separate snippet, stock control and fa
             return p;
         }};
         let reads = 0;
-        const c = client({api, output:notifications, setup(root) {
+        const c = client({replay: true, api, output:notifications, setup(root) {
             const fps = new Panel("FpsMaxSlider",root.FindChildTraverse("PopupSettings"));
             Object.defineProperty(new Panel("Value",fps), "text", {get() { reads++; }});
             Object.defineProperty(new Panel("Slider",fps), "value", {get() { reads++; }});
@@ -1783,7 +1785,7 @@ test("J31 reads a temporary fallback control and rejects disagreement with late 
     for (const conflict of [false, true]) {
         let reply, lateEntry;
         const panels = [];
-        const c = client({available: [], onConfig(t) { reply = t * 2048 + pairIL; }, api:{
+        const c = client({replay: true, available: [], onConfig(t) { reply = t * 2048 + pairIL; }, api:{
             CreatePanel(type, parent, id) {
                 const p = new Panel(id || type, parent);
                 p.BLoadLayoutSnippet = name => {

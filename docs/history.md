@@ -198,8 +198,14 @@ With an empty session cache, the row still showed Space and J. F7 printed I and 
 
 The hidden reply snippet loaded with its marker and both slider children. The text was absent and the slider stayed at zero. The console rejected the status and read names, and the player's separate check of `amk_jump_reply_v31` also returned unknown command. This distinguishes a working control from a registered Lua reader. No startup marker was present in the supplied excerpt, which cannot establish whether a client VM started.
 
+## Windows test after PR #32
+
+On first opening Settings in the experimental build, the Jump row and both Mantle prompts showed Space and J. The session cache was empty. F7 printed I and L assigned to `+in_mantle` with UI keybindings enabled. All four queue notifications carried no text. The reverse reader was unavailable, the file reader count was zero and the lookup finished with `no-reply`. The player separately confirmed that F7 reported the versioned status command as unknown.
+
+The [J33 check](build.md#windows-comparison-in-j33) drops both Lua overrides. It compares the contents of the keyboard prompts, earlier command hints on the Jump popup and Deadlock's own conflict warning on a different action. Its Windows result is pending.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).
 
-The [J32 experiment](build.md#checking-binding-sources-in-j32) needs a Windows test before any edits, with an empty session cache. The row and both editors should show the same four keys without sending a bind or unbind command. Other actions, per-hero overrides and saving from the [mod's interface](usage.md#verify-that-the-editor-works) still need separate testing.
+The goal is for the row and both editors to show the same four keys on a clean launch without sending a bind or unbind command. Other actions, per-hero overrides and persistence after game and PC restarts need separate verification.

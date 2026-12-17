@@ -25,12 +25,6 @@ POPUPS = "panorama/layout/popups"
 CLI = os.environ.get("MODLOCK") or shutil.which("modlock") or str(ROOT / ".tools" / "modlock")
 SCRIPT = "panorama/scripts/extra_jump"
 STYLE = "panorama/styles/extra_jump"
-# Both are required by init.lua. Refuse to replace an upstream module
-# containing code after a pin change. Paths are relative to core/pak01_dir.
-HOOKS = {
-    "scripts/vscripts/core/coreinit.lua": ("jump_boot.lua", "ef3da6769dbda02e74d8505ce6265ae390140d3a2625869bacec0b5012a22823"),
-    "scripts/vscripts/game/gameinit.lua": ("jump_reader.lua", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
-}
 
 
 def run(*args):
@@ -74,8 +68,7 @@ def patch(name, binding_check=False):
         if binding_check:
             # Dormant until the experimental Settings lookup creates its
             # temporary host. Use the same inline format as the shipped HUD.
-            probe = "\n".join((SOURCE / name).read_text(encoding="utf-8")
-                              for name in ("binding-check.xml", "vcfg-status.xml", "vcfg-check.xml"))
+            probe = (SOURCE / "binding-check.xml").read_text(encoding="utf-8")
             xml = insert_after(xml, "<snippets>", probe)
         marker = '<CitadelSettingsKeyBinder id="MantleBinder" bind="Mantle" />'
         row = string.Template((SOURCE / "jump-row.xml").read_text(encoding="utf-8"))
@@ -141,7 +134,7 @@ def verify_editor(settings, native):
             raise ValueError(f"Unexpected Jump editor button for {stock_id}")
 
 
-def script_source(binding_check=False):
+def script_source(binding_check=False, *, replay_32=False):
     code = (SOURCE / "extra_jump.js").read_text(encoding="utf-8")
     if binding_check:
         # The normal script stays byte-identical. In the experiment, share
@@ -160,9 +153,13 @@ def script_source(binding_check=False):
             if code.count(old) != 1:
                 raise ValueError("Expected a single saved binding reader")
             code = code.replace(old, new)
-        check = "\n".join((SOURCE / name).read_text(encoding="utf-8")
-                          for name in ("vcfg_reader.js", "indexed_jump.js", "binding_sources.js",
-                                       "lookup_sources.js", "binding_check.js"))
+        # Keep the old Lua handshake reproducible in simulations only.
+        modules = ("jump_tables.js", "vcfg_reader.js" if replay_32 else "windows_check.js",
+                   "indexed_jump.js", "binding_sources.js", "lookup_sources.js", "binding_check.js")
+        check = "\n".join((SOURCE / name).read_text(encoding="utf-8") for name in modules)
+        if not replay_32:
+            code = insert_after(code, "        while (root.GetParent()) root = root.GetParent();",
+                                "        traceNativeDialog();")
         code = insert_after(code, "    var slots = [3, 4];", textwrap.indent(check, " " * 4))
         code = insert_after(code, "        var syncHighlight = keyHover(row, true);",
                             "        var refreshJump = watchJumpSettings(row, layer, sync);")
@@ -203,16 +200,10 @@ def verify(archive, expected, code, binding_check=False):
         "panorama/scripts/extra_jump.vjs_c",
         "panorama/styles/extra_jump.vcss_c",
     ]
-    if binding_check:
-        files.extend(["scripts/vscripts/core/coreinit.lua", "scripts/vscripts/game/gameinit.lua"])
     if sorted(entries) != sorted(files):
         raise ValueError(f"Unexpected package contents: {entries}")
-    if binding_check:
-        with tempfile.TemporaryDirectory(dir=BUILD) as folder:
-            for path, (name, _) in HOOKS.items():
-                run("vpk", "unpack", archive, folder, path)
-                if (Path(folder) / path).read_bytes() != (SOURCE / name).read_bytes():
-                    raise ValueError(f"{name} changed during packaging")
+    if (b"[Jump] J33 " in code) != binding_check or b"amk_jump_read_v" in code:
+        raise ValueError("Unexpected diagnostic version")
     for name, xml in expected.items():
         layout = ET.fromstring(decompile(f"{POPUPS}/{name}.vxml_c"))
         if [item.get("src") for item in layout.findall(".//scripts/include")] != [f"s2r://{SCRIPT}.vjs"]:
@@ -268,17 +259,6 @@ def main():
             target.write_bytes(code if path == SCRIPT + ".js" else (SOURCE / target.name).read_bytes())
         archive = Path(tmp) / dest.name
         run("panorama", "compile", "-o", archive, stage)
-        if args.binding_check:
-            # Preserve init.lua itself and the console layout.
-            payload = Path(tmp) / "payload"
-            run("vpk", "unpack", archive, payload)
-            for path, (name, digest) in HOOKS.items():
-                pinned_resource("core/pak01_dir/" + path, digest)
-                hook = payload / path
-                hook.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(SOURCE / name, hook)
-            archive = Path(tmp) / "check.vpk"
-            run("vpk", "pack", payload, archive)
         verify(archive, layouts, code, args.binding_check)
         archive.replace(dest)
         print(hashlib.sha256(dest.read_bytes()).hexdigest(), dest.name)
