@@ -202,7 +202,13 @@ The hidden reply snippet loaded with its marker and both slider children. The te
 
 On first opening Settings in the experimental build, the Jump row and both Mantle prompts showed Space and J. The session cache was empty. F7 printed I and L assigned to `+in_mantle` with UI keybindings enabled. All four queue notifications carried no text. The reverse reader was unavailable, the file reader count was zero and the lookup finished with `no-reply`. The player separately confirmed that F7 reported the versioned status command as unknown.
 
-The [J33 check](build.md#windows-comparison-in-j33) drops both Lua overrides. It compares the contents of the keyboard prompts, earlier command hints on the Jump popup and Deadlock's own conflict warning on a different action. Its Windows result is pending.
+## Windows test after PR #33
+
+The [J33 check](build.md#windows-comparison-in-j33) removed both Lua overrides. Before editing, the Jump row and popup showed Space and J. F7 listed I and L for `+in_mantle`. Four queue callbacks delivered no text. The keyboard prompts and action labels supplied no additional keys.
+
+In the stock Move right editor, entering J in the second field identified Jump / mantle as a conflict. Entering I or L in separate attempts produced no warning. The positive control worked, so the native conflict check missed both console assignments. A silent result cannot establish that a key is free.
+
+Three attempts to pipe `key_findbinding` into `grep` returned the command's usage message. None supplied a filtered result. The [VPK-only investigation](binding-research.md) examines sources independent of console output and records which tests can run offline.
 
 ## What remains open
 

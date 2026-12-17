@@ -1230,6 +1230,70 @@ test("no listener is required for the saved Jump map and a second read can rejec
     }
 });
 
+// Keep the two native prompts fixed and disconnect every console listener.
+// Only the positive controls give Settings a synthetic file API. No player
+// profile, console event or key press supplies a hint in the negative case.
+function checkProfileVisit(c, expected) {
+    visibility(c, true, false);
+    c.body.handlers.onfocus();
+    c.tick(1.2);
+    const labels = () => [3,4].map(i => {
+        const slot = c.row.FindChildTraverse("AMKSlot" + i);
+        return slot.BHasClass("AMKBound") ? slot.FindChildTraverse("KeyboardLetter").text : undefined;
+    });
+    assert.deepEqual(labels(), expected, "first display before hover");
+    c.hover();
+    c.tick(1);
+    assert.deepEqual(labels(), expected);
+    const popup = c.primary.handlers.onactivate();
+    assert.deepEqual([popup.face(3), popup.face(4)], expected);
+    popup.click("CancelBinding");
+    if (expected[0]) {
+        c.row.FindChildTraverse("AMKKey3").handlers.onactivate();
+        assert.deepEqual([c.rowEditor.face(3), c.rowEditor.face(4)], expected);
+        c.rowEditor.click("AMKCancel");
+    }
+    assert.deepEqual(labels(), expected, "Cancel must preserve the row");
+    visibility(c, false, false);
+    c.tick(0.5);
+    c.check();
+    noHints(c);
+    assert.deepEqual(c.sent, []);
+    assert.deepEqual(c.configRequests, []);
+    assert.deepEqual(c.modeQueries, []);
+    assert.deepEqual(c.nativeSaves, []);
+}
+
+test("profile research: first display distinguishes only assignments supplied to Settings", () => {
+    const jump = "+in_mantle";
+    const blank = [undefined, undefined];
+    checkProfileVisit(client({available: []}), blank);
+    for (const [bindings, expected] of [
+        [{i:jump, l:jump}, ["I","L"]],
+        [{scancode15:jump, scancode12:jump}, ["I","L"]],
+        [{b:jump, v:jump}, ["B","V"]],
+        [{i:"", l:""}, blank],
+        [{i:jump, l:jump + ";other"}, blank]
+    ]) {
+        const c = client({available: [], api: {LoadKeyValuesFile(path) {
+            if (path === "cfg/user_keys.vcfg") return {config:{bindings}};
+        }}});
+        checkProfileVisit(c, expected);
+    }
+});
+
+test("profile research: reopening refreshes imported labels but a missing read cannot erase them", () => {
+    let bindings = {i:"+in_mantle", l:"+in_mantle"};
+    const c = client({available: [], api: {LoadKeyValuesFile(path) {
+        if (path === "cfg/user_keys.vcfg" && bindings) return {config:{bindings}};
+    }}});
+    checkProfileVisit(c, ["I","L"]);
+    bindings = undefined;
+    checkProfileVisit(c, ["I","L"]);
+    bindings = {b:"+in_mantle", v:"+in_mantle"};
+    checkProfileVisit(c, ["B","V"]);
+});
+
 test("controls, ambiguous commands, partial hints, mixed sources, hidden keys and overflow fail closed", () => {
     for (const options of [
         {api: hints(text => text.startsWith("[%") ? "Y, Z" : undefined)},

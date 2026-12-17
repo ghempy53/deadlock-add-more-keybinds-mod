@@ -1,0 +1,107 @@
+# Can one VPK find existing console bindings?
+
+**Still open after the [Windows test of #33](history.md#windows-test-after-pr-33).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
+
+The research in #34 changes no game resources. There is no new Windows package to install. The target remains one manually installed VPK with no companion, manager, import, console output or setup step.
+
+## Can the game tell Settings when the profile is ready?
+
+This investigation started at the point where the engine makes a player's profile available. Both the [input service][engine-event] and [Citadel client UI][ui-event] name a handler for it. If the notification included the assignment table, Settings could use it even when the regular keybind map omitted those keys.
+
+| Candidate | What the pinned files show | What that gives the mod |
+| --- | --- | --- |
+| [Profile storage event][profile] | The only declared member is the split-screen slot. | A possible time to read. The slot cannot distinguish different bindings for the same player. |
+| [Binding change event][change] | The event has an empty declaration. | A possible reason to refresh. It supplies neither the changed key nor its assignment. |
+| [Input processing][process] and [user commands][buttons] | The client event has timing and loop state. User commands carry button states. [Jump and Mantle][masks] have separate action bits. | The action alone cannot tell I from L. Watching for gameplay input would also miss unused keys. |
+| [Instructor hints][instructor] | The server or map supplies a binding name to the hint system. | The declaration has no field returning the resolved keys to Settings. |
+
+Whether Panorama can subscribe to those native events or access a lookup inside the handlers remains unknown. A notification would help only in combination with a reader. [Reopening Settings already triggered a new lookup in #29](history.md#windows-test-after-pr-29).
+
+## Can a VPK load the table indirectly?
+
+- **Configuration inheritance.** [User settings][paths] use `USRLOCAL`, which the [engine associates with the Steam profile][steam-path]. The [Panorama config alias][named] points to `panorama/config`. The nine tracked default VCFG files and [moddefaults.txt][defaults] contain no `#base`, `#include`, `USRLOCAL`, `user_keys` or `+in_mantle` reference. Valve's [older KeyValues code][kv] illustrates relative includes and merging. It cannot establish how Deadlock resolves this profile. Even a successful include would need a consumer that exposes the resulting key/value pairs to Panorama. Replacing [defaults][key-default] could change the player's configuration and was excluded.
+- **Key name resources.** The [engine's English keybindings resource][english] contains a description of moving forward. [Panorama][panorama-cfg] and [Citadel][citadel-cfg] reference four keybind CFG resources under `{resources}`. Their contents are absent from this tracked snapshot. [Another Panorama project][ui-keys] uses similar files for UI shortcuts. A matching filename gives no evidence of access to a particular player's assignments.
+- **Steam Input.** Valve's [digital action origins][steam-input] can supply multiple origins for a controller and a manifest action. Deadlock has [separate keyboard and gamepad components][components]. No example here maps an arbitrary keyboard console command to Steam Input origins.
+- **Settings Share.** The [Share code label][share] exists. [Client symbols][iterator] refer to the keybind map iterator and [the preview][preview] uses the map. The [player's map omitted I and L](history.md#windows-test-after-pr-12). A public [reticle decoder][reticle] covers crosshair data. Whether a full export also includes engine-only bindings remains unknown. No export, clipboard contents or private profile was collected.
+
+## What previous experiments ruled out
+
+| Route | Evidence and limit |
+| --- | --- |
+| Native controls and conflict checks | The [stock keyboard component][keyboard] declares two glyphs. Windows showed Space/J in the row and prompts. [J produced a Jump conflict in Move right, while I and L did not](history.md#windows-test-after-pr-33). [Toggle Crouch could take precedence over L](history.md#eight-observations). A missing warning cannot establish that a key is free. |
+| Text and action formatting | [Indexed labels](history.md#windows-test-after-pr-31), [panel variables](history.md#windows-test-after-pr-32) and legacy hints yielded no reliable additional keys. Across the audited layouts and English resources, none of 195 `citadel_binding` references used a plus-prefixed command. The eight `citadel_key` references supplied literal keys. Other arguments may work at runtime. |
+| Direct readers | The [supplied VCFG structure](history.md#windows-test-after-pr-13) puts commands in `config.bindings`. The [file and reverse lookup tests](history.md#windows-test-after-pr-32) found no usable reader in Settings. A table translating Mantle to `+in_mantle` identifies the command but carries no player-specific keys. |
+| Console and client Lua | [Queue callbacks lacked text](history.md#windows-test-after-pr-15), and [dispatch returned a boolean](history.md#windows-test-after-pr-17). The [#8 build with a console layout override](history.md#windows-test-after-pr-8) failed to launch. The cause remains unknown. [Lua registration was never confirmed](history.md#windows-test-after-pr-32). The #33 check removed both Lua overrides. None of these routes is required by the offline comparison below. |
+| Other mods | [QOLLOCK][qol] reads rendered action glyphs. [Chat wheel][wheel] reads labels the game fills. [DL Radio][radio] and [DeadlockUtils][utils] register known shortcuts and respond to presses. [Panorama registration][register] requires a key name. [Browser storage][storage] can remember mod-owned data after a save. None of those examples recovers an unseen player's command table before input. |
+| Launch-time generation | [Deadlock Mod Manager's portrait builder][manager] can provide data through generated assets. In a local simulation, changing only a synthetic profile gave identical file-existence answers in an unchanged VPK. External generation supplied the missing information, and stale files reproduced the previous profile's keys. This requires a writer outside the VPK. |
+
+## What worked offline
+
+Earlier experiments parsed 903 distinct pairs from 43 supported key names in synthetic data. Compiling the known bindings into disposable VPKs displayed them in a simulated Settings session. Reusing a package after switching profiles kept the old labels. This confirmed the need for a fresh source on each visit.
+
+The #33 comparison used decompiled scripts, an empty session cache, native Space/J prompts and no console delivery. The test harness supplied the saved table. The Windows tests found no such reader in Settings.
+
+| Input | Observation |
+| --- | --- |
+| No reader | Both shipped variants showed only Space/J. |
+| Mock table with I/L, or scancodes 12 and 15 | The experimental row and editors showed I/L before typing. |
+| Different mock table with B/V on reopen | The same experimental script refreshed to B/V. |
+| Fresh cleared profile, compound command or a conflicting native owner | The experiment imported no extra keys. |
+| Last imported keys explicitly cleared or reassigned on reopen | #33 kept stale labels. The file refresh guard requires a nonempty result. This case was observed only in simulation. |
+
+A disposable prototype accepted an empty result only after two consistent reads from the same source explicitly accounted for every previously imported key. It cleared those labels on explicit removal or reassignment and retained them on missing, partial, malformed or changing data. The prototype disabled lookup commands and listeners. Both layouts and the stylesheet matched #33 after decompilation. The change remains experimental. The actual file format after clearing a key and the active profile's identity still need verification. An empty file alone must never authorize an unbind.
+
+## Reproduce the checks
+
+From the repository root, run the focused [simulations](../tests/binding_check.test.js) and the full suite with the [build prerequisites](build.md). The simulations use synthetic values and never launch the game.
+
+```sh
+node --test --test-name-pattern="profile research" tests/binding_check.test.js
+node --test tests/*.test.js
+```
+
+For the [offline source audit](../tools/audit_binding_sources.py), use an unpacked [GameTracking snapshot][revision] with original line endings. Supply the directory containing `game`, `Protobufs` and `DumpSource2`. The audit checks a combined digest of the 625 selected files before searching them. It needs no player files.
+
+```sh
+python3 tools/audit_binding_sources.py /path/to/GameTracking-Deadlock
+```
+
+The inventory includes 475 layouts, 57 client event definitions, 54 protocol schemas, six Panorama scripts, 14 English resources, ten defaults and nine supporting files. A search miss describes this snapshot only.
+
+## What would justify another Windows build?
+
+Find a read-only interface or a native control whose value changes with the **engine** assignment while the two native keys stay fixed. With one unchanged VPK and no prior cache, distinguish I/L, B/V and a cleared profile before hover, typing or saving. Repeat after reopening Settings. Verify that a missing read cannot erase a manual edit, mix accounts or authorize an unbind. Only then test the same behavior on other actions and across restarts.
+
+[revision]: https://github.com/SteamTracking/GameTracking-Deadlock/tree/f01138fa6ce761352d3e3cc76661d6b9731602ad
+[engine-event]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/bin/win64/engine2_strings.txt#L3248
+[ui-event]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/bin/win64/client_strings.txt#L19334
+[profile]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/DumpSource2/schemas/client/EventProfileStorageAvailable_t.h#L1-L5
+[change]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/resource/game.gameevents#L623-L624
+[process]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/DumpSource2/schemas/client/EventClientProcessGameInput_t.h#L1-L7
+[buttons]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/Protobufs/usercmd.proto#L4-L21
+[masks]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/DumpSource2/schemas/client/InputBitMask_t.h#L7-L37
+[instructor]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/core/pak01_dir/resource/core.gameevents#L588-L606
+[paths]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/gameinfo.gi#L73-L78
+[steam-path]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/bin/win64/engine2_strings.txt#L7160-L7164
+[named]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/core/pak01_dir/panorama/panorama_config.txt#L3-L10
+[defaults]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/cfg/moddefaults.txt#L1-L4
+[kv]: https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/tier1/KeyValues.cpp#L2046-L2152
+[key-default]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/cfg/user_keys_default.vcfg#L1-L14
+[english]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/core/resource/keybindings_english.txt#L1-L8
+[panorama-cfg]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/bin/win64/panorama_strings.txt#L5453-L5455
+[citadel-cfg]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/bin/win64/client_strings.txt#L38068
+[ui-keys]: https://github.com/momentum-mod/panorama/blob/a202fe1ff83083b9be4f599996aad2e4ca5d03cc/default_keybinds.cfg#L1-L17
+[steam-input]: https://partner.steamgames.com/doc/api/ISteamInput#GetDigitalActionOrigins
+[components]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/citadel_ui_binding.xml#L11-L14
+[keyboard]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/citadel_ui_keyboard_binding.xml#L8-L18
+[share]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings_share.xml#L32-L42
+[iterator]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/bin/win64/client_strings.txt#L2887
+[preview]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings_share_preview.xml#L23-L26
+[reticle]: https://github.com/deadlock-api/deadlock-api/blob/ac4ed357cb99c5efacb77c0f114c5cfe7bd8a1bf/crates/crosshair/src/code.rs#L1-L15
+[qol]: https://github.com/civo7/QOLLOCK/blob/6f986ab97f7b06da59655a58c9893a9f9d96193e/panorama/scripts/manifests/ql_keyboard/manifest.js#L30-L55
+[wheel]: https://github.com/GPSolo/qollock-chatwheel/blob/b086c61a1732e5923fabbc427151b790391bfe1f/docs/EVIDENCE.md#L357-L379
+[radio]: https://github.com/Iselinnn/deadlock/blob/2a52b10f6973a24e0106945db959640f43d31126/mod/src/panorama/scripts/efir.js#L1374-L1427
+[utils]: https://github.com/Oluizk/DeadlockUtils/blob/be1da0c189102e7c52073ee6abbbd58a9776e171/mod/src/90-principal.js#L34-L53
+[register]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/bin/win64/panorama_strings.txt#L3231-L3233
+[storage]: https://github.com/civo7/QOLLOCK/blob/6f986ab97f7b06da59655a58c9893a9f9d96193e/docs/core/storage_bridge.md#L1-L18
+[manager]: https://github.com/deadlock-mod-manager/deadlock-mod-manager/blob/c4957c38f42ba5afdf9e85d94f1dafbca4c2d584/apps/desktop/src-tauri/src/squads/overlay/build.rs#L116-L151

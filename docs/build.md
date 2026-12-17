@@ -64,6 +64,8 @@ All complete sources must agree, and the same source must return the same suppor
 
 ### Windows comparison in J33
 
+This comparison is complete. See the [Windows results](history.md#windows-test-after-pr-33) and the [offline investigation of automatic discovery](binding-research.md) before planning another build. The steps below document the original test.
+
 Use the check VPK alone with the existing Space/J pair and the two confirmed console assignments. Keep F7 closed until the end. **Cancel every dialog.** Never press Confirm, Reset or a trash button during this comparison.
 
 1. Open **Settings → Keybinds → Movement**, wait two seconds before editing, and note which keys are visible on Jump / mantle. Click Space, wait one second and Cancel.
