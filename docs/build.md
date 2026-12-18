@@ -45,9 +45,15 @@ Only confirming a changed extra binding sends a bind or unbind command. The scri
 
 [Modlock](https://paralin.github.io/modlock/reference/cli#game-files) compiles four resources into a single VPK. The build checks an independent list of allowed paths, the script includes, the structure of both decompiled layouts, the JavaScript and the expected CSS selectors. The [launch regression](history.md#windows-test-after-pr-8) shows why package checks also need a Windows launch test.
 
+## Engine binding lookup check
+
+Run `python3 tools/build.py --lookup-check` for **add-more-keybinds-jump-lookup.vpk** and `node --test tests/lookup_check.test.js` for the [J43 simulations](binding-research.md#what-j43-measures). Follow the [Windows check](binding-research.md#one-windows-check) to determine which methods the game exposes.
+
+The six entries include the four standard resources, `panorama/scripts/amk_lookup.vjs_c` and `panorama/layout/hud_hideout.vxml_c`. The builder compares the compiled script with its source and checks the Hideout against its pinned layout after removing the single script include. A mod that also replaces the Hideout layout can prevent the test from running. J43 needs no language override.
+
 ## Localization check
 
-Run `python3 tools/build.py --token-check` to create **add-more-keybinds-jump-tokens.vpk**. Run `node --test tests/token_check.test.js` for the [J42 simulations](binding-research.md#what-j42-measures). The [Windows check](binding-research.md#one-windows-check) starts in the Hideout.
+Run `python3 tools/build.py --token-check` to create **add-more-keybinds-jump-tokens.vpk**. Run `node --test tests/token_check.test.js` for the [J42 simulations](binding-research.md#what-j42-measures). See the [Windows result](history.md#windows-test-after-pr-42).
 
 The builder verifies the hashes of the stock Hideout layout and English keybindings resource. It adds one script include and inserts private `AMK42_` translations while preserving every original entry. It checks all seven package paths, reads back the language file and compares the decompiled script and layout with their sources. Other mods replacing `panorama/layout/hud_hideout.vxml_c` or `resource/keybindings_english.txt` can prevent this test from loading. The standard package contains neither override.
 

@@ -1,8 +1,8 @@
 # Can one VPK find existing console bindings?
 
-**Still open after the [Windows test of #41](history.md#windows-test-after-pr-41).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
+**Still open after the [Windows test of #42](history.md#windows-test-after-pr-42).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
 
-The [J42 diagnostic](#one-windows-check) asks Deadlock's language system to turn a command into key names before the player presses anything. It leaves the row and editor unchanged. Automatic import remains unverified. The target is one manually installed VPK that needs no companion, manager, import or console interaction.
+The [J43 diagnostic](#one-windows-check) checks whether Panorama can ask the engine for every key bound to a command or read each key's command directly. It leaves the row and editor unchanged. Automatic import remains unverified. The target is one manually installed VPK that needs no companion, manager, import or console interaction.
 
 ## Where the assignments are stored
 
@@ -21,11 +21,31 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 ## One Windows check
 
-1. With Deadlock closed, move the previous Jump VPK outside the mods folder. Install only [**add-more-keybinds-jump-tokens.vpk**](../add-more-keybinds-jump-tokens.vpk?raw=true) as `pak91_dir.vpk`.
+1. With Deadlock closed, move the previous Jump VPK outside the mods folder. Install only [**add-more-keybinds-jump-lookup.vpk**](../add-more-keybinds-jump-lookup.vpk?raw=true) as `pak91_dir.vpk`.
 2. Enter the Hideout directly. Once you can move, stand still for six seconds. Leave Settings closed and skip the jumps.
-3. Open F7 and copy just the `[Jump] J42` lines. If none appear, report that. No commands or saves are needed.
+3. Open F7 and copy just the `[Jump] J43` lines. If none appear, report that. No commands or saves are needed.
 
 Enter the Hideout within five minutes of launch. If launch or the HUD fails, close Deadlock and restore the previous VPK.
+
+## What J43 measures
+
+The [community SDK header](https://github.com/alliedmodders/hl2sdk/blob/0af9332394a4eb3fb904610543d266f54b7ad820/public/cdll_int.h#L602-L606) describes `Key_LookupBindingEx`. A [Source HUD example](https://github.com/alliedmodders/hl2sdk/blob/4e0975afe5b2994c76ec9b40951b6347b8788463/game/client/hud_locator_target.cpp#L510-L530) increments the index to retrieve successive keys for one command. [Deadlock lists native input and game UI services](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/DumpSource2/interfaces.txt#L21-L55). Only the Windows test can tell us whether Panorama exposes compatible JavaScript methods in this context.
+
+The [script](../src/lookup_check.js) checks named services, one level of nested services and existing HUD panel types. It checks script identifiers directly because a name can be in scope without appearing on the global object. It skips detected getters and never calls an unfamiliar method just because its name looks relevant. It reads twice, one second apart.
+
+- **Command to keys.** Check the two default arrows and a made-up command before requesting `+in_mantle`. Require an end to the list. Reject repeated keys, a third key and overlap with a recognized `+jump` response.
+- **Key to command.** If [button-code converters](https://github.com/alliedmodders/hl2sdk/blob/0af9332394a4eb3fb904610543d266f54b7ad820/public/inputsystem/iinputsystem.h#L127-L129) and a [button reader](https://github.com/alliedmodders/hl2sdk/blob/0af9332394a4eb3fb904610543d266f54b7ad820/public/IGameUIFuncs.h#L16-L28) exist, verify each name converts back to itself. Check the arrows and 43 supported keys. Reverse the key order on the second pass. Only standalone `+in_mantle` counts. An engine button number alone cannot identify an SDL scancode.
+
+| Report | Interpretation |
+| --- | --- |
+| `controls`, `services`, `hudTypes` | Two known Panorama methods, available service names and sampled types. A trailing plus marks the 512-panel limit. `skippedTrees`, `blocked` and `skipped` describe incomplete inspection. |
+| `methods`, `indexed`, `code`, `converters` | Relevant names are clues. A question mark identifies a getter. A code reader needs converters. `no-reader` means neither path was usable here. |
+| `controls-failed`, `conversion-failed`, `no-evidence` | A remapped arrow, unsupported key or missing response can prevent a result. No conclusion about whether a key is free. |
+| `changed`, `readers-changed`, `disagreement` | The two samples or independent answers did not agree. |
+| `native-overlap`, `unverified` | The existing tutorial pair matched at least one reported key or could not be read. The tutorial can only disqualify results. |
+| `one-way-keys-…`, `both-keys-…` | One direction returned a stable candidate or both directions agreed. Check [other profiles](#what-would-justify-automatic-import) before importing anything. |
+
+The [tests](../tests/lookup_check.test.js) use simulated services. The diagnostic never writes bindings, captures input, reads console output or changes input mode. F7 only displays the report.
 
 ## What J42 measures
 
@@ -184,6 +204,7 @@ A disposable prototype accepted an empty result only after two consistent reads 
 From the repository root, run the focused [simulations](../tests/binding_check.test.js) and the full suite with the [build prerequisites](build.md). The simulations use synthetic values and never launch the game.
 
 ```sh
+node --test tests/lookup_check.test.js
 node --test tests/token_check.test.js
 node --test tests/hud_check.test.js
 node --test tests/engine_check.test.js
