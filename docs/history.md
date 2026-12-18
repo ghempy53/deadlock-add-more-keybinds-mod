@@ -234,7 +234,13 @@ The Hideout log contained five stable readings. The Settings row, existing promp
 
 All 43 physical key displays rendered correctly, including I and L. None exposed a tested command or action field. The `checked-i,l=1,1` flags confirm only that the two letters rendered. The guide was missing and no matching methods surfaced.
 
-The standalone binder check stopped at `no-dashboard`. J37 found a window root, but its direct dashboard check failed. The reachable tutorial and hint panels are consistent with the HUD layout. The [J38 diagnostic](binding-research.md#what-j38-measures) checks which window owns the popup before attempting that comparison.
+The standalone binder check stopped at `no-dashboard`. J37 found a window root, but its direct dashboard check failed. The reachable tutorial and hint panels are consistent with the HUD layout. The J38 diagnostic checks which window owns the popup before attempting that comparison.
+
+## Windows test after PR #38
+
+The Hideout reached the outer HUD window through two window roots. Each of the three binders created both fields. The reference reproduced Space and J. Both readings of the command binders yielded `-,-` for `+in_mantle` and `+jump`. All 43 literal keys rendered, including I and L. The diagnostic found no command fields on them. The existing Jump row still reported Space and J.
+
+The J38 script used the same dash for a hidden letter, an empty field and the unbound icon. All three cases reproduced the same J38 log line in simulation. The [J39 diagnostic](binding-research.md#what-j39-measures) reports each separately. No Windows result yet identifies which case occurred.
 
 ## What remains open
 

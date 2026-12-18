@@ -72,6 +72,9 @@ function trial({ populate, customize, localize, globals, layout = "panel", cache
         if (id === "AMK38Isolated") return host;
         if (type === "CitadelSettingsKeyBinder") {
             const values = binders(props, parent);
+            host.SetHasClass("hasPrimaryBinding", !!values[0]);
+            host.SetHasClass("hasSecondaryBinding", !!values[1]);
+            host.SetHasClass("noKeyBinding", !values[0] && !values[1]);
             cap(host, "keyboardMainGlyph", values[0] || "");
             cap(host, "keyboardSecondaryGlyph", values[1] || "");
             return host;
@@ -137,7 +140,7 @@ test("J37 retains the native pair and distinguishes a literal echo from a comman
     assert.match(out, /stable row=space,j scoped=space,j\/-\/-\/-\/- inline=space,j/);
     assert.match(out, /letters=b,v .*raw=echo\/echo\/echo\/echo\/echo\/echo\/echo/);
     assert.match(out, /physical=43\/43 .*exact=- action=-/);
-    assert.equal(t.messages.length, 5);
+    assert.equal(t.messages.length, 10);
     assert.match(out, /stable layout=panel stock=space,j/);
     assert.deepEqual(t.calls, []);
     assert.equal(t.u.root.GetAttributeString("amk_jump_keys"), "");
@@ -226,7 +229,7 @@ test("J37 waits for Settings and cleans up on closure or timeout", () => {
     t.u.settings.AddClass("SettingsPopupVisible");
     t.tick(); t.tick();
     t.u.settings.AddClass("Hidden");
-    assert.match(t.finish(), /J38 closed$/);
+    assert.match(t.finish(), /J39 closed$/);
 });
 
 test("J37 standalone binders stay disabled outside Settings and require the known pair first", () => {
@@ -290,9 +293,9 @@ test("J37 preserves one sample and releases both hosts on interruption", () => {
     const closed = trial();
     closed.tick(); closed.tick(); closed.tick();
     closed.u.settings.AddClass("Hidden");
-    assert.match(closed.finish(), /J38 closed$/);
+    assert.match(closed.finish(), /J39 closed$/);
     for (const run of [t, closed]) {
-        assert.equal(run.messages.filter(line => line.includes("J38 early ")).length, 5);
+        assert.equal(run.messages.filter(line => line.includes("J39 early ")).length, 10);
         assert.doesNotMatch(run.messages.join("\n"), /stable/);
     }
 });
@@ -345,7 +348,7 @@ test("J37 reads named controls when a wrapper lookup fails as in J36", () => {
     assert.match(out, /layout=missing stock=space,j/);
     assert.match(out, /row=space,j scoped=space,j/);
     assert.match(out, /physical=43\/43 .*found=43 checked-i,l=1,1 exact=attr.command=i,l/);
-    assert.equal(t.messages.length, 5);
+    assert.equal(t.messages.length, 10);
 });
 
 test("J37 can read the Settings layout if only the panel's child lookup fails", () => {
@@ -404,8 +407,8 @@ test("J38 calibrates outside the popup in both the nested and standalone Hideout
         const out = t.finish();
         assert.ok(out.includes("binder=checked/space,j/i,l/-,- window=" + window +
             " roots=" + (window === "hud-base" ? 2 : 1) + " slots=2,2,2"));
-        assert.match(out, /J38 stable row=space,j/);
-        assert.match(out, /J38 stable physical=43\/43 .*exact=- action=-/);
+        assert.match(out, /J39 stable row=space,j/);
+        assert.match(out, /J39 stable physical=43\/43 .*exact=- action=-/);
         assert.equal(t.u.root.GetAttributeString("amk_jump_keys"), "");
     }
 });
@@ -465,4 +468,181 @@ test("J38 reports an empty reference layout separately from two empty fields", (
     const out = t.finish();
     assert.match(out, /binder=uncalibrated.*window=hud-base roots=2 slots=0,-,-/);
     assert.equal(t.calls.filter(([type]) => type === "CitadelSettingsKeyBinder").length, 1);
+});
+
+// Hold the Hideout setup constant and vary only the simulated native fields.
+function examine(configure, options = {}) {
+    const t = trial({window:"hud-base", binders({bind}) {
+        return bind === "Mantle" ? ["SPACE", "J"] : [];
+    }, ...options});
+    t.tick();
+    t.tick();
+    const row = t.u.root.FindChildTraverse("AMK38Command");
+    const first = row.FindChild("keyboardMainGlyph");
+    const second = row.FindChild("keyboardSecondaryGlyph");
+    configure(first, second, row, t);
+    return t.finish();
+}
+
+test("J39 tells hidden keys apart from empty fields even when the J38 result is identical", () => {
+    const empty = examine(() => {});
+    const hidden = examine((a, b) => {
+        a.setGlyph("I");
+        a.visible = false;
+        b.setGlyph("L");
+        b.FindChildTraverse("KeyboardLetter").AddClass("Hide");
+    });
+    for (const out of [hidden, empty]) {
+        assert.match(out, /binder=checked\/space,j\/-,-\/-,- window=hud-base roots=2 slots=2,2,2/);
+        assert.match(out, /stable reference=hasPrimaryBinding,hasSecondaryBinding primary=key-space@active\/code=- secondary=key-j@active/);
+        assert.match(out, /stable jump=noKeyBinding primary=empty-main@active\/code=- secondary=empty-main@active/);
+        assert.match(out, /stable row=space,j/);
+    }
+    assert.match(hidden, /stable in_mantle=noKeyBinding primary=key-i@hidden-field\/code=- secondary=key-l@hidden-leaf/);
+    assert.match(empty, /stable in_mantle=noKeyBinding primary=empty-main@active\/code=- secondary=empty-main@active/);
+    assert.doesNotMatch(empty, /key-[il]@/);
+});
+
+test("J39 distinguishes blank labels, unbound icons, missing fields and unsupported content", () => {
+    const cases = [
+        ["missing-field", g => g.DeleteAsync()],
+        ["missing-main", g => g.FindChild("MainGlyph").DeleteAsync()],
+        ["other-icon", (g,m) => new Panel("KeyboardButtonImage", m)],
+        ["mouse-icon", (g,m) => new Panel("MouseButtonImage", m)],
+        ["other-content", (g,m) => { new Panel("Info", m).text = "i"; }],
+        ["blank-label", g => g.setGlyph("   ")],
+        ["unbound-icon", (g,m) => new Panel("KeyboardButtonImage", m).AddClass("UnboundKeyboardGlyph")],
+        ["empty-main", () => {}],
+        ["read-error", g => { g.FindChildTraverse = () => { throw Error("stale"); }; }]
+    ];
+    for (const [name, setup] of cases) {
+        const out = examine(g => setup(g, g.FindChild("MainGlyph")));
+        assert.ok(out.includes("in_mantle=noKeyBinding primary=" + name), name);
+        assert.match(out, /stable jump=noKeyBinding/);
+        assert.doesNotMatch(out, /sample-error|key-i@/);
+    }
+});
+
+test("J39 records independent flags, hidden wrappers and codes without trusting stale labels", () => {
+    const out = examine((a,b,row) => {
+        row.AddClass("missingBinding");
+        a.setGlyph("L");
+        const fx = new Panel("LabelFXContainer", row);
+        fx.visible = false;
+        a.SetParent(new Panel("BindingLabelContainer", fx));
+        a.attributes.buttoncode = "I";
+        b.setGlyph("I");
+        b.FindChild("MainGlyph").visible = false;
+        b.attributes.buttoncode = "L";
+    });
+    assert.match(out, /stable in_mantle=noKeyBinding,missingBinding primary=key-l@hidden-parent\/code=i secondary=key-i@hidden-main\/code=l/);
+    assert.match(out, /stable row=space,j/);
+});
+
+test("J39 excludes the modifier subtree, separates mixed content and withholds arbitrary text", () => {
+    const out = examine((a,b) => {
+        a.AddClass("HasModifierKey");
+        new Panel("KeyboardLetter", new Panel("ModifierGlyph", a)).text = "I";
+        a.setGlyph("L");
+        b.setGlyph("private label");
+        b.attributes.buttoncode = "private command";
+        new Panel("KeyboardButtonImage", b.FindChild("MainGlyph")).AddClass("UnboundKeyboardGlyph");
+    });
+    assert.match(out, /primary=key-l@active\+modifier\/code=- secondary=mixed-other-label@active\+unbound-icon@active\/code=\?/);
+    assert.doesNotMatch(out, /key-i@|private|\+in_mantle/);
+});
+
+test("J39 calibrates a collapsed prompt, literal attributes and an unused secondary without exposing other keys", () => {
+    const out = examine((a,b,row,t) => {
+        const right = new Panel("MoveRightBinder", t.u.settings);
+        right.AddClass("hasPrimaryBinding");
+        const unused = cap(right, "keyboardSecondaryGlyph", "Y");
+        unused.attributes.buttoncode = "Y";
+        const prompt = new Panel("AMKMantleKeys", t.u.settings);
+        prompt.visible = false;
+        const keyboard = new Panel("KeyboardBindingComponent", prompt);
+        cap(keyboard, "MainBind", "SPACE");
+        cap(keyboard, "SecondaryBind", "J");
+        const alt = t.u.settings.FindChildTraverse("AMK37_ScopeCommand");
+        cap(alt, "MainBind", "I").visible = false;
+        cap(alt, "SecondaryBind", "L").visible = false;
+    });
+    assert.match(out, /collapsed=key-space@hidden-owner\/code=-,key-j@hidden-owner\/code=- unused=other-label@active\/code=present literal-codes=i,l/);
+    assert.match(out, /scoped-command=key-i@hidden-field\/code=-,key-l@hidden-field/);
+    assert.doesNotMatch(out, /key-y@|code=y/);
+});
+
+test("J39 reports early and late field changes even when the visible comparison never changes", () => {
+    const out = examine((a,b,row,t) => {
+        a.visible = false;
+        a.setGlyph("I");
+        t.tick();
+        a.setGlyph("");
+    });
+    assert.match(out, /stable layout=.*binder=checked\/space,j\/-,-\/-,-/);
+    assert.match(out, /early in_mantle=noKeyBinding primary=key-i@hidden-field/);
+    assert.match(out, /late in_mantle=noKeyBinding primary=empty-main@hidden-field/);
+    assert.doesNotMatch(out, /stable in_mantle=/);
+});
+
+test("J39 cannot mistake unsupported enumeration or a truncated subtree for an empty field", () => {
+    const out = examine((a,b) => {
+        a.FindChild("MainGlyph").Children = () => { throw Error("not implemented"); };
+        const m = b.FindChild("MainGlyph");
+        for (let n = 0; n < 30; n++) new Panel("Unexpected", m);
+    });
+    assert.match(out, /primary=unknown-children\/code=- secondary=overflow/);
+    const named = examine(a => {
+        a.setGlyph("I");
+        a.FindChild("MainGlyph").Children = undefined;
+    });
+    assert.match(named, /primary=lookup-key-i@active/);
+});
+
+test("J39 cross-checks empty child lists and keeps both leaves if enumeration is partial", () => {
+    const out = examine((a,b) => {
+        a.setGlyph("I");
+        a.FindChild("MainGlyph").Children = () => [];
+        a.FindChildTraverse("KeyboardLetter").AddClass("Hidden");
+        b.setGlyph("I");
+        b.FindChildTraverse("KeyboardLetter").visible = false;
+        const main = b.FindChild("MainGlyph");
+        new Panel("KeyboardLetter", new Panel("KeyboardKey", main)).text = "L";
+        new Panel("broken", main).Children = () => null;
+    });
+    assert.match(out, /binder=checked\/space,j\/-,-\/-,-/);
+    assert.match(out, /primary=lookup-key-i@hidden-leaf\/code=- secondary=lookup-mixed-key-i@hidden-leaf\+key-l@active/);
+});
+
+test("J39 rejects named lookups that point outside MainGlyph and keeps fields readable if flags fail", () => {
+    const out = examine((a,b,row) => {
+        const wrong = new Panel("KeyboardLetter", new Panel("ModifierGlyph", a));
+        wrong.text = "I";
+        a.FindChild("MainGlyph").FindChildTraverse = id => id === "KeyboardLetter" ? wrong : null;
+        row.BHasClass = () => { throw Error("stale class"); };
+        b.attributes.buttoncode = "L";
+    });
+    assert.match(out, /in_mantle=flags-error primary=lookup-unverified\/code=- secondary=empty-main@unknown-visibility\/code=l/);
+    assert.doesNotMatch(out, /key-i@/);
+});
+
+test("J39 never uses a Hidden label to calibrate command probes", () => {
+    const calls = [];
+    const t = trial({binders({bind}) { calls.push(bind); return ["SPACE","J"]; }});
+    t.tick();
+    t.u.root.FindChildTraverse("AMK38Reference").FindChildTraverse("KeyboardLetter").AddClass("Hidden");
+    assert.match(t.finish(), /binder=uncalibrated/);
+    assert.deepEqual(calls, ["Mantle"]);
+});
+
+test("J39 uses indexed children when native arrays are unavailable", () => {
+    const out = examine((a,b) => {
+        b.setGlyph("L");
+        for (const field of [a,b]) {
+            const main = field.FindChild("MainGlyph");
+            main.Children = undefined;
+            main.GetChildCount = () => main.children.length;
+        }
+    });
+    assert.match(out, /primary=empty-main@active\/code=- secondary=key-l@active/);
 });

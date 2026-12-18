@@ -47,9 +47,9 @@ Only confirming a changed extra binding sends a bind or unbind command. The scri
 
 ## Native control check
 
-Run `python3 tools/build.py --control-check` to build **add-more-keybinds-jump-controls.vpk** for the [J38 Windows check](binding-research.md#one-windows-check). This variant adds a [script](../src/control_check.js) and one transparent panel beside the existing Mantle prompts. The panel ignores input and takes up no layout space. It loads directly with Settings so the script can look up each control by ID. It uses the standard Jump behavior, with no dashboard, console or configuration override.
+Run `python3 tools/build.py --control-check` to build **add-more-keybinds-jump-controls.vpk** for the [J39 Windows check](binding-research.md#one-windows-check). This variant adds a [script](../src/control_check.js) and one transparent panel beside the existing Mantle prompts. The panel ignores input and takes up no layout space. It loads directly with Settings so the script can look up each control by ID. It uses the standard Jump behavior, with no dashboard, console or configuration override.
 
-The builder checks all five resource paths, compares the decompiled diagnostic with its source, restricts the sample layout to display controls and verifies the rest of the Settings layout against the standard build. The [simulations](../tests/control_check.test.js) exercise the nested Hideout HUD, dashboard, window changes, missing controls, timing, visibility, isolation of the temporary binder, misleading key names, cleanup and log contents. A simulation cannot establish which controls the Windows client populates.
+The builder checks all five resource paths, compares the decompiled diagnostic with its source, restricts the sample layout to display controls and verifies the rest of the Settings layout against the standard build. The [simulations](../tests/control_check.test.js) exercise the Hideout and dashboard windows, missing controls, isolation and cleanup. They also distinguish hidden letters, unbound icons, partial lookups, conflicting labels, stale fields and changes between samples. A simulation cannot establish which controls the Windows client populates.
 
 ## Dashboard and Settings file check
 
