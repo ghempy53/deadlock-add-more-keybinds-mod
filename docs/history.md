@@ -218,7 +218,7 @@ The corrected F7 observation was that neither `bind i ` nor `bind j ` suggested 
 
 The [files build](build.md#dashboard-and-settings-file-check) reported the same result on the delayed dashboard sample and in visible Settings. Both detected the stock icon and image. Neither detected the packaged script or known VCFG marker. The missing control also returned zero. The initial dashboard sample was absent from the supplied log.
 
-Both contexts reported `globals=yes readers=0 hints=-`. No tested reader exposed the assignments. Since the existence check also missed files known to be in the VPK, its zeroes cannot establish that any player file was missing. The Jump row and both native prompts supplied Space and J with no extras. The [next test](binding-research.md#one-windows-check) examines native controls without using file access.
+Both contexts reported `globals=yes readers=0 hints=-`. No tested reader exposed the assignments. Since the existence check also missed files known to be in the VPK, its zeroes cannot establish that any player file was missing. The Jump row and both native prompts supplied Space and J with no extras. The [next test](#windows-test-after-pr-36) examined native controls without using file access.
 
 ## Windows test after PR #36
 
@@ -247,6 +247,12 @@ The J38 script used the same dash for a hidden letter, an empty field and the un
 With the controls VPK on build 10973, both samples agreed. The visible Mantle reference and the hidden prompt each contained Space and J. The unused Move right secondary showed the unbound icon. Both fields for each of `+in_mantle` and `+jump` reported `empty-main@hidden-field` and the binder had `noKeyBinding`. The active command prompts were empty too. All 43 physical keys rendered with no command metadata.
 
 The reader could see letters behind a hidden parent. The tested command fields contained no I or L labels to recover. This says nothing about whether an engine binding works in gameplay. The [J40 experiment](binding-research.md#what-j40-measures) checks a separate output control in Settings.
+
+## Windows test after PR #40
+
+The console printed two different J40 markers. Both times the script read its own test label, but the detached display had no child labels, no readable text and no callbacks. Both attempts ended at `result=no-marker`. The markers reached F7 even though dispatch returned `false`. The four localization checks returned literal text.
+
+The script stopped before querying any bindings. This result rules out using that detached display for replies in this test. It gives no evidence that I or L changed. The [J41 experiment](binding-research.md#what-j41-measures) runs in the Hideout HUD independently of Settings and console replies.
 
 ## What remains open
 

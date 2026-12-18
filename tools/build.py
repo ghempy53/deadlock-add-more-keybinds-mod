@@ -28,6 +28,8 @@ STYLE = "panorama/styles/extra_jump"
 FILE_SCRIPT = "panorama/scripts/amk_files"
 CONTROL_SCRIPT = "panorama/scripts/amk_controls"
 ENGINE_SCRIPT = "panorama/scripts/amk_engine"
+HUD_SCRIPT = "panorama/scripts/amk_hud"
+HIDEOUT = "panorama/layout/hud_hideout"
 DASHBOARD = "panorama/layout/base_dashboard"
 CONTROL = "cfg/amk_j35_probe.vcfg"
 MARKER = b'"config"\n{\n\t"amk_control" "j35"\n}\n'
@@ -262,7 +264,22 @@ def add_engine_check(stage, layouts):
     layouts["popup_settings"] = insert_after(layouts["popup_settings"], "<scripts>", include)
 
 
-def verify(archive, expected, code, binding_check=False, *, file_check=False, control_check=False, engine_check=False):
+def hideout_source():
+    return pinned_resource(f"citadel/pak01_dir/{HIDEOUT}.xml",
+                           "d11104ac073b81b031225babbec28c2e0f25b012d687e63e5d1264eef00f803f")
+
+
+def add_hud_check(stage):
+    script = (SOURCE / "hud_check.js").read_bytes()
+    subprocess.run(["node", "--check"], input=script, check=True)
+    (stage / (HUD_SCRIPT + ".js")).write_bytes(script)
+    include = f'<scripts><include src="s2r://{HUD_SCRIPT}.vjs" /></scripts>'
+    xml = insert_after(hideout_source(), "</styles>", include)
+    (stage / (HIDEOUT + ".xml")).write_bytes(xml.encode())
+
+
+def verify(archive, expected, code, binding_check=False, *, file_check=False, control_check=False,
+           engine_check=False, hud_check=False):
     def decompile(path):
         return run("panorama", "decompile", "--archive", archive, path)
 
@@ -300,6 +317,18 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
         files.append(ENGINE_SCRIPT + ".vjs_c")
         if decompile(ENGINE_SCRIPT + ".vjs_c").rstrip() != (SOURCE / "engine_check.js").read_bytes().rstrip():
             raise ValueError("Engine diagnostic changed during compilation")
+    if hud_check:
+        files.extend(["panorama/layout/hud_hideout.vxml_c", "panorama/scripts/amk_hud.vjs_c"])
+        hideout = ET.fromstring(decompile(HIDEOUT + ".vxml_c"))
+        scripts = hideout.find("scripts")
+        expected_script = ET.fromstring('<scripts><include src="s2r://panorama/scripts/amk_hud.vjs" /></scripts>')
+        if scripts is None or structure(scripts) != structure(expected_script):
+            raise ValueError("Hideout must only load the isolated HUD check")
+        hideout.remove(scripts)
+        if structure(hideout) != structure(ET.fromstring(hideout_source())):
+            raise ValueError("Hideout UI changed")
+        if decompile(HUD_SCRIPT + ".vjs_c").rstrip() != (SOURCE / "hud_check.js").read_bytes().rstrip():
+            raise ValueError("HUD diagnostic changed during compilation")
     if sorted(entries) != sorted(files):
         raise ValueError(f"Unexpected package contents: {entries}")
     if (b"[Jump] J33 " in code) != binding_check or b"amk_jump_read_v" in code:
@@ -366,6 +395,7 @@ def main():
     variants.add_argument("--file-check", action="store_true", help="Test file access on the dashboard and in Settings")
     variants.add_argument("--control-check", action="store_true", help="Compare native keyboard controls in Settings")
     variants.add_argument("--engine-check", action="store_true", help="Check an isolated output control in Settings")
+    variants.add_argument("--hud-check", action="store_true", help="Check binding sources in Hideout gameplay")
     args = parser.parse_args()
     dest = ROOT / "add-more-keybinds-jump-check.vpk" if args.binding_check else DEST
     if args.file_check:
@@ -374,6 +404,8 @@ def main():
         dest = ROOT / "add-more-keybinds-jump-controls.vpk"
     if args.engine_check:
         dest = ROOT / "add-more-keybinds-jump-engine.vpk"
+    if args.hud_check:
+        dest = ROOT / "add-more-keybinds-jump-hud.vpk"
     BUILD.mkdir(exist_ok=True)
     if run("version").decode().split()[-1] != "v0.1.150":
         raise ValueError("Use Modlock v0.1.150 to reproduce this build")
@@ -393,6 +425,8 @@ def main():
             add_control_check(stage, layouts)
         if args.engine_check:
             add_engine_check(stage, layouts)
+        if args.hud_check:
+            add_hud_check(stage)
         for name, xml in layouts.items():
             ET.fromstring(xml)
             (stage / POPUPS / f"{name}.xml").write_bytes(xml.encode())
@@ -401,7 +435,7 @@ def main():
         if args.file_check:
             pack_control(archive)
         verify(archive, layouts, code, args.binding_check, file_check=args.file_check,
-               control_check=args.control_check, engine_check=args.engine_check)
+               control_check=args.control_check, engine_check=args.engine_check, hud_check=args.hud_check)
         archive.replace(dest)
         print(hashlib.sha256(dest.read_bytes()).hexdigest(), dest.name)
 
