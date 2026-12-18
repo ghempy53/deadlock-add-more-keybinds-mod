@@ -1,8 +1,8 @@
 # Can one VPK find existing console bindings?
 
-**Still open after the [Windows test of #33](history.md#windows-test-after-pr-33).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
+**Still open after the [Windows test of #35](history.md#windows-test-after-pr-35).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
 
-The [J35 diagnostic](#one-windows-check) compares file access at the dashboard and in Settings. It leaves the row and editor unchanged. Automatic import remains unverified. The target is one manually installed VPK that needs no companion, manager, import or console interaction.
+The [J36 diagnostic](#one-windows-check) asks native Panorama controls for the keys when Settings opens. It leaves the row and editor unchanged. Automatic import remains unverified. The target is one manually installed VPK that needs no companion, manager, import or console interaction.
 
 ## Where the assignments are stored
 
@@ -21,9 +21,32 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 ## One Windows check
 
-With Deadlock closed, replace the installed Jump mod with [**add-more-keybinds-jump-files.vpk**](../add-more-keybinds-jump-files.vpk?raw=true). Keep just one variant active, using the existing mod filename. Save the previous VPK outside the mods folder for rollback. This test adds a [dashboard layout][dashboard] script include, which can overlap another mod's `base_dashboard.vxml_c`. Restore the previous package if startup fails or the dashboard changes.
+With Deadlock closed, keep the previous package outside the mods folder. Install only [**add-more-keybinds-jump-controls.vpk**](../add-more-keybinds-jump-controls.vpk?raw=true) under the existing mod filename. Restore the previous package if the game or Settings fails to open.
 
-Launch Deadlock, wait eight seconds at the main menu, open **Settings → Keybinds**, wait two seconds, then open F7 and copy only the `[Jump] J35` lines. Leave every key untouched. No command, hover, save or match is needed. Space and J alone are expected even if a reader works. F7 only displays diagnostic results.
+Launch Deadlock and open **Settings → Keybinds** within five minutes. Wait three seconds, then copy the `[Jump] J36` lines from F7. Leave all bindings untouched. No commands, key presses in the editor, saves or matches are needed. **Space and J alone are expected even if the diagnostic finds I and L.** The script never applies its readings.
+
+## What J36 measures
+
+The [stock action prompt][action-format] names an action set, while the [physical key formatter][physical-format] takes a button name. The [client's two panel formats][client-format] suggest different directions of lookup. A glyph displaying its own input letter proves only that rendering works.
+
+[CS2's binder][cs2-binder] takes a command directly. [Deadlock's Hero Testing layout][standalone] uses standalone binders, but none of the 116 distinct explicit binder names in the 475 audited Deadlock layouts used a plus-prefixed command. Whether Deadlock accepts that syntax is an open question. The game [walks Settings binders][binder-walk] for the key map and critical bindings. To avoid adding rows to those collections, the diagnostic creates disabled binders only in a separate invisible container under a verified window root. It skips that test if isolation fails.
+
+The [script](../src/control_check.js) waits for visible Settings, samples twice half a second apart and removes the temporary controls. `stable` means both samples matched. Changed lines are marked `early` and `late`. For `scoped`, `inline` and `key`, slash-separated results follow the same order — `Mantle`, `+in_mantle`, `in_mantle`, an invented command and an invented action. The last two check for fallback behavior.
+
+| Reading | What to compare |
+| --- | --- |
+| `row`, `scoped`, `inline` | Compare the existing pair against a Default action prompt and the corresponding inline prompt. A new result also seen for an invented name is ambiguous. |
+| `binder` | After a disabled Mantle binder reproduces both distinct native keys, compare the [two command names][command-names]. The order is stage, reference, `+in_mantle`, `+jump`. `no-window`, `no-dashboard`, `no-pair`, `unavailable` or `uncalibrated` leaves that test unresolved. |
+| `letters`, `key`, `raw` | B and V check literal rendering. The raw formatter also starts with those controls. `echo` and `action` indicate a supplied name or a further action panel. Neither proves a command lookup. |
+| `physical`, `vars`, `fields`, `errors` | Count recognizable glyphs out of 43 supported inputs, access to dialog variables, nonempty field values and read errors. Only visible, unmodified key labels matching the requested button qualify. |
+| `exact`, `action` | For each field, separate exact `+in_mantle` values from the action name `Mantle`. Compare I and L against the native pair and the other keys. No arbitrary commands or label text are printed. |
+| `guide`, `tutorial`, `hints`, `methods` | Check the [historical Jump variable][historic-jump] on the original owner and its label only when loaded. The guide and tutorial also report rendered keys. Generic hint text can contain an [unrelated letter I][hint-icon]. Method names are inspected without invoking undocumented functions. |
+
+A missing panel, unsupported key, error or empty reading gives no evidence that a key is free. A repeatable I/L result distinct from controls would justify checking that the same source follows a changed assignment before importing anything. The experiment leaves the input mode, live rows and editor alone.
+
+## Earlier file check
+
+The [J35 Windows test](history.md#windows-test-after-pr-35) used a [dashboard layout][dashboard] script include and a packaged marker to compare dashboard and Settings access.
 
 | Result | Interpretation |
 | --- | --- |
@@ -146,3 +169,12 @@ Find a read-only interface or a native control whose value changes with the **en
 [register]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/bin/win64/panorama_strings.txt#L3231-L3233
 [storage]: https://github.com/civo7/QOLLOCK/blob/6f986ab97f7b06da59655a58c9893a9f9d96193e/docs/core/storage_bridge.md#L1-L18
 [manager]: https://github.com/deadlock-mod-manager/deadlock-mod-manager/blob/c4957c38f42ba5afdf9e85d94f1dafbca4c2d584/apps/desktop/src-tauri/src/squads/overlay/build.rs#L116-L151
+[action-format]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/resource/localization/citadel_main/citadel_main_english.txt#L5338
+[physical-format]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/resource/localization/citadel_main/citadel_main_english.txt#L2727-L2731
+[client-format]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/bin/win64/client_strings.txt#L17120-L17122
+[cs2-binder]: https://github.com/SteamTracking/GameTracking-CS2/blob/f9124d9694e54e9e4d62f04e65c6b2f8353debd2/game/csgo/pak01_dir/panorama/layout/settings/settings_kbmouse.xml#L99-L115
+[standalone]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/hud_hero_testing.xml#L426-L455
+[binder-walk]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/bin/win64/client_strings.txt#L2879-L2888
+[command-names]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/bin/win64/client_strings.txt#L2437-L2441
+[historic-jump]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/5f7648ea4549252e9fe1e3e47c7d00aa574e5e54/game/citadel/resource/localization/citadel_main/citadel_main_english.txt#L2547
+[hint-icon]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/hud_hints.xml#L10-L13

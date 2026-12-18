@@ -26,6 +26,7 @@ CLI = os.environ.get("MODLOCK") or shutil.which("modlock") or str(ROOT / ".tools
 SCRIPT = "panorama/scripts/extra_jump"
 STYLE = "panorama/styles/extra_jump"
 FILE_SCRIPT = "panorama/scripts/amk_files"
+CONTROL_SCRIPT = "panorama/scripts/amk_controls"
 DASHBOARD = "panorama/layout/base_dashboard"
 CONTROL = "cfg/amk_j35_probe.vcfg"
 MARKER = b'"config"\n{\n\t"amk_control" "j35"\n}\n'
@@ -217,7 +218,37 @@ def pack_control(archive):
     packed.replace(archive)
 
 
-def verify(archive, expected, code, binding_check=False, *, file_check=False):
+def control_snippet():
+    # Only display controls. The game walks editable binder descendants for
+    # its own key map, missing-bind checks and Settings export.
+    snippet = ET.Element("snippet", name="AMK36Samples")
+    box = ET.SubElement(snippet, "Panel", id="AMK36Box", hittest="false", hittestchildren="false",
+                        style="opacity: 0; ignore-parent-flow: true; width: 1px; height: 1px;")
+    cases = {"Native": "Mantle", "Command": "+in_mantle", "Bare": "in_mantle",
+             "Invalid": "+amk36_unassigned", "Unknown": "in_amk36_unassigned"}
+    for suffix, value in cases.items():
+        ET.SubElement(box, "CitadelBinding", id="Scope" + suffix, action=value,
+                      actionset="Default", show_single_bind="false")
+        ET.SubElement(box, "Label", id="Inline" + suffix, html="true",
+                      text="{g:citadel_binding:'Default." + value + "'}")
+    for suffix, value in {**cases, "LetterB": "B", "LetterV": "V"}.items():
+        ET.SubElement(box, "Label", id="Key" + suffix, html="true", text="{g:citadel_key:'" + value + "'}")
+    keys = list(string.ascii_lowercase + string.digits) + [
+        "space", "backspace", "mouse3", "mouse4", "mouse5", "mwheelup", "mwheeldown"]
+    for key in keys:
+        ET.SubElement(box, "CitadelKeyboardGlyph", id="Physical_" + key, buttoncode=key)
+    return ET.tostring(snippet, encoding="unicode")
+
+
+def add_control_check(stage, layouts):
+    script = (SOURCE / "control_check.js").read_bytes()
+    subprocess.run(["node", "--check"], input=script, check=True)
+    (stage / (CONTROL_SCRIPT + ".js")).write_bytes(script)
+    xml = insert_after(layouts["popup_settings"], "<snippets>", control_snippet())
+    layouts["popup_settings"] = insert_after(xml, "<scripts>", f'<include src="s2r://{CONTROL_SCRIPT}.vjs" />')
+
+
+def verify(archive, expected, code, binding_check=False, *, file_check=False, control_check=False):
     def decompile(path):
         return run("panorama", "decompile", "--archive", archive, path)
 
@@ -247,6 +278,10 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False):
             run("vpk", "unpack", archive, tmp, CONTROL)
             if (Path(tmp) / CONTROL).read_bytes() != MARKER:
                 raise ValueError("Missing or incorrect file diagnostic control")
+    if control_check:
+        files.append(CONTROL_SCRIPT + ".vjs_c")
+        if decompile(CONTROL_SCRIPT + ".vjs_c").rstrip() != (SOURCE / "control_check.js").read_bytes().rstrip():
+            raise ValueError("Native control check changed during compilation")
     if sorted(entries) != sorted(files):
         raise ValueError(f"Unexpected package contents: {entries}")
     if (b"[Jump] J33 " in code) != binding_check or b"amk_jump_read_v" in code:
@@ -256,6 +291,8 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False):
         includes = [f"s2r://{SCRIPT}.vjs"]
         if file_check and name == "popup_settings":
             includes.insert(0, f"s2r://{FILE_SCRIPT}.vjs")
+        if control_check and name == "popup_settings":
+            includes.insert(0, f"s2r://{CONTROL_SCRIPT}.vjs")
         if [item.get("src") for item in layout.findall(".//scripts/include")] != includes:
             raise ValueError(f"Unexpected script includes in {name}")
         if structure(layout) != structure(ET.fromstring(xml)):
@@ -263,6 +300,15 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False):
         if any(item.get("id", "").startswith("AMKDisplay") and len(item) for item in layout.iter()):
             raise ValueError(f"Extra binding fields must start empty in {name}")
         if name == "popup_settings":
+            if control_check:
+                samples = layout.find("./snippets/snippet[@name='AMK36Samples']")
+                if samples is None or any(p.tag not in {"snippet", "Panel", "Label", "CitadelBinding",
+                                                        "CitadelKeyboardGlyph"} for p in samples.iter()):
+                    raise ValueError("Unexpected native sample control")
+                layout.find("snippets").remove(samples)
+                layout.find("scripts").remove(layout.find("scripts/include"))
+                if structure(layout) != structure(ET.fromstring(patch(name))):
+                    raise ValueError("Native control check changed the Settings UI")
             verify_editor(layout, ET.fromstring(expected["citadel_popup_keybind"]))
             for n in (3, 4):
                 group = layout.find(f".//Panel[@id='AMKSlot{n}'][@hittest='false'][@hittestchildren='true']")
@@ -291,10 +337,13 @@ def main():
     variants = parser.add_mutually_exclusive_group()
     variants.add_argument("--binding-check", action="store_true", help="Build the separate Jump lookup experiment")
     variants.add_argument("--file-check", action="store_true", help="Test file access on the dashboard and in Settings")
+    variants.add_argument("--control-check", action="store_true", help="Compare native keyboard controls in Settings")
     args = parser.parse_args()
     dest = ROOT / "add-more-keybinds-jump-check.vpk" if args.binding_check else DEST
     if args.file_check:
         dest = ROOT / "add-more-keybinds-jump-files.vpk"
+    if args.control_check:
+        dest = ROOT / "add-more-keybinds-jump-controls.vpk"
     BUILD.mkdir(exist_ok=True)
     if run("version").decode().split()[-1] != "v0.1.150":
         raise ValueError("Use Modlock v0.1.150 to reproduce this build")
@@ -310,6 +359,8 @@ def main():
             target.write_bytes(code if path == SCRIPT + ".js" else (SOURCE / target.name).read_bytes())
         if args.file_check:
             add_file_check(stage, layouts)
+        if args.control_check:
+            add_control_check(stage, layouts)
         for name, xml in layouts.items():
             ET.fromstring(xml)
             (stage / POPUPS / f"{name}.xml").write_bytes(xml.encode())
@@ -317,7 +368,8 @@ def main():
         run("panorama", "compile", "-o", archive, stage)
         if args.file_check:
             pack_control(archive)
-        verify(archive, layouts, code, args.binding_check, file_check=args.file_check)
+        verify(archive, layouts, code, args.binding_check, file_check=args.file_check,
+               control_check=args.control_check)
         archive.replace(dest)
         print(hashlib.sha256(dest.read_bytes()).hexdigest(), dest.name)
 
