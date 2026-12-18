@@ -27,6 +27,7 @@ SCRIPT = "panorama/scripts/extra_jump"
 STYLE = "panorama/styles/extra_jump"
 FILE_SCRIPT = "panorama/scripts/amk_files"
 CONTROL_SCRIPT = "panorama/scripts/amk_controls"
+ENGINE_SCRIPT = "panorama/scripts/amk_engine"
 DASHBOARD = "panorama/layout/base_dashboard"
 CONTROL = "cfg/amk_j35_probe.vcfg"
 MARKER = b'"config"\n{\n\t"amk_control" "j35"\n}\n'
@@ -251,7 +252,17 @@ def add_control_check(stage, layouts):
     layouts["popup_settings"] = insert_after(xml, "<scripts>", f'<include src="s2r://{CONTROL_SCRIPT}.vjs" />')
 
 
-def verify(archive, expected, code, binding_check=False, *, file_check=False, control_check=False):
+def add_engine_check(stage, layouts):
+    # Only the existing Settings context runs the experiment. In particular,
+    # the engine console and startup layouts must never include a script.
+    script = (SOURCE / "engine_check.js").read_bytes()
+    subprocess.run(["node", "--check"], input=script, check=True)
+    (stage / (ENGINE_SCRIPT + ".js")).write_bytes(script)
+    include = f'<include src="s2r://{ENGINE_SCRIPT}.vjs" />'
+    layouts["popup_settings"] = insert_after(layouts["popup_settings"], "<scripts>", include)
+
+
+def verify(archive, expected, code, binding_check=False, *, file_check=False, control_check=False, engine_check=False):
     def decompile(path):
         return run("panorama", "decompile", "--archive", archive, path)
 
@@ -285,6 +296,10 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
         files.append(CONTROL_SCRIPT + ".vjs_c")
         if decompile(CONTROL_SCRIPT + ".vjs_c").rstrip() != (SOURCE / "control_check.js").read_bytes().rstrip():
             raise ValueError("Native control check changed during compilation")
+    if engine_check:
+        files.append(ENGINE_SCRIPT + ".vjs_c")
+        if decompile(ENGINE_SCRIPT + ".vjs_c").rstrip() != (SOURCE / "engine_check.js").read_bytes().rstrip():
+            raise ValueError("Engine diagnostic changed during compilation")
     if sorted(entries) != sorted(files):
         raise ValueError(f"Unexpected package contents: {entries}")
     if (b"[Jump] J33 " in code) != binding_check or b"amk_jump_read_v" in code:
@@ -296,6 +311,8 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
             includes.insert(0, f"s2r://{FILE_SCRIPT}.vjs")
         if control_check and name == "popup_settings":
             includes.insert(0, f"s2r://{CONTROL_SCRIPT}.vjs")
+        if engine_check and name == "popup_settings":
+            includes.insert(0, f"s2r://{ENGINE_SCRIPT}.vjs")
         if [item.get("src") for item in layout.findall(".//scripts/include")] != includes:
             raise ValueError(f"Unexpected script includes in {name}")
         if structure(layout) != structure(ET.fromstring(xml)):
@@ -303,6 +320,10 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
         if any(item.get("id", "").startswith("AMKDisplay") and len(item) for item in layout.iter()):
             raise ValueError(f"Extra binding fields must start empty in {name}")
         if name == "popup_settings":
+            if engine_check:
+                layout.find("scripts").remove(layout.find("scripts/include"))
+                if structure(layout) != structure(ET.fromstring(patch(name))):
+                    raise ValueError("Engine diagnostic changed the Settings UI")
             if control_check:
                 popup = layout.find("PopupSettings")
                 samples = popup.find("./Panel[@id='AMK37Box']")
@@ -344,12 +365,15 @@ def main():
     variants.add_argument("--binding-check", action="store_true", help="Build the separate Jump lookup experiment")
     variants.add_argument("--file-check", action="store_true", help="Test file access on the dashboard and in Settings")
     variants.add_argument("--control-check", action="store_true", help="Compare native keyboard controls in Settings")
+    variants.add_argument("--engine-check", action="store_true", help="Check an isolated output control in Settings")
     args = parser.parse_args()
     dest = ROOT / "add-more-keybinds-jump-check.vpk" if args.binding_check else DEST
     if args.file_check:
         dest = ROOT / "add-more-keybinds-jump-files.vpk"
     if args.control_check:
         dest = ROOT / "add-more-keybinds-jump-controls.vpk"
+    if args.engine_check:
+        dest = ROOT / "add-more-keybinds-jump-engine.vpk"
     BUILD.mkdir(exist_ok=True)
     if run("version").decode().split()[-1] != "v0.1.150":
         raise ValueError("Use Modlock v0.1.150 to reproduce this build")
@@ -367,6 +391,8 @@ def main():
             add_file_check(stage, layouts)
         if args.control_check:
             add_control_check(stage, layouts)
+        if args.engine_check:
+            add_engine_check(stage, layouts)
         for name, xml in layouts.items():
             ET.fromstring(xml)
             (stage / POPUPS / f"{name}.xml").write_bytes(xml.encode())
@@ -375,7 +401,7 @@ def main():
         if args.file_check:
             pack_control(archive)
         verify(archive, layouts, code, args.binding_check, file_check=args.file_check,
-               control_check=args.control_check)
+               control_check=args.control_check, engine_check=args.engine_check)
         archive.replace(dest)
         print(hashlib.sha256(dest.read_bytes()).hexdigest(), dest.name)
 

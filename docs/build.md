@@ -45,9 +45,15 @@ Only confirming a changed extra binding sends a bind or unbind command. The scri
 
 [Modlock](https://paralin.github.io/modlock/reference/cli#game-files) compiles four resources into a single VPK. The build checks an independent list of allowed paths, the script includes, the structure of both decompiled layouts, the JavaScript and the expected CSS selectors. The [launch regression](history.md#windows-test-after-pr-8) shows why package checks also need a Windows launch test.
 
+## Engine output check
+
+Run `python3 tools/build.py --engine-check` for **add-more-keybinds-jump-engine.vpk**. Run `node --test tests/engine_check.test.js` for the isolated simulations. The [Windows check](binding-research.md#one-windows-check) establishes whether the game sends any fresh output to a new `ConsoleText` control.
+
+The package adds one [script](../src/engine_check.js) and its include to the standard Settings layout. The builder verifies all five paths and checks that removing the include restores the original layout structure. The script creates the temporary control only after Settings becomes visible. It never loads a console layout, creates an input, reads the player's F7 window or changes bindings.
+
 ## Native control check
 
-Run `python3 tools/build.py --control-check` to build **add-more-keybinds-jump-controls.vpk** for the [J39 Windows check](binding-research.md#one-windows-check). This variant adds a [script](../src/control_check.js) and one transparent panel beside the existing Mantle prompts. The panel ignores input and takes up no layout space. It loads directly with Settings so the script can look up each control by ID. It uses the standard Jump behavior, with no dashboard, console or configuration override.
+Run `python3 tools/build.py --control-check` to build **add-more-keybinds-jump-controls.vpk** for the [J39 comparison](binding-research.md#what-j39-measures). This variant adds a [script](../src/control_check.js) and one transparent panel beside the existing Mantle prompts. The panel ignores input and takes up no layout space. It loads directly with Settings so the script can look up each control by ID. It uses the standard Jump behavior, with no dashboard, console or configuration override.
 
 The builder checks all five resource paths, compares the decompiled diagnostic with its source, restricts the sample layout to display controls and verifies the rest of the Settings layout against the standard build. The [simulations](../tests/control_check.test.js) exercise the Hideout and dashboard windows, missing controls, isolation and cleanup. They also distinguish hidden letters, unbound icons, partial lookups, conflicting labels, stale fields and changes between samples. A simulation cannot establish which controls the Windows client populates.
 

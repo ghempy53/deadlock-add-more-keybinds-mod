@@ -1,8 +1,8 @@
 # Can one VPK find existing console bindings?
 
-**Still open after the [Windows test of #38](history.md#windows-test-after-pr-38).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
+**Still open after the [Windows test of #39](history.md#windows-test-after-pr-39).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
 
-The [J39 diagnostic](#one-windows-check) checks whether hidden keys remain in the native controls when their visible fields look empty. It leaves the row and editor unchanged. Automatic import remains unverified. The target is one manually installed VPK that needs no companion, manager, import or console interaction.
+The [J40 diagnostic](#one-windows-check) tests whether an isolated output control can read fresh engine replies. It leaves the row and editor unchanged. Automatic import remains unverified. The target is one manually installed VPK that needs no companion, manager, import or console interaction.
 
 ## Where the assignments are stored
 
@@ -21,9 +21,27 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 ## One Windows check
 
-With Deadlock closed, keep the previous package outside the mods folder. Install only [**add-more-keybinds-jump-controls.vpk**](../add-more-keybinds-jump-controls.vpk?raw=true) under the existing mod filename. Restore the previous package if the game or Settings fails to open.
+1. With Deadlock closed, keep the previous VPK outside the mods folder. Install only [**add-more-keybinds-jump-engine.vpk**](../add-more-keybinds-jump-engine.vpk?raw=true) under the existing mod filename.
+2. Launch Deadlock and open **Settings → Keybinds** from the Hideout within five minutes. Wait five seconds without editing any bindings.
+3. Copy the single `[Jump] J40` line from F7. No commands or saves are needed. **Space and J alone are expected**, even if the check detects I and L.
 
-Launch Deadlock and open **Settings → Keybinds** from the Hideout within five minutes. Wait five seconds, then copy the `[Jump] J39` lines from F7. Leave all bindings untouched. No commands, key presses in the editor, saves or matches are needed. **Space and J alone are expected even if the diagnostic finds I and L.** The script never applies its readings.
+If Settings fails to open, close the game and restore the previous VPK.
+
+## What J40 measures
+
+The [#29 test](history.md#windows-test-after-pr-29) got notifications without the text the player could see in F7. The [console layout][output-layout] uses separate display and input controls. The [J40 script](../src/engine_check.js) creates a temporary, transparent `ConsoleText` display with input disabled. It never opens or inspects the [engine window][engine-layout]. Whether the display receives anything outside that window is unknown.
+
+A separate label checks ordinary text access. The test stops if it sees existing content. It then sends a unique `echo` and looks for that complete line in the new display's own text, its child labels and [`PostConsoleText`][post] events addressed to it. The listener is local to that temporary display and removed before logging. Only a source that received the marker can qualify. The script then surrounds a read-only [`key_findbinding +in_mantle` query][find-command] with fresh markers. A second query must independently return the same set of exact [player 0 assignments][assignment-lines]. No output becomes a command or changes a key.
+
+| J40 result | Interpretation |
+| --- | --- |
+| `repeat-keys=i,l` | Both replies identified I and L. Verify changed and cleared profiles before using this in the editor. |
+| `no-marker` | The temporary display did not expose the marker. No binding query ran. Compare `self`, `labels` and `posts`. A height change, callback count or dispatch return value alone cannot establish which keys are bound. |
+| `prefilled`, `label-failed`, `wrong-type`, `setup-error` | Calibration stopped before the marker. These cannot tell us whether the keys exist. |
+| `no-rows`, `incomplete`, `invalid-order`, `ambiguous`, `changed`, `disagreement` | The two replies could not establish the same supported keys. A key may still be bound. |
+| `limit`, `read-error`, `interrupted` | Content exceeded the inspection bounds, the read failed, or the test lost the original Settings context. |
+
+The independent `bare` comparison asks the localizer about `${in_mantle}`, `${jump}`, `${use}` and an invented name, in that order. [A CS2 resource][bare-example] uses the shorter spelling. Deadlock support is unverified. A literal, an empty value or the same response for the invented name cannot identify a key. This comparison never starts a binding query.
 
 ## What J39 measures
 
@@ -133,6 +151,7 @@ A disposable prototype accepted an empty result only after two consistent reads 
 From the repository root, run the focused [simulations](../tests/binding_check.test.js) and the full suite with the [build prerequisites](build.md). The simulations use synthetic values and never launch the game.
 
 ```sh
+node --test tests/engine_check.test.js
 node --test --test-name-pattern="profile research" tests/binding_check.test.js
 node --test tests/*.test.js
 ```
@@ -208,3 +227,9 @@ Find a read-only interface or a native control whose value changes with the **en
 [glyph-layout]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/citadel_ui_keyboard_glyph.xml#L8-L31
 [field-flags]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/settings_keybinder.css#L429-L456
 [unbound-icon]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/citadel_ui_keyboard_glyph.css#L118-L128
+[output-layout]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/core/pak01_dir/panorama/layout/console.xml#L15-L18
+[engine-layout]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/core/pak01_dir/panorama/layout/engineconsole.xml#L3-L5
+[find-command]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/DumpSource2/commands.txt#L2554-L2556
+[assignment-lines]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/bin/win64/engine2_strings.txt#L7679-L7680
+[bare-example]: https://github.com/SteamTracking/GameTracking-CS2/blob/f9124d9694e54e9e4d62f04e65c6b2f8353debd2/game/csgo/pak01_dir/resource/csgo_english.txt#L31496-L31515
+[post]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/bin/win64/panoramauiclient_strings.txt#L1167
