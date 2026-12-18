@@ -1,4 +1,4 @@
-// J38 reuses the J37 display controls. No result becomes an editable key.
+// J39 inspects the existing J38 binders and J37 display controls without editing either.
 (function () {
     "use strict";
     var settings = $.GetContextPanel();
@@ -8,7 +8,7 @@
     var outside, reference, command, alternate, original, stage = "no-window";
     var location = "unknown", windowCount = 0;
 
-    function log(text) { $.Msg("[Jump] J38 " + text); }
+    function log(text) { $.Msg("[Jump] J39 " + text); }
     function find(parent, id) {
         try { return parent && parent.FindChildTraverse(id); }
         catch (_) { return null; }
@@ -29,10 +29,13 @@
 
     // Only inspect physical key glyphs. A general HUD label can contain an
     // unrelated single letter, including the info icon in hud_hints.xml.
+    function hidden(node) {
+        return !node.visible || node.BHasClass("Hide") || node.BHasClass("Hidden");
+    }
     function activeChild(node, parent) {
         for (var n = 0; node && n < 20; n++) {
             if (node === parent) return true;
-            if (!node.visible || node.BHasClass("Hide")) return false;
+            if (hidden(node)) return false;
             node = node.GetParent();
         }
         return false;
@@ -42,7 +45,7 @@
         catch (_) { return "?"; }
     }
     function readGlyph(node) {
-        if (!node || !node.visible || node.BHasClass("Hide")) return "-";
+        if (!node || hidden(node)) return "-";
         if (node.BHasClass("HasModifierKey")) return "?";
         var main = find(node, "MainGlyph");
         if (!main) return "?";
@@ -172,6 +175,142 @@
     function binderShape(node) {
         if (!node) return "-";
         return Number(!!find(node, "keyboardMainGlyph")) + Number(!!find(node, "keyboardSecondaryGlyph"));
+    }
+
+    // Keep raw observations separate from readGlyph and the calibration gate.
+    // Stop at the owner. The diagnostic host itself is transparent by design.
+    function visibility(leaf, field, main, owner) {
+        try {
+            var state = "active", sawMain = false, sawField = false;
+            for (var node = leaf, i = 0; node && i < 20; node = node.GetParent(), ++i) {
+                if (node.id === "ModifierGlyph") return "unverified";
+                if (node === main) sawMain = true;
+                if (node === field && sawMain) sawField = true;
+                if (state === "active" && hidden(node)) {
+                    if (node === owner) state = "hidden-owner";
+                    else if (node === field) state = "hidden-field";
+                    else if (node === main) state = "hidden-main";
+                    else state = node === leaf ? "hidden-leaf" : "hidden-parent";
+                }
+                if (node === owner) return sawField ? state : "unverified";
+            }
+        } catch (_) { return "unknown-visibility"; }
+        return "unverified";
+    }
+    function buttonCode(field, redact) {
+        if (!field) return "missing";
+        try {
+            var value = field.GetAttributeString("buttoncode", "");
+            if (!value) return "-";
+            return redact ? "present" : key(value);
+        } catch (_) { return "error"; }
+    }
+    function leafValue(node, redact) {
+        if (node.id === "KeyboardLetter") {
+            if (typeof node.text !== "string") return "unreadable-label";
+            if (!node.text.trim()) return "blank-label";
+            var name = key(node.text);
+            return redact || name === "?" ? "other-label" : "key-" + name;
+        }
+        if (node.id === "KeyboardButtonImage")
+            return node.BHasClass("UnboundKeyboardGlyph") ? "unbound-icon" : "other-icon";
+        if (node.id === "MouseButtonImage") {
+            if (!redact) {
+                for (var i = 0; i < mouse.length; i++) if (node.BHasClass(mouse[i])) return "key-" + mouseKeys[i];
+            }
+            return "mouse-icon";
+        }
+        return "";
+    }
+
+    function glyphChildren(node) {
+        var children;
+        try { children = node.Children(); } catch (_) {}
+        if (Array.isArray(children)) return children;
+        try {
+            var size = node.GetChildCount();
+            if (!Number.isInteger(size) || size < 0 || size > 24) return null;
+            var indexed = [];
+            for (var i = 0; i < size; ++i) {
+                var next = node.GetChild(i);
+                if (!next) return null;
+                indexed.push(next);
+            }
+            return indexed;
+        } catch (_) { return null; }
+    }
+
+    // Inspect only MainGlyph. Its sibling ModifierGlyph can also contain
+    // KeyboardLetter. Never interpret a modifier, arbitrary label or stale
+    // second snippet as an authoritative assignment.
+    function payload(main, field, owner, redact) {
+        var stack = [main], parts = [], seen = [], count = 0, complete = true;
+        function record(node) {
+            var value = leafValue(node, redact);
+            if (!value) return false;
+            seen.push(node);
+            var state = visibility(node, field, main, owner);
+            parts.push(state === "unverified" ? state : value + "@" + state);
+            return true;
+        }
+        while (stack.length) {
+            if (++count > 24 || parts.length > 4) return "overflow";
+            var node = stack.pop();
+            if (record(node) || node.id === "ModifierGlyph") continue;
+            var children = glyphChildren(node);
+            if (!children) { complete = false; continue; }
+            if (children.length > 24) return "overflow";
+            for (var i = children.length - 1; i >= 0; --i) stack.push(children[i]);
+        }
+        // The named lookup can still find a hidden leaf when Children()
+        // returns an empty list. Keep both readings if they disagree.
+        ["KeyboardLetter", "KeyboardButtonImage", "MouseButtonImage"].forEach(function (id) {
+            try {
+                var leaf = main.FindChildTraverse(id);
+                if (leaf && seen.indexOf(leaf) < 0) {
+                    complete = false;
+                    record(leaf);
+                }
+            } catch (_) { complete = false; }
+        });
+        if (parts.length > 4) return "overflow";
+        if (parts.length) {
+            return (complete ? "" : "lookup-") + (parts.length > 1 ? "mixed-" : "") + parts.join("+");
+        }
+        if (!complete) return "unknown-children";
+        return (count === 1 ? "empty-main" : "other-content") + "@" + visibility(main, field, main, owner);
+    }
+    function inspectField(owner, id, redact) {
+        if (!owner) return "missing-owner";
+        try {
+            var field = owner.FindChildTraverse(id);
+            if (!field) return "missing-field";
+            var main = field.FindChildTraverse("MainGlyph");
+            var value = main ? payload(main, field, owner, redact) : "missing-main";
+            if (field.BHasClass("HasModifierKey")) value += "+modifier";
+            return value + "/code=" + buttonCode(field, redact);
+        } catch (_) { return "read-error"; }
+    }
+    function inspectBinder(row) {
+        if (!row) return "missing-owner";
+        var flags = ["hasPrimaryBinding", "hasSecondaryBinding", "noKeyBinding", "missingBinding"];
+        var active;
+        try { active = flags.filter(function (flag) { return row.BHasClass(flag); }).join(","); }
+        catch (_) { active = "flags-error"; }
+        return (active || "no-flags") +
+            " primary=" + inspectField(row, "keyboardMainGlyph") +
+            " secondary=" + inspectField(row, "keyboardSecondaryGlyph");
+    }
+    function inspectPrompt(prompt) {
+        if (!prompt) return "missing-owner";
+        return inspectField(prompt, "MainBind") + "," + inspectField(prompt, "SecondaryBind");
+    }
+    function baselines(box) {
+        var right = find(settings, "MoveRightBinder");
+        var unused = right && right.BHasClass("hasPrimaryBinding") && !right.BHasClass("hasSecondaryBinding");
+        return inspectPrompt(find(settings, "AMKMantleKeys")) +
+            " unused=" + (unused ? inspectField(right, "keyboardSecondaryGlyph", true) : "skipped") +
+            " literal-codes=" + buttonCode(control(box, "Physical_i")) + "," + buttonCode(control(box, "Physical_l"));
     }
 
     // A formatter can emit an action panel, echo the supplied button name,
@@ -313,6 +452,13 @@
             "layout=" + (box ? "panel" : "missing") + " stock=" + rendered(find(settings, "AMKMantleMulti")) +
                 " binder=" + binderReport() + " window=" + location + " roots=" + windowCount +
                 " slots=" + [reference, command, alternate].map(binderShape).join(","),
+            read("reference", function () { return inspectBinder(reference); }),
+            read("in_mantle", function () { return inspectBinder(command); }),
+            read("jump", function () { return inspectBinder(alternate); }),
+            read("collapsed", function () { return baselines(box); }),
+            read("scoped-command", function () { return inspectPrompt(control(box, "ScopeCommand")); }) +
+                " " + read("scoped-bare", function () { return inspectPrompt(control(box, "ScopeBare")); }) +
+                " " + read("scoped-invalid", function () { return inspectPrompt(control(box, "ScopeInvalid")); }),
             "row=" + pair() + " scoped=" + group("Scope") + " inline=" + group("Inline"),
             "letters=" + rendered(control(box, "KeyLetterB")) + "," + rendered(control(box, "KeyLetterV")) +
                 " key=" + group("Key") + " raw=" + raw.map(function (v) {

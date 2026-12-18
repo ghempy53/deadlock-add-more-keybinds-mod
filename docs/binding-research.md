@@ -1,8 +1,8 @@
 # Can one VPK find existing console bindings?
 
-**Still open after the [Windows test of #37](history.md#windows-test-after-pr-37).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
+**Still open after the [Windows test of #38](history.md#windows-test-after-pr-38).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
 
-The [J38 diagnostic](#one-windows-check) asks native Panorama controls for the keys when Settings opens. It leaves the row and editor unchanged. Automatic import remains unverified. The target is one manually installed VPK that needs no companion, manager, import or console interaction.
+The [J39 diagnostic](#one-windows-check) checks whether hidden keys remain in the native controls when their visible fields look empty. It leaves the row and editor unchanged. Automatic import remains unverified. The target is one manually installed VPK that needs no companion, manager, import or console interaction.
 
 ## Where the assignments are stored
 
@@ -23,9 +23,25 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 With Deadlock closed, keep the previous package outside the mods folder. Install only [**add-more-keybinds-jump-controls.vpk**](../add-more-keybinds-jump-controls.vpk?raw=true) under the existing mod filename. Restore the previous package if the game or Settings fails to open.
 
-Launch Deadlock and open **Settings → Keybinds** from the Hideout within five minutes. Wait three seconds, then copy the `[Jump] J38` lines from F7. Leave all bindings untouched. No commands, key presses in the editor, saves or matches are needed. **Space and J alone are expected even if the diagnostic finds I and L.** The script never applies its readings.
+Launch Deadlock and open **Settings → Keybinds** from the Hideout within five minutes. Wait five seconds, then copy the `[Jump] J39` lines from F7. Leave all bindings untouched. No commands, key presses in the editor, saves or matches are needed. **Space and J alone are expected even if the diagnostic finds I and L.** The script never applies its readings.
 
-## What J38 measures
+## What J39 measures
+
+Start with the `reference`, `in_mantle` and `jump` lines. These describe the same three [native binders][field-layout] as #38. The original `binder` line still shows what the visibility check returned. The new lines inspect the [main key][glyph-layout] directly, leaving modifier keys separate. The [row flags][field-flags] and the `buttoncode` attribute are independent clues.
+
+| Reading | Interpretation |
+| --- | --- |
+| `key-i@hidden-field`, `key-l@hidden-leaf` | I or L is present in a label. The suffix locates the first hidden panel on the path from the letter to the binder. The intentionally transparent host is outside this check. |
+| `@active` | No local visibility flag hid that path. CSS, the host and the binder's assignment flags can still affect what a player sees. |
+| `empty-main`, `blank-label`, `unbound-icon` | Respectively, a key container has no children, a text label has no text, or the control carries the [unbound icon][unbound-icon]. These describe the UI only. |
+| `missing-field`, `missing-main`, `unknown-children`, `read-error` | The control or its contents could not be verified. Treat the result as inconclusive. |
+| `lookup-`, `mixed-`, `unverified`, `+modifier` | Enumeration was incomplete, multiple values coexisted, the parent chain was wrong, or a modifier was present. Do not infer a plain binding from these cases. |
+| `collapsed`, `unused`, `literal-codes` | Compare the collapsed Mantle prompt with an unassigned Move right secondary when available. Its key name is withheld. The I and L attribute controls are literal inputs, independent of the player's bindings. |
+| `scoped-command`, `scoped-bare`, `scoped-invalid` | Check the same two fields inside Default action prompts for the command, its bare name and an invented command. |
+
+A hidden label may be stale. A change between the two samples, a disagreement with the field flags or a key code under a blank label deserves investigation before trusting that source. No reading is used to assign, remove or display a key.
+
+### Other comparisons
 
 The [stock action prompt][action-format] names an action set, while the [physical key formatter][physical-format] takes a button name. The [client's two panel formats][client-format] suggest different directions of lookup. A glyph displaying its own input letter proves only that rendering works.
 
@@ -188,3 +204,7 @@ Find a read-only interface or a native control whose value changes with the **en
 [hud-popup]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/hud.xml#L375
 [hud-base]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/base_hud.xml#L6-L7
 [dashboard-popup]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/dashboard.xml#L218
+[field-layout]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/settings_keybinder.xml#L23-L43
+[glyph-layout]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/citadel_ui_keyboard_glyph.xml#L8-L31
+[field-flags]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/settings_keybinder.css#L429-L456
+[unbound-icon]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/citadel_ui_keyboard_glyph.css#L118-L128
