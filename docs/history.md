@@ -214,6 +214,12 @@ Three attempts to pipe `key_findbinding` into `grep` returned the command's usag
 
 The corrected F7 observation was that neither `bind i ` nor `bind j ` suggested `+in_mantle` before execution. The supplied personal list and Base keybind export both contained Space and J for the matching pair. The extra keys were absent from those samples. The [game file investigation](binding-research.md#where-the-assignments-are-stored) compares the engine save with those settings and describes the next read-only test.
 
+## Windows test after PR #35
+
+The [files build](build.md#dashboard-and-settings-file-check) reported the same result on the delayed dashboard sample and in visible Settings. Both detected the stock icon and image. Neither detected the packaged script or known VCFG marker. The missing control also returned zero. The initial dashboard sample was absent from the supplied log.
+
+Both contexts reported `globals=yes readers=0 hints=-`. No tested reader exposed the assignments. Since the existence check also missed files known to be in the VPK, its zeroes cannot establish that any player file was missing. The Jump row and both native prompts supplied Space and J with no extras. The [next test](binding-research.md#one-windows-check) examines native controls without using file access.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

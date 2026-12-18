@@ -45,9 +45,15 @@ Only confirming a changed extra binding sends a bind or unbind command. The scri
 
 [Modlock](https://paralin.github.io/modlock/reference/cli#game-files) compiles four resources into a single VPK. The build checks an independent list of allowed paths, the script includes, the structure of both decompiled layouts, the JavaScript and the expected CSS selectors. The [launch regression](history.md#windows-test-after-pr-8) shows why package checks also need a Windows launch test.
 
+## Native control check
+
+Run `python3 tools/build.py --control-check` to build **add-more-keybinds-jump-controls.vpk** for the [J36 Windows check](binding-research.md#one-windows-check). This variant adds a [script](../src/control_check.js) and an inactive snippet to Settings. It uses the standard Jump behavior, with no dashboard, console or configuration override.
+
+The builder checks all five resource paths, compares the decompiled diagnostic with its source, restricts the sample layout to display controls and verifies the rest of the Settings layout against the standard build. The [simulations](../tests/control_check.test.js) exercise timing, visibility, isolation of the temporary binder, misleading key names, cleanup and log contents. A simulation cannot establish which controls the Windows client populates.
+
 ## Dashboard and Settings file check
 
-Run `python3 tools/build.py --file-check` to build **add-more-keybinds-jump-files.vpk** separately. Use the [single Windows check](binding-research.md#one-windows-check) for this variant. The standard Jump script, stylesheet and binding popup are unchanged. This variant omits the older J33 lookup experiment.
+Run `python3 tools/build.py --file-check` to build **add-more-keybinds-jump-files.vpk** separately. See the [Windows results](history.md#windows-test-after-pr-35) for this variant. The standard Jump script, stylesheet and binding popup are unchanged. This variant omits the older J33 lookup experiment.
 
 The builder verifies the pinned dashboard XML, adds one diagnostic include to the dashboard and one to Settings, and packs a 34-byte control at `cfg/amk_j35_probe.vcfg`. The control contains no bindings. The builder verifies all seven paths, reads the control back, compares the decompiled script with its source and checks the dashboard's original structure. Only the diagnostic script runs on the dashboard. The [simulation](../tests/file_check.test.js) covers timed samples, missing readers, controls, mixed results and log privacy.
 
