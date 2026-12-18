@@ -210,6 +210,10 @@ In the stock Move right editor, entering J in the second field identified Jump /
 
 Three attempts to pipe `key_findbinding` into `grep` returned the command's usage message. None supplied a filtered result. The [VPK-only investigation](binding-research.md) examines sources independent of console output and records which tests can run offline.
 
+## Follow-up after PR #34
+
+The corrected F7 observation was that neither `bind i ` nor `bind j ` suggested `+in_mantle` before execution. The supplied personal list and Base keybind export both contained Space and J for the matching pair. The extra keys were absent from those samples. The [game file investigation](binding-research.md#where-the-assignments-are-stored) compares the engine save with those settings and describes the next read-only test.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

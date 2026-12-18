@@ -2,7 +2,39 @@
 
 **Still open after the [Windows test of #33](history.md#windows-test-after-pr-33).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
 
-The research in #34 changes no game resources. There is no new Windows package to install. The target remains one manually installed VPK with no companion, manager, import, console output or setup step.
+The [J35 diagnostic](#one-windows-check) compares file access at the dashboard and in Settings. It leaves the row and editor unchanged. Automatic import remains unverified. The target is one manually installed VPK that needs no companion, manager, import or console interaction.
+
+## Where the assignments are stored
+
+| Source | Evidence from this player |
+| --- | --- |
+| [Saved engine table](history.md#windows-test-after-pr-13) | The supplied `user_keys.vcfg` recorded I and L under `config.bindings`, both with the exact command `+in_mantle`. Neither Space nor J appeared there. |
+| [Personal key list][personal] | The only Mantle record in `citadelkeys_personal.lst` held SPACE and J. None of 148 base records or six hero overrides contained I, L or the corresponding scancode names. |
+| Hero settings | The supplied `citadel_hero_settings.lst` contained crosshair, sensitivity and ability options. It had no assigned keys. |
+| Base keybind export | The checksum passed. The 141 records contained a single SPACE/J pair and no I, L or corresponding scancode strings. Each record's key fields matched a combination in the personal list. This comparison does not identify every numeric action ID. |
+
+These observations cover one profile. The earlier VCFG finding and later list files came from different tests. No personal files or share codes are distributed with the mod. The [Toggle Crouch observation](history.md#eight-observations) shows why even an exact saved assignment needs a check against the game's current action context.
+
+The [player's save log](history.md#windows-test-after-pr-29) distinguishes Steam Remote Storage's `user_keys.vcfg` from the local `cfg/user_keys_0_slot0.vcfg`. A [public log][save] also lists `cfg/user_keys_0_slot0.vcfg_lastclouded`. Players have reported [Steam userdata under remote][remote] and [the local game cfg directory][local]. The [game configuration][paths] names `USRLOCAL` for user settings and `MOD` for legacy settings. The [engine][steam-path] can choose a profile-specific root. A plain relative filename in Panorama does not establish which location it resolves to. A [native Steam file reader][steam-read] also needs a callable interface in the running layout.
+
+The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the pinned snapshot. It found no matching profile reader or command binding lookup in those configuration files, scripts and Pulse resources. A [core default file][lighting] even assigns I and L to lighting commands. The [Citadel default file][key-default] repeats K and uses `+jump` for a controller button. Neither file can supply a player's extra keys.
+
+## One Windows check
+
+With Deadlock closed, replace the installed Jump mod with [**add-more-keybinds-jump-files.vpk**](../add-more-keybinds-jump-files.vpk?raw=true). Keep just one variant active, using the existing mod filename. Save the previous VPK outside the mods folder for rollback. This test adds a [dashboard layout][dashboard] script include, which can overlap another mod's `base_dashboard.vxml_c`. Restore the previous package if startup fails or the dashboard changes.
+
+Launch Deadlock, wait eight seconds at the main menu, open **Settings → Keybinds**, wait two seconds, then open F7 and copy only the `[Jump] J35` lines. Leave every key untouched. No command, hover, save or match is needed. Space and J alone are expected even if a reader works. F7 only displays diagnostic results.
+
+| Result | Interpretation |
+| --- | --- |
+| `dashboard`, `dashboard-late`, `settings` | The script checks the dashboard twice, six seconds apart. A preloaded `settings-hidden` layout gets a second sample on first visible open within five minutes. A missing scope or `unknown` leaves that context unverified. |
+| `exists` | [Panorama's existence check][exists] receives fixed, relative paths and stock resource references. Compare the packaged `marker` with the unshipped `missing` control. If the pair differs from 1 and 0, raw path checks are inconclusive. Even a positive result supplies no contents or proof of ownership. |
+| `readers=0` or `hints` | No matching callable reader was tested, or another method name was visible. Names alone establish no return type. Unknown signatures are never invoked. |
+| `calibrated` | A KeyValues method returned the exact test value and distinguished the missing file. Only then does the diagnostic inspect `slot` (local filename), `user` (cfg filename) and `bare` (plain filename) separately. Defaults, the cloud history copy and both LST files are existence checks only. |
+| `entries-N/mantle-M` | A bindings object contained N string entries, M matching the entire command after trimming and case folding. A count cannot identify a particular key or the current account. `missing`, `error`, `shape` and `oversize` remain unknown. |
+| `nonempty-N/mantle-M` | A separate key-to-command method returned N nonempty strings among 43 supported names. Errors and invalid return types are counted separately. Partial results cannot prove that a key is free. |
+
+The [diagnostic](../src/file_check.js) makes no UI edits, registers no input hooks, reads no console output and sends no commands. It logs fixed labels and counts only. If a reader yields matching entries, the next check is whether it tracks controlled assignment changes without mixing accounts or mistaking a fallback file for the active profile.
 
 ## Can the game tell Settings when the profile is ready?
 
@@ -22,7 +54,7 @@ Whether Panorama can subscribe to those native events or access a lookup inside 
 - **Configuration inheritance.** [User settings][paths] use `USRLOCAL`, which the [engine associates with the Steam profile][steam-path]. The [Panorama config alias][named] points to `panorama/config`. The nine tracked default VCFG files and [moddefaults.txt][defaults] contain no `#base`, `#include`, `USRLOCAL`, `user_keys` or `+in_mantle` reference. Valve's [older KeyValues code][kv] illustrates relative includes and merging. It cannot establish how Deadlock resolves this profile. Even a successful include would need a consumer that exposes the resulting key/value pairs to Panorama. Replacing [defaults][key-default] could change the player's configuration and was excluded.
 - **Key name resources.** The [engine's English keybindings resource][english] contains a description of moving forward. [Panorama][panorama-cfg] and [Citadel][citadel-cfg] reference four keybind CFG resources under `{resources}`. Their contents are absent from this tracked snapshot. [Another Panorama project][ui-keys] uses similar files for UI shortcuts. A matching filename gives no evidence of access to a particular player's assignments.
 - **Steam Input.** Valve's [digital action origins][steam-input] can supply multiple origins for a controller and a manifest action. Deadlock has [separate keyboard and gamepad components][components]. No example here maps an arbitrary keyboard console command to Steam Input origins.
-- **Settings Share.** The [Share code label][share] exists. [Client symbols][iterator] refer to the keybind map iterator and [the preview][preview] uses the map. The [player's map omitted I and L](history.md#windows-test-after-pr-12). A public [reticle decoder][reticle] covers crosshair data. Whether a full export also includes engine-only bindings remains unknown. No export, clipboard contents or private profile was collected.
+- **Settings Share.** The [Share code label][share] exists. [Client symbols][iterator] refer to the keybind map iterator and [the preview][preview] uses the map. The [player's map omitted I and L](history.md#windows-test-after-pr-12). The public [reticle decoder][reticle] helped verify the export envelope. The keybind-only sample above also omitted both keys.
 
 ## What previous experiments ruled out
 
@@ -64,14 +96,23 @@ For the [offline source audit](../tools/audit_binding_sources.py), use an unpack
 
 ```sh
 python3 tools/audit_binding_sources.py /path/to/GameTracking-Deadlock
+python3 tools/audit_binding_sources.py --startup /path/to/GameTracking-Deadlock
 ```
 
-The inventory includes 475 layouts, 57 client event definitions, 54 protocol schemas, six Panorama scripts, 14 English resources, ten defaults and nine supporting files. A search miss describes this snapshot only.
+The first inventory includes 475 layouts, 57 client event definitions, 54 protocol schemas, six Panorama scripts, 14 English resources, ten defaults and nine supporting files. The second checks the paths and contents of the 63 configuration and script files independently. The inventories overlap. A search miss describes this snapshot only.
 
-## What would justify another Windows build?
+## What would justify automatic import?
 
 Find a read-only interface or a native control whose value changes with the **engine** assignment while the two native keys stay fixed. With one unchanged VPK and no prior cache, distinguish I/L, B/V and a cleared profile before hover, typing or saving. Repeat after reopening Settings. Verify that a missing read cannot erase a manual edit, mix accounts or authorize an unbind. Only then test the same behavior on other actions and across restarts.
 
+[personal]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/bin/win64/client_strings.txt#L36329-L36331
+[save]: https://forums.playdeadlock.com/threads/cannot-connect-to-deadlock-servers-or-steam.21570/
+[remote]: https://forums.playdeadlock.com/threads/in-game-character-not-detecting-any-mouse-movement.62986/
+[local]: https://forums.playdeadlock.com/threads/if-run-unbindall-in-console-the-mouse-cant-control-camera.155649/
+[steam-read]: https://partner.steamgames.com/doc/api/ISteamRemoteStorage#FileRead
+[lighting]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/core/cfg/user_keys_default.vcfg#L23-L25
+[dashboard]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/base_dashboard.xml
+[exists]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/bin/win64/panorama_strings.txt#L3261
 [revision]: https://github.com/SteamTracking/GameTracking-Deadlock/tree/f01138fa6ce761352d3e3cc76661d6b9731602ad
 [engine-event]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/bin/win64/engine2_strings.txt#L3248
 [ui-event]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/bin/win64/client_strings.txt#L19334
