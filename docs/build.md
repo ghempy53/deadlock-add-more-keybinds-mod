@@ -45,9 +45,15 @@ Only confirming a changed extra binding sends a bind or unbind command. The scri
 
 [Modlock](https://paralin.github.io/modlock/reference/cli#game-files) compiles four resources into a single VPK. The build checks an independent list of allowed paths, the script includes, the structure of both decompiled layouts, the JavaScript and the expected CSS selectors. The [launch regression](history.md#windows-test-after-pr-8) shows why package checks also need a Windows launch test.
 
+## Hideout HUD check
+
+Run `python3 tools/build.py --hud-check` to create **add-more-keybinds-jump-hud.vpk**. Run `node --test tests/hud_check.test.js` for the [J41 simulations](binding-research.md#what-j41-measures). The [Windows check](binding-research.md#one-windows-check) starts in the Hideout.
+
+This variant adds [one script](../src/hud_check.js) and an override of the [stock Hideout layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/hud_hideout.xml). The builder verifies six paths, decompiles the script and checks that removing its include restores the pinned layout. Both Settings layouts, the editor script and CSS come from the standard build. A second mod that replaces `panorama/layout/hud_hideout.vxml_c` can prevent this test from loading.
+
 ## Engine output check
 
-Run `python3 tools/build.py --engine-check` for **add-more-keybinds-jump-engine.vpk**. Run `node --test tests/engine_check.test.js` for the isolated simulations. The [Windows check](binding-research.md#one-windows-check) establishes whether the game sends any fresh output to a new `ConsoleText` control.
+Run `python3 tools/build.py --engine-check` for **add-more-keybinds-jump-engine.vpk**. Run `node --test tests/engine_check.test.js` for the isolated simulations. The [Windows check](history.md#windows-test-after-pr-40) found no fresh output in the new `ConsoleText` control.
 
 The package adds one [script](../src/engine_check.js) and its include to the standard Settings layout. The builder verifies all five paths and checks that removing the include restores the original layout structure. The script creates the temporary control only after Settings becomes visible. It never loads a console layout, creates an input, reads the player's F7 window or changes bindings.
 

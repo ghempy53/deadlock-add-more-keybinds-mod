@@ -1,8 +1,8 @@
 # Can one VPK find existing console bindings?
 
-**Still open after the [Windows test of #39](history.md#windows-test-after-pr-39).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
+**Still open after the [Windows test of #40](history.md#windows-test-after-pr-40).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
 
-The [J40 diagnostic](#one-windows-check) tests whether an isolated output control can read fresh engine replies. It leaves the row and editor unchanged. Automatic import remains unverified. The target is one manually installed VPK that needs no companion, manager, import or console interaction.
+The [J41 diagnostic](#one-windows-check) checks the Hideout HUD for a saved mapping and separately tests whether a gameplay prompt identifies the key used. It leaves the row and editor unchanged. Automatic import remains unverified. The target is one manually installed VPK that needs no companion, manager, import or console interaction.
 
 ## Where the assignments are stored
 
@@ -21,11 +21,29 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 ## One Windows check
 
-1. With Deadlock closed, keep the previous VPK outside the mods folder. Install only [**add-more-keybinds-jump-engine.vpk**](../add-more-keybinds-jump-engine.vpk?raw=true) under the existing mod filename.
-2. Launch Deadlock and open **Settings → Keybinds** from the Hideout within five minutes. Wait five seconds without editing any bindings.
-3. Copy the single `[Jump] J40` line from F7. No commands or saves are needed. **Space and J alone are expected**, even if the check detects I and L.
+1. With Deadlock closed, move the previous copy outside the mods folder. Install only [**add-more-keybinds-jump-hud.vpk**](../add-more-keybinds-jump-hud.vpk?raw=true) under the existing mod filename.
+2. Enter the Hideout and wait three seconds once you can move. Stay out of menus. Stand still and jump once each with **Space → J → I → L**. Hold each briefly and wait two seconds between keys. Skip any key whose assignment has changed.
+3. Wait two more seconds. Copy the `[Jump] J41` lines from F7 and stop. No commands, Settings changes or saves are needed.
 
-If Settings fails to open, close the game and restore the previous VPK.
+Start within five minutes of reaching the Hideout. If launch or the HUD fails, close Deadlock and restore the previous VPK.
+
+## What J41 measures
+
+The [script](../src/hud_check.js) runs in the [Hideout HUD][hideout-host]. Earlier tests reached HUD panels from Settings. This time the script checks the gameplay context itself. F7 is only the place to read the report.
+
+**Before pressing keys.** The script checks for direct binding tables and two named key readers across HUD objects. If a KeyValues loader exists, it must recognize two [Citadel defaults][key-default] and reject a missing file before reading either user path. The script compares two readings per source and reports only standalone `+in_mantle` matches on supported keys. Name and scancode aliases must agree. No result can edit a key.
+
+**During jumps.** The [tutorial][tutorial-keys] asks for the first Mantle binding. A temporary, transparent, noninteractive prompt asks for the full pair, following the [QOLLOCK HUD example][qol]. The game styles [action activation][activation] on the prompt. [QOLLOCK also checks this state][qol-pressed]. J41 compares changes on the prompt with its individual keycaps and four separate literal glyphs. It registers no input handlers. The script never assigns a key based on press order.
+
+| Report | Interpretation |
+| --- | --- |
+| `cold` | `readers=0` means none of the tested interfaces were available. Method names alone are clues. `exact-i,l` means the same source returned those matches twice. File results list the user path first and local slot second. Test [other profiles](#what-would-justify-automatic-import) before trusting any result. |
+| `ready` | Check `full=space/j` against `first`. The two `actions` groups indicate down, hold and up capabilities. `literals=4/4` confirms only that the four requested letters rendered. |
+| `live` | Cumulative changes. `action` and `first` count activations on each prompt. `releases` tracks release separately. `caps` counts primary, secondary and both. `promptChanges` lists observed pairs as full prompt followed by tutorial. An action pulse without a key identity cannot distinguish I from L. |
+| `literalEdges`, `overlap`, `multiple` | These count activations on the literal group, list lone glyphs that activated in the same sample as a prompt, and count ambiguous overlaps. Timing can miss or falsely correlate events. Even a perfect correlation would miss unused bindings. |
+| `sampling=250`, `stop` | The sampling line confirms the loop ran even when all counts stayed zero. The script stops on leaving the Hideout, an error, ten reports or six minutes of sampling, whichever comes first. |
+
+The [simulations](../tests/hud_check.test.js) supply artificial readers, tables and prompt changes. Four jumps with static labels never produce a mapping. A B/V profile and mixed name/scancode entries test the lookup independently of the four literal controls. Windows behavior is still unknown.
 
 ## What J40 measures
 
@@ -151,6 +169,7 @@ A disposable prototype accepted an empty result only after two consistent reads 
 From the repository root, run the focused [simulations](../tests/binding_check.test.js) and the full suite with the [build prerequisites](build.md). The simulations use synthetic values and never launch the game.
 
 ```sh
+node --test tests/hud_check.test.js
 node --test tests/engine_check.test.js
 node --test --test-name-pattern="profile research" tests/binding_check.test.js
 node --test tests/*.test.js
@@ -204,6 +223,10 @@ Find a read-only interface or a native control whose value changes with the **en
 [preview]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings_share_preview.xml#L23-L26
 [reticle]: https://github.com/deadlock-api/deadlock-api/blob/ac4ed357cb99c5efacb77c0f114c5cfe7bd8a1bf/crates/crosshair/src/code.rs#L1-L15
 [qol]: https://github.com/civo7/QOLLOCK/blob/6f986ab97f7b06da59655a58c9893a9f9d96193e/panorama/scripts/manifests/ql_keyboard/manifest.js#L30-L55
+[qol-pressed]: https://github.com/civo7/QOLLOCK/blob/6f986ab97f7b06da59655a58c9893a9f9d96193e/panorama/scripts/manifests/ql_keyboard/diagnostics.js#L31-L38
+[hideout-host]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/hud.xml#L354-L356
+[tutorial-keys]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/resource/localization/citadel_main/citadel_main_english.txt#L5278-L5288
+[activation]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/citadel_ui_binding.css#L103-L141
 [wheel]: https://github.com/GPSolo/qollock-chatwheel/blob/b086c61a1732e5923fabbc427151b790391bfe1f/docs/EVIDENCE.md#L357-L379
 [radio]: https://github.com/Iselinnn/deadlock/blob/2a52b10f6973a24e0106945db959640f43d31126/mod/src/panorama/scripts/efir.js#L1374-L1427
 [utils]: https://github.com/Oluizk/DeadlockUtils/blob/be1da0c189102e7c52073ee6abbbd58a9776e171/mod/src/90-principal.js#L34-L53
