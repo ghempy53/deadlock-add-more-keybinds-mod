@@ -45,6 +45,12 @@ Only confirming a changed extra binding sends a bind or unbind command. The scri
 
 [Modlock](https://paralin.github.io/modlock/reference/cli#game-files) compiles four resources into a single VPK. The build checks an independent list of allowed paths, the script includes, the structure of both decompiled layouts, the JavaScript and the expected CSS selectors. The [launch regression](history.md#windows-test-after-pr-8) shows why package checks also need a Windows launch test.
 
+## Dashboard and Settings file check
+
+Run `python3 tools/build.py --file-check` to build **add-more-keybinds-jump-files.vpk** separately. Use the [single Windows check](binding-research.md#one-windows-check) for this variant. The standard Jump script, stylesheet and binding popup are unchanged. This variant omits the older J33 lookup experiment.
+
+The builder verifies the pinned dashboard XML, adds one diagnostic include to the dashboard and one to Settings, and packs a 34-byte control at `cfg/amk_j35_probe.vcfg`. The control contains no bindings. The builder verifies all seven paths, reads the control back, compares the decompiled script with its source and checks the dashboard's original structure. Only the diagnostic script runs on the dashboard. The [simulation](../tests/file_check.test.js) covers timed samples, missing readers, controls, mixed results and log privacy.
+
 ## Automatic lookup experiment
 
 `python3 tools/build.py --binding-check` builds **add-more-keybinds-jump-check.vpk** separately. The J33 package includes the same four resource paths as the standard build. Only the JavaScript and one dormant binding-format snippet in Settings differ. No Lua or console layout overrides are included. The script checks Jump each time Settings opens, even if slots 3 and 4 already have labels. Loading the hidden layout at startup sends no query. Hovering Jump is a fallback. One native key is enough to start the lookup. The script leaves an empty native second slot alone.

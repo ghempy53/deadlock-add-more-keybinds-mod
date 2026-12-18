@@ -25,6 +25,10 @@ POPUPS = "panorama/layout/popups"
 CLI = os.environ.get("MODLOCK") or shutil.which("modlock") or str(ROOT / ".tools" / "modlock")
 SCRIPT = "panorama/scripts/extra_jump"
 STYLE = "panorama/styles/extra_jump"
+FILE_SCRIPT = "panorama/scripts/amk_files"
+DASHBOARD = "panorama/layout/base_dashboard"
+CONTROL = "cfg/amk_j35_probe.vcfg"
+MARKER = b'"config"\n{\n\t"amk_control" "j35"\n}\n'
 
 
 def run(*args):
@@ -185,7 +189,35 @@ def script_source(binding_check=False, *, replay_32=False):
     return code.encode()
 
 
-def verify(archive, expected, code, binding_check=False):
+def dashboard_source():
+    return pinned_resource(f"citadel/pak01_dir/{DASHBOARD}.xml",
+                           "804a14832ef356bb219dfe14c8cc688122b9be9ebfefd41d9f85410c82bd484f")
+
+
+def add_file_check(stage, layouts):
+    # This script has no dependency on the editor. Never load the editor at startup.
+    include = f'<include src="s2r://{FILE_SCRIPT}.vjs" />'
+    dashboard = insert_after(dashboard_source(), "</styles>", f"<scripts>{include}</scripts>")
+    (stage / (DASHBOARD + ".xml")).write_bytes(dashboard.encode())
+    layouts["popup_settings"] = insert_after(layouts["popup_settings"], "<scripts>", include)
+    script = (SOURCE / "file_check.js").read_bytes()
+    subprocess.run(["node", "--check"], input=script, check=True)
+    (stage / (FILE_SCRIPT + ".js")).write_bytes(script)
+
+
+def pack_control(archive):
+    # The Panorama compiler handles only UI resources. Pack an inert VCFG
+    # alongside them so the read test has a known, non-player input.
+    contents = archive.parent / "files"
+    run("vpk", "unpack", archive, contents)
+    (contents / CONTROL).parent.mkdir()
+    (contents / CONTROL).write_bytes(MARKER)
+    packed = archive.parent / "with_control.vpk"
+    run("vpk", "pack", contents, packed)
+    packed.replace(archive)
+
+
+def verify(archive, expected, code, binding_check=False, *, file_check=False):
     def decompile(path):
         return run("panorama", "decompile", "--archive", archive, path)
 
@@ -200,13 +232,31 @@ def verify(archive, expected, code, binding_check=False):
         "panorama/scripts/extra_jump.vjs_c",
         "panorama/styles/extra_jump.vcss_c",
     ]
+    if file_check:
+        files.extend([CONTROL, DASHBOARD + ".vxml_c", FILE_SCRIPT + ".vjs_c"])
+        dashboard = ET.fromstring(decompile(DASHBOARD + ".vxml_c"))
+        scripts = dashboard.find("scripts")
+        if scripts is None or [e.get("src") for e in scripts] != [f"s2r://{FILE_SCRIPT}.vjs"]:
+            raise ValueError("Dashboard must only run the isolated file diagnostic")
+        dashboard.remove(scripts)
+        if structure(dashboard) != structure(ET.fromstring(dashboard_source())):
+            raise ValueError("Dashboard UI changed")
+        if decompile(FILE_SCRIPT + ".vjs_c").rstrip() != (SOURCE / "file_check.js").read_bytes().rstrip():
+            raise ValueError("File diagnostic changed during compilation")
+        with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+            run("vpk", "unpack", archive, tmp, CONTROL)
+            if (Path(tmp) / CONTROL).read_bytes() != MARKER:
+                raise ValueError("Missing or incorrect file diagnostic control")
     if sorted(entries) != sorted(files):
         raise ValueError(f"Unexpected package contents: {entries}")
     if (b"[Jump] J33 " in code) != binding_check or b"amk_jump_read_v" in code:
         raise ValueError("Unexpected diagnostic version")
     for name, xml in expected.items():
         layout = ET.fromstring(decompile(f"{POPUPS}/{name}.vxml_c"))
-        if [item.get("src") for item in layout.findall(".//scripts/include")] != [f"s2r://{SCRIPT}.vjs"]:
+        includes = [f"s2r://{SCRIPT}.vjs"]
+        if file_check and name == "popup_settings":
+            includes.insert(0, f"s2r://{FILE_SCRIPT}.vjs")
+        if [item.get("src") for item in layout.findall(".//scripts/include")] != includes:
             raise ValueError(f"Unexpected script includes in {name}")
         if structure(layout) != structure(ET.fromstring(xml)):
             raise ValueError(f"Compiled {name} does not match patched layout")
@@ -238,9 +288,13 @@ def verify(archive, expected, code, binding_check=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--binding-check", action="store_true", help="Build the separate Jump lookup experiment")
+    variants = parser.add_mutually_exclusive_group()
+    variants.add_argument("--binding-check", action="store_true", help="Build the separate Jump lookup experiment")
+    variants.add_argument("--file-check", action="store_true", help="Test file access on the dashboard and in Settings")
     args = parser.parse_args()
     dest = ROOT / "add-more-keybinds-jump-check.vpk" if args.binding_check else DEST
+    if args.file_check:
+        dest = ROOT / "add-more-keybinds-jump-files.vpk"
     BUILD.mkdir(exist_ok=True)
     if run("version").decode().split()[-1] != "v0.1.150":
         raise ValueError("Use Modlock v0.1.150 to reproduce this build")
@@ -250,16 +304,20 @@ def main():
     with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
         stage = Path(tmp) / "extra_jump"
         (stage / POPUPS).mkdir(parents=True)
-        for name, xml in layouts.items():
-            ET.fromstring(xml)
-            (stage / POPUPS / f"{name}.xml").write_bytes(xml.encode())
         for path in [SCRIPT + ".js", STYLE + ".css"]:
             target = stage / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(code if path == SCRIPT + ".js" else (SOURCE / target.name).read_bytes())
+        if args.file_check:
+            add_file_check(stage, layouts)
+        for name, xml in layouts.items():
+            ET.fromstring(xml)
+            (stage / POPUPS / f"{name}.xml").write_bytes(xml.encode())
         archive = Path(tmp) / dest.name
         run("panorama", "compile", "-o", archive, stage)
-        verify(archive, layouts, code, args.binding_check)
+        if args.file_check:
+            pack_control(archive)
+        verify(archive, layouts, code, args.binding_check, file_check=args.file_check)
         archive.replace(dest)
         print(hashlib.sha256(dest.read_bytes()).hexdigest(), dest.name)
 
