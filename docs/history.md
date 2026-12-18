@@ -226,7 +226,15 @@ Both attempts reached the four-field Jump editor. The row and both existing Mant
 
 Both runs printed `J36 no-controls`. The diagnostic could not find the expected child after loading a layout snippet. It returned before reporting the standalone binder, formatters or physical key checks. That leaves every lookup unresolved. In simulation, applying the snippet directly to its host and loading an empty snippet both reproduce this message. The log cannot distinguish the two.
 
-The [J37 diagnostic](binding-research.md#what-j37-measures) puts the passive controls in the same layout as the working prompts and records each reading even when the test panel cannot be found.
+The J37 diagnostic puts the passive controls in the same layout as the working prompts and records each reading even when the test panel cannot be found.
+
+## Windows test after PR #37
+
+The Hideout log contained five stable readings. The Settings row, existing prompt, scoped action, inline action and sandbox tutorial each reported Space and J. Neither the command forms nor the invented names yielded keys. The physical formatter echoed the B and V controls.
+
+All 43 physical key displays rendered correctly, including I and L. None exposed a tested command or action field. The `checked-i,l=1,1` flags confirm only that the two letters rendered. The guide was missing and no matching methods surfaced.
+
+The standalone binder check stopped at `no-dashboard`. J37 found a window root, but its direct dashboard check failed. The reachable tutorial and hint panels are consistent with the HUD layout. The [J38 diagnostic](binding-research.md#what-j38-measures) checks which window owns the popup before attempting that comparison.
 
 ## What remains open
 

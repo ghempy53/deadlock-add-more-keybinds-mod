@@ -1,4 +1,4 @@
-// J37 is a one-shot comparison in Settings. No result becomes an editable key.
+// J38 reuses the J37 display controls. No result becomes an editable key.
 (function () {
     "use strict";
     var settings = $.GetContextPanel();
@@ -6,8 +6,9 @@
     var mouseKeys = ["mouse3", "mouse4", "mouse5", "mwheelup", "mwheeldown"];
     var inputs = "abcdefghijklmnopqrstuvwxyz0123456789".split("").concat(["space", "backspace"], mouseKeys);
     var outside, reference, command, alternate, original, stage = "no-window";
+    var location = "unknown", windowCount = 0;
 
-    function log(text) { $.Msg("[Jump] J37 " + text); }
+    function log(text) { $.Msg("[Jump] J38 " + text); }
     function find(parent, id) {
         try { return parent && parent.FindChildTraverse(id); }
         catch (_) { return null; }
@@ -73,10 +74,43 @@
     }
     function pair() { return binderPair(find(settings, "MantleBinder")); }
 
-    // The native Settings traversal includes hidden binders. Never create a
-    // test binder there or inside PopupManager. Require an actual WindowRoot.
+    // Walk up from Settings. Both hud.xml and dashboard.xml own a PopupManager.
+    // Hud is itself a WindowRoot inside the WindowRoot from base_hud.xml.
+    // A matching panel in a different branch cannot authorize a host.
+    function binderWindow() {
+        var child = settings, owner = null;
+        location = "unknown";
+        windowCount = 0;
+        for (var i = 0; child && i < 32; ++i) {
+            var parent = child.GetParent();
+            if (!parent) break;
+            if (parent.id === "PopupManager") {
+                // Discard any nested match found inside the popup stack.
+                owner = null;
+                location = "unknown";
+            } else if (parent.BHasClass("WindowRoot")) {
+                windowCount++;
+                if (child.id === "Dashboard" || child.id === "Hud") {
+                    owner = parent;
+                    location = child.id === "Hud" ? "hud-base" : "dashboard";
+                } else if (child.id === "PopupManager" && (parent.id === "Hud" ||
+                        (find(parent, "hud_sandbox_tutorial") && find(parent, "hintsPanel") &&
+                        !find(child, "hud_sandbox_tutorial") && !find(child, "hintsPanel")))) {
+                    // Some contexts expose only the inner HUD window. J37
+                    // reached both HUD markers even without the dashboard.
+                    owner = parent;
+                    location = parent.id === "Hud" ? "hud" : "hud-markers";
+                }
+            }
+            child = parent;
+        }
+        return owner;
+    }
+
+    // Settings walks hidden binders too. Keep these disabled outside both
+    // Settings and PopupManager, even during delayed native initialization.
     function createBinder(id, binding) {
-        var node = $.CreatePanel("CitadelSettingsKeyBinder", outside, "AMK37" + id, {
+        var node = $.CreatePanel("CitadelSettingsKeyBinder", outside, "AMK38" + id, {
             bind: binding, enabled: "false", hittest: "false", hittestchildren: "false", acceptsfocus: "false"
         });
         if (!node || node.GetParent() !== outside) throw Error("binder unavailable");
@@ -91,27 +125,25 @@
             return;
         }
         try {
-            stage = "no-window";
-            var root = settings.GetParent();
-            for (var i = 0; root && !root.BHasClass("WindowRoot") && i < 32; i++) root = root.GetParent();
-            if (!root || !root.BHasClass("WindowRoot")) return;
-            stage = "no-dashboard";
-            var dashboard = find(root, "Dashboard");
-            if (!dashboard || dashboard.GetParent() !== root) return;
+            var root = binderWindow();
+            if (!root) { stage = windowCount ? "no-owner" : "no-window"; return; }
             stage = "no-factory";
-            outside = $.CreatePanel("Panel", root, "AMK37Isolated");
+            outside = $.CreatePanel("Panel", root, "AMK38Isolated");
             outside.enabled = outside.hittest = outside.hittestchildren = false;
+            // Allow layout just like the working AMKMantleMulti prompt.
             outside.style.opacity = "0";
             outside.style.ignoreParentFlow = "true";
-            outside.visible = false;
-            if (outside.GetParent() !== root || outside.enabled || outside.visible) return;
+            outside.style.width = outside.style.height = "1px";
+            if (outside.GetParent() !== root || outside.enabled || outside.hittest || outside.hittestchildren) return;
+            stage = "reference-error";
             reference = createBinder("Reference", "Mantle");
             stage = "reference";
-        } catch (_) { stage = "unavailable"; }
+        } catch (_) { if (stage !== "reference-error" && stage !== "no-factory") stage = "unavailable"; }
     }
     function compareBinders(retry) {
         try {
             if (stage !== "reference") return;
+            if (!outside.IsValid() || outside.GetParent() !== binderWindow()) { stage = "moved"; return; }
             if (pair() !== original) { stage = "uncalibrated"; return; }
             if (binderPair(reference) !== original) {
                 if (retry) return true;
@@ -120,18 +152,26 @@
             }
             // These two distinct command names occur in the pinned client.
             // They are passed as bind properties only, never executed.
-            command = createBinder("Command", "+in_mantle");
-            alternate = createBinder("Alternate", "+jump");
-            stage = "checked";
+            try { command = createBinder("Command", "+in_mantle"); } catch (_) { command = null; }
+            try { alternate = createBinder("Alternate", "+jump"); } catch (_) { alternate = null; }
+            stage = command && alternate ? "checked" : command || alternate ? "partial" : "unsupported";
         } catch (_) { stage = "unsupported"; }
     }
     function binderReport() {
         try {
             if (!reference) return stage;
             var current = binderPair(reference);
-            if (stage === "checked" && (pair() !== original || current !== original)) return "changed";
+            if (stage === "checked" || stage === "partial") {
+                if (!outside.IsValid() || outside.GetParent() !== binderWindow()) return "moved";
+                if (pair() !== original || current !== original) return "changed";
+            }
             return stage + "/" + current + "/" + binderPair(command) + "/" + binderPair(alternate);
         } catch (_) { return "unavailable"; }
+    }
+
+    function binderShape(node) {
+        if (!node) return "-";
+        return Number(!!find(node, "keyboardMainGlyph")) + Number(!!find(node, "keyboardSecondaryGlyph"));
     }
 
     // A formatter can emit an action panel, echo the supplied button name,
@@ -271,7 +311,8 @@
         var raw = ["B", "V", "Mantle", "+in_mantle", "in_mantle", "+amk37_unassigned", "in_amk37_unassigned"];
         return [
             "layout=" + (box ? "panel" : "missing") + " stock=" + rendered(find(settings, "AMKMantleMulti")) +
-                " binder=" + binderReport(),
+                " binder=" + binderReport() + " window=" + location + " roots=" + windowCount +
+                " slots=" + [reference, command, alternate].map(binderShape).join(","),
             "row=" + pair() + " scoped=" + group("Scope") + " inline=" + group("Inline"),
             "letters=" + rendered(control(box, "KeyLetterB")) + "," + rendered(control(box, "KeyLetterV")) +
                 " key=" + group("Key") + " raw=" + raw.map(function (v) {

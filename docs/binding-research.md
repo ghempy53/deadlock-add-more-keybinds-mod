@@ -1,8 +1,8 @@
 # Can one VPK find existing console bindings?
 
-**Still open after the [Windows test of #36](history.md#windows-test-after-pr-36).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
+**Still open after the [Windows test of #37](history.md#windows-test-after-pr-37).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
 
-The [J37 diagnostic](#one-windows-check) asks native Panorama controls for the keys when Settings opens. It leaves the row and editor unchanged. Automatic import remains unverified. The target is one manually installed VPK that needs no companion, manager, import or console interaction.
+The [J38 diagnostic](#one-windows-check) asks native Panorama controls for the keys when Settings opens. It leaves the row and editor unchanged. Automatic import remains unverified. The target is one manually installed VPK that needs no companion, manager, import or console interaction.
 
 ## Where the assignments are stored
 
@@ -23,13 +23,15 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 With Deadlock closed, keep the previous package outside the mods folder. Install only [**add-more-keybinds-jump-controls.vpk**](../add-more-keybinds-jump-controls.vpk?raw=true) under the existing mod filename. Restore the previous package if the game or Settings fails to open.
 
-Launch Deadlock and open **Settings → Keybinds** within five minutes. Wait three seconds, then copy the `[Jump] J37` lines from F7. Leave all bindings untouched. No commands, key presses in the editor, saves or matches are needed. **Space and J alone are expected even if the diagnostic finds I and L.** The script never applies its readings.
+Launch Deadlock and open **Settings → Keybinds** from the Hideout within five minutes. Wait three seconds, then copy the `[Jump] J38` lines from F7. Leave all bindings untouched. No commands, key presses in the editor, saves or matches are needed. **Space and J alone are expected even if the diagnostic finds I and L.** The script never applies its readings.
 
-## What J37 measures
+## What J38 measures
 
 The [stock action prompt][action-format] names an action set, while the [physical key formatter][physical-format] takes a button name. The [client's two panel formats][client-format] suggest different directions of lookup. A glyph displaying its own input letter proves only that rendering works.
 
 [CS2's binder][cs2-binder] takes a command directly. [Deadlock's Hero Testing layout][standalone] uses standalone binders, but none of the 116 distinct explicit binder names in the 475 audited Deadlock layouts used a plus-prefixed command. Whether Deadlock accepts that syntax is an open question. The game [walks Settings binders][binder-walk] for the key map and critical bindings. To avoid adding rows to those collections, the diagnostic creates disabled binders only in a separate invisible container under a verified window root. It skips that test if isolation fails.
+
+The [HUD][hud-root] has its own [popup manager][hud-popup]. Its [outer window][hud-base] can enclose another window root. The [dashboard][dashboard] has a [separate popup manager][dashboard-popup]. J38 follows the Settings ancestry, keeping the temporary binder outside the popup stack. It verifies that the host still belongs to the same window before testing the two commands as binding names. It never executes them.
 
 The [script](../src/control_check.js) waits for visible Settings, samples twice half a second apart and removes the temporary controls. Each control has a unique ID in Settings. A missing panel no longer prevents other results from being reported. `stable` means both samples matched. Changed lines are marked `early` and `late`. An interrupted comparison can report `early` alone. For `scoped`, `inline` and `key`, slash-separated results follow the same order — `Mantle`, `+in_mantle`, `in_mantle`, an invented command and an invented action. The last two check for fallback behavior.
 
@@ -37,7 +39,9 @@ The [script](../src/control_check.js) waits for visible Settings, samples twice 
 | --- | --- |
 | `layout`, `stock` | Check whether the test panel was found and what the existing multi-key prompt returned. The prompt remains available independently. |
 | `row`, `scoped`, `inline` | Compare the existing pair against a Default action prompt and the corresponding inline prompt. A new result also seen for an invented name is ambiguous. |
-| `binder` | After a disabled Mantle binder reproduces both distinct native keys, compare the [two command names][command-names]. The order is stage, reference, `+in_mantle`, `+jump`. `no-window`, `no-dashboard`, `no-pair`, `unavailable` or `uncalibrated` leaves that test unresolved. |
+| `window`, `roots` | The host can be the outer HUD window (`hud-base`), the inner HUD (`hud` or `hud-markers`) or the dashboard. The count covers window roots on the Settings path. |
+| `slots` | Count the primary and secondary glyph panels found in each binder. A dash means no binder was created. Zero means it had no recognizable fields. Two fields can still be empty. |
+| `binder` | After a disabled Mantle binder reproduces both distinct native keys, compare the [two command names][command-names]. The order is stage, reference, `+in_mantle`, `+jump`. Only `checked` means both command binders were created. `partial` means one failed. `no-owner`, `moved`, `reference-error` and `uncalibrated` identify a skipped or inconclusive comparison. |
 | `letters`, `key`, `raw` | B and V check literal rendering. The raw formatter also starts with those controls. `echo` and `action` indicate a supplied name or a further action panel. Neither proves a command lookup. |
 | `found`, `checked-i,l` | The first count covers physical controls found by ID. The two flags say whether the I and L glyphs matched their requested letters. Both can be 1 even when neither key is assigned to Jump. |
 | `physical`, `vars`, `fields`, `errors` | Count recognizable glyphs out of 43 supported inputs, access to dialog variables, nonempty field values and read errors. Only visible, unmodified key labels matching the requested button qualify. |
@@ -180,3 +184,7 @@ Find a read-only interface or a native control whose value changes with the **en
 [command-names]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/bin/win64/client_strings.txt#L2437-L2441
 [historic-jump]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/5f7648ea4549252e9fe1e3e47c7d00aa574e5e54/game/citadel/resource/localization/citadel_main/citadel_main_english.txt#L2547
 [hint-icon]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/hud_hints.xml#L10-L13
+[hud-root]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/hud.xml#L53
+[hud-popup]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/hud.xml#L375
+[hud-base]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/base_hud.xml#L6-L7
+[dashboard-popup]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/dashboard.xml#L218
