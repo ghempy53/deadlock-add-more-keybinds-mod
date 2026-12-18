@@ -254,6 +254,12 @@ The console printed two different J40 markers. Both times the script read its ow
 
 The script stopped before querying any bindings. This result rules out using that detached display for replies in this test. It gives no evidence that I or L changed. The [J41 experiment](binding-research.md#what-j41-measures) runs in the Hideout HUD independently of Settings and console replies.
 
+## Windows test after PR #41
+
+The player pressed Space, J, I and L in order and confirmed four jumps in the Hideout. The [J41 diagnostic](binding-research.md#what-j41-measures) recorded one action activation in the supplied log. It found no usable binding reader. The full prompt showed Space and J. Neither prompt identified which physical key caused a jump, and none of the four literal glyphs reported a press.
+
+The action count cannot tell us which input the HUD saw. The [J42 experiment](binding-research.md#what-j42-measures) instead tests whether a command can be translated to a key before the player moves.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

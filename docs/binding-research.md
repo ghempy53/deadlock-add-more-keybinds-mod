@@ -1,8 +1,8 @@
 # Can one VPK find existing console bindings?
 
-**Still open after the [Windows test of #40](history.md#windows-test-after-pr-40).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
+**Still open after the [Windows test of #41](history.md#windows-test-after-pr-41).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
 
-The [J41 diagnostic](#one-windows-check) checks the Hideout HUD for a saved mapping and separately tests whether a gameplay prompt identifies the key used. It leaves the row and editor unchanged. Automatic import remains unverified. The target is one manually installed VPK that needs no companion, manager, import or console interaction.
+The [J42 diagnostic](#one-windows-check) asks Deadlock's language system to turn a command into key names before the player presses anything. It leaves the row and editor unchanged. Automatic import remains unverified. The target is one manually installed VPK that needs no companion, manager, import or console interaction.
 
 ## Where the assignments are stored
 
@@ -21,11 +21,26 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 ## One Windows check
 
-1. With Deadlock closed, move the previous copy outside the mods folder. Install only [**add-more-keybinds-jump-hud.vpk**](../add-more-keybinds-jump-hud.vpk?raw=true) under the existing mod filename.
-2. Enter the Hideout and wait three seconds once you can move. Stay out of menus. Stand still and jump once each with **Space → J → I → L**. Hold each briefly and wait two seconds between keys. Skip any key whose assignment has changed.
-3. Wait two more seconds. Copy the `[Jump] J41` lines from F7 and stop. No commands, Settings changes or saves are needed.
+1. With Deadlock closed, move the previous Jump VPK outside the mods folder. Install only [**add-more-keybinds-jump-tokens.vpk**](../add-more-keybinds-jump-tokens.vpk?raw=true) as `pak91_dir.vpk`.
+2. Enter the Hideout directly. Once you can move, stand still for six seconds. Leave Settings closed and skip the jumps.
+3. Open F7 and copy just the `[Jump] J42` lines. If none appear, report that. No commands or saves are needed.
 
-Start within five minutes of reaching the Hideout. If launch or the HUD fails, close Deadlock and restore the previous VPK.
+Enter the Hideout within five minutes of launch. If launch or the HUD fails, close Deadlock and restore the previous VPK.
+
+## What J42 measures
+
+[Dota's Panorama notes](https://www.dota2.com/reborn/updates/) describe key hints that take a dialog variable. CS2 has both [variable key hints](https://github.com/SteamTracking/GameTracking-CS2/blob/f9124d9694e54e9e4d62f04e65c6b2f8353debd2/game/csgo/pak01_dir/resource/csgo_english.txt#L37168-L37170) and [HUD strings supplied by the game](https://github.com/SteamTracking/GameTracking-CS2/blob/f9124d9694e54e9e4d62f04e65c6b2f8353debd2/game/csgo/pak01_dir/resource/csgo_english.txt#L31645-L31653). In the [Source SDK hint display](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/game/client/hud_hintdisplay.cpp#L530-L560), the display itself looks up a command. Each game can implement that translation differently. Deadlock's [glyph formats][client-format] and [Panorama strings](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/bin/win64/panorama_strings.txt#L1676-L1677) give us names to test, with no guarantee that a VPK can call them or read the engine table.
+
+The [script](../src/token_check.js) compares expressions sent directly to Panorama with [private entries](../src/token_check.txt) added to the [English keybindings resource][english]. That file contains translations. The question is whether expanding a translation looks up a saved key. The script passes values on an invisible temporary panel or through `$.ConstructString` if available. It also checks existing `bind_*` variables on the Hideout panel without writing to it. The second sample runs one second later on a fresh panel, reversing the command order. No input handlers, console queries or Settings controls are involved.
+
+| Report | Interpretation |
+| --- | --- |
+| `file`, `core`, `vars` | Did the private marker load, did the stock string resolve, and which methods followed two successive variable values? A file miss still allows direct expressions. |
+| `BV`, `native`, `reference` | Literal letters test glyph formatting. A Mantle action panel alone supplies no key names. The existing tutorial pair only helps reject repeats of the native slots. |
+| `+`, `bare`, `fields` | Read each slash-separated group in order as turn up, turn left, mantle, jump and an invented command. A value like `keys-i,l` is different from an echoed command or a request to draw an action panel. |
+| `result` | A candidate requires stable readings, both [default arrow keys](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/cfg/user_keys_default.vcfg#L15-L27), a negative control and one or two distinct Mantle keys outside the native pair and other controls. A missing native pair yields `unverified` for a possible match. Changed or disagreeing readings cannot qualify. |
+
+Remapped arrows, incomplete data or unsupported formats can all yield `no-evidence`. No result changes the menu or any assignment. Even a match needs [independent profiles](#what-would-justify-automatic-import) before automatic import.
 
 ## What J41 measures
 
@@ -43,7 +58,7 @@ The [script](../src/hud_check.js) runs in the [Hideout HUD][hideout-host]. Earli
 | `literalEdges`, `overlap`, `multiple` | These count activations on the literal group, list lone glyphs that activated in the same sample as a prompt, and count ambiguous overlaps. Timing can miss or falsely correlate events. Even a perfect correlation would miss unused bindings. |
 | `sampling=250`, `stop` | The sampling line confirms the loop ran even when all counts stayed zero. The script stops on leaving the Hideout, an error, ten reports or six minutes of sampling, whichever comes first. |
 
-The [simulations](../tests/hud_check.test.js) supply artificial readers, tables and prompt changes. Four jumps with static labels never produce a mapping. A B/V profile and mixed name/scancode entries test the lookup independently of the four literal controls. Windows behavior is still unknown.
+The [simulations](../tests/hud_check.test.js) supply artificial readers, tables and prompt changes. Four jumps with static labels never produce a mapping. A B/V profile and mixed name/scancode entries test the lookup independently of the four literal controls. The [Windows run](history.md#windows-test-after-pr-41) gave no individual key identity.
 
 ## What J40 measures
 
@@ -169,6 +184,7 @@ A disposable prototype accepted an empty result only after two consistent reads 
 From the repository root, run the focused [simulations](../tests/binding_check.test.js) and the full suite with the [build prerequisites](build.md). The simulations use synthetic values and never launch the game.
 
 ```sh
+node --test tests/token_check.test.js
 node --test tests/hud_check.test.js
 node --test tests/engine_check.test.js
 node --test --test-name-pattern="profile research" tests/binding_check.test.js

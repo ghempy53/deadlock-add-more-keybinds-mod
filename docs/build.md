@@ -45,9 +45,15 @@ Only confirming a changed extra binding sends a bind or unbind command. The scri
 
 [Modlock](https://paralin.github.io/modlock/reference/cli#game-files) compiles four resources into a single VPK. The build checks an independent list of allowed paths, the script includes, the structure of both decompiled layouts, the JavaScript and the expected CSS selectors. The [launch regression](history.md#windows-test-after-pr-8) shows why package checks also need a Windows launch test.
 
+## Localization check
+
+Run `python3 tools/build.py --token-check` to create **add-more-keybinds-jump-tokens.vpk**. Run `node --test tests/token_check.test.js` for the [J42 simulations](binding-research.md#what-j42-measures). The [Windows check](binding-research.md#one-windows-check) starts in the Hideout.
+
+The builder verifies the hashes of the stock Hideout layout and English keybindings resource. It adds one script include and inserts private `AMK42_` translations while preserving every original entry. It checks all seven package paths, reads back the language file and compares the decompiled script and layout with their sources. Other mods replacing `panorama/layout/hud_hideout.vxml_c` or `resource/keybindings_english.txt` can prevent this test from loading. The standard package contains neither override.
+
 ## Hideout HUD check
 
-Run `python3 tools/build.py --hud-check` to create **add-more-keybinds-jump-hud.vpk**. Run `node --test tests/hud_check.test.js` for the [J41 simulations](binding-research.md#what-j41-measures). The [Windows check](binding-research.md#one-windows-check) starts in the Hideout.
+Run `python3 tools/build.py --hud-check` to create **add-more-keybinds-jump-hud.vpk**. Run `node --test tests/hud_check.test.js` for the [J41 simulations](binding-research.md#what-j41-measures). See the [Windows result](history.md#windows-test-after-pr-41).
 
 This variant adds [one script](../src/hud_check.js) and an override of the [stock Hideout layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/hud_hideout.xml). The builder verifies six paths, decompiles the script and checks that removing its include restores the pinned layout. Both Settings layouts, the editor script and CSS come from the standard build. A second mod that replaces `panorama/layout/hud_hideout.vxml_c` can prevent this test from loading.
 
