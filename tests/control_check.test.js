@@ -25,11 +25,21 @@ function cap(parent, id, value) {
 
 // The builder's Settings panel defines our test inputs. All glyphs, property
 // values and timing below are supplied by the harness, never by a live game.
-function trial({ populate, customize, localize, globals, layout = "panel", cache, invalid, binders, failSchedule } = {}) {
+function trial({ populate, customize, localize, globals, layout = "panel", cache, invalid, binders, window = "dashboard", failSchedule } = {}) {
     const u = ui(cache);
     if (binders) {
         u.root.AddClass("WindowRoot");
-        new Panel("Dashboard", u.root);
+        let owner;
+        if (window === "dashboard") {
+            owner = new Panel("Dashboard", u.root);
+        } else {
+            owner = window === "hud-base" ? new Panel("Hud", u.root) : u.root;
+            if (window === "hud") owner.id = "Hud";
+            owner.AddClass("WindowRoot");
+            new Panel("hud_sandbox_tutorial", owner);
+            new Panel("hintsPanel", owner);
+        }
+        u.settings.SetParent(new Panel("PopupManager", owner));
     }
     const jobs = [], messages = [], calls = [];
     const stock = new Panel("AMKMantleMulti", u.settings);
@@ -59,7 +69,7 @@ function trial({ populate, customize, localize, globals, layout = "panel", cache
     function create(type, parent, id, props) {
         calls.push([type, id]);
         const host = new Panel(id, parent);
-        if (id === "AMK37Isolated") return host;
+        if (id === "AMK38Isolated") return host;
         if (type === "CitadelSettingsKeyBinder") {
             const values = binders(props, parent);
             cap(host, "keyboardMainGlyph", values[0] || "");
@@ -90,7 +100,7 @@ function trial({ populate, customize, localize, globals, layout = "panel", cache
         assert.equal(jobs.length, 0);
         assert.equal(u.settings.FindChild("AMK37Box"), undefined);
         assert.equal(u.settings.FindChild("AMKMantleMulti"), stock);
-        assert.equal(u.root.FindChildTraverse("AMK37Isolated"), undefined);
+        assert.equal(u.root.FindChildTraverse("AMK38Isolated"), undefined);
         assert.deepEqual(u.commands, []);
         assert.deepEqual(u.dialogs, []);
         return messages.join("\n");
@@ -216,7 +226,7 @@ test("J37 waits for Settings and cleans up on closure or timeout", () => {
     t.u.settings.AddClass("SettingsPopupVisible");
     t.tick(); t.tick();
     t.u.settings.AddClass("Hidden");
-    assert.match(t.finish(), /J37 closed$/);
+    assert.match(t.finish(), /J38 closed$/);
 });
 
 test("J37 standalone binders stay disabled outside Settings and require the known pair first", () => {
@@ -233,14 +243,16 @@ test("J37 standalone binders stay disabled outside Settings and require the know
     assert.deepEqual(calls.map(c => c.properties.bind), ["Mantle", "+in_mantle", "+jump"]);
     for (const {properties, parent} of calls) {
         assert.equal(parent.GetParent(), t.u.root);
-        assert.equal(parent.visible || parent.enabled || parent.hittest || parent.hittestchildren, false);
+        assert.equal(parent.enabled || parent.hittest || parent.hittestchildren, false);
+        assert.equal(parent.style.opacity, "0");
+        assert.equal(parent.style.ignoreParentFlow, "true");
         for (const attr of ["enabled", "hittest", "hittestchildren", "acceptsfocus"]) {
             assert.equal(properties[attr], "false");
         }
         assert.ok(parent.Children().every(p => !p.enabled && !p.hittest && !p.hittestchildren));
     }
-    assert.equal(t.u.settings.FindChildTraverse("AMK37Reference"), undefined);
-    assert.match(t.finish(), /binder=checked\/space,j\/b,v\/-,-/);
+    assert.equal(t.u.settings.FindChildTraverse("AMK38Reference"), undefined);
+    assert.match(t.finish(), /binder=checked\/space,j\/b,v\/-,- window=dashboard roots=1 slots=2,2,2/);
     assert.equal(t.u.root.GetAttributeString("amk_jump_keys"), "");
 });
 
@@ -255,7 +267,7 @@ test("J37 skips command binders when the reference fails, closes, or the native 
         t.tick();
         if (condition === "closed") t.u.settings.AddClass("Hidden");
         if (condition === "changed row") t.u.secondary.FindChildTraverse("KeyboardLetter").text = "M";
-        assert.match(t.finish(), /closed|binder=unavailable|binder=uncalibrated/);
+        assert.match(t.finish(), /closed|binder=reference-error|binder=uncalibrated/);
         assert.deepEqual(checked, ["Mantle"]);
     }
 });
@@ -278,9 +290,9 @@ test("J37 preserves one sample and releases both hosts on interruption", () => {
     const closed = trial();
     closed.tick(); closed.tick(); closed.tick();
     closed.u.settings.AddClass("Hidden");
-    assert.match(closed.finish(), /J37 closed$/);
+    assert.match(closed.finish(), /J38 closed$/);
     for (const run of [t, closed]) {
-        assert.equal(run.messages.filter(line => line.includes("J37 early ")).length, 5);
+        assert.equal(run.messages.filter(line => line.includes("J38 early ")).length, 5);
         assert.doesNotMatch(run.messages.join("\n"), /stable/);
     }
 });
@@ -310,18 +322,18 @@ test("J37 tolerates late native and reference keys without querying commands bef
     secondary.text = "J";
     assert.equal(t.tick(), 0.35);
     assert.deepEqual(checked, ["Mantle"]);
-    const row = t.u.root.FindChildTraverse("AMK37Reference");
+    const row = t.u.root.FindChildTraverse("AMK38Reference");
     row.FindChild("keyboardSecondaryGlyph").setGlyph("J");
     assert.equal(t.tick(), 0.35);
     assert.deepEqual(checked, ["Mantle", "+in_mantle", "+jump"]);
     assert.match(t.finish(), /binder=checked\/space,j/);
 });
 
-test("J37 skips standalone binders in windows without a direct dashboard child", () => {
+test("J38 rejects a dashboard inside Settings if no verified window owns the popup", () => {
     const t = trial({ binders() { throw Error("unexpected binder"); } });
     t.u.root.FindChild("Dashboard").id = "Other";
     new Panel("Dashboard", t.u.settings);
-    assert.match(t.finish(), /binder=no-dashboard/);
+    assert.match(t.finish(), /binder=no-owner/);
     assert.deepEqual(t.calls, []);
 });
 
@@ -366,4 +378,91 @@ test("J37 distinguishes the physical key found from whether its label could be r
         box.FindChild("AMK37_Physical_l").visible = false;
     } });
     assert.match(t.finish(), /physical=41\/43 .*found=42 checked-i,l=0,0 exact=-/);
+});
+
+test("J38 calibrates outside the popup in both the nested and standalone Hideout HUD", () => {
+    for (const window of ["hud-base", "hud", "hud-markers"]) {
+        const checked = [];
+        const t = trial({window, binders({bind}, host) {
+            checked.push([bind, host]);
+            if (bind === "Mantle") return ["SPACE", "J"];
+            if (bind === "+in_mantle") return ["I", "L"];
+            return [];
+        }});
+        const popup = t.u.settings.GetParent();
+        t.tick();
+        assert.deepEqual(checked.map(c => c[0]), ["Mantle"]);
+        t.tick();
+        assert.deepEqual(checked.map(c => c[0]), ["Mantle", "+in_mantle", "+jump"]);
+        for (const [, host] of checked) {
+            assert.equal(host.GetParent(), t.u.root);
+            assert.equal(host.enabled || host.hittest || host.hittestchildren, false);
+            assert.equal(host.style.opacity, "0");
+            assert.equal(host.style.ignoreParentFlow, "true");
+            assert.equal(popup.FindChildTraverse(host.id), undefined);
+        }
+        const out = t.finish();
+        assert.ok(out.includes("binder=checked/space,j/i,l/-,- window=" + window +
+            " roots=" + (window === "hud-base" ? 2 : 1) + " slots=2,2,2"));
+        assert.match(out, /J38 stable row=space,j/);
+        assert.match(out, /J38 stable physical=43\/43 .*exact=- action=-/);
+        assert.equal(t.u.root.GetAttributeString("amk_jump_keys"), "");
+    }
+});
+
+test("J38 ignores unrelated windows and HUD markers under a popup", () => {
+    for (const condition of ["popup", "nested", "unrelated", "missing"]) {
+        const t = trial({window:"hud-markers", binders() { throw Error("unexpected binder"); }});
+        const {root, settings} = t.u;
+        root.FindChild("hintsPanel").SetParent(settings);
+        if (condition === "popup") {
+            root.FindChild("hud_sandbox_tutorial").SetParent(settings);
+        } else if (condition === "nested") {
+            const nested = new Panel("Fake", settings.GetParent());
+            nested.AddClass("WindowRoot");
+            settings.SetParent(new Panel("Hud", nested));
+        } else if (condition === "unrelated") {
+            new Panel("Dashboard", root);
+            new Panel("Hud", root);
+        } else root.RemoveClass("WindowRoot");
+        const out = t.finish();
+        assert.match(out, /binder=no-(owner|window) window=unknown/);
+        assert.deepEqual(t.calls, []);
+    }
+});
+
+test("J38 abandons a stale owner when Settings changes windows during calibration", () => {
+    const checked = [];
+    const t = trial({window:"hud-base", binders({bind}) {
+        checked.push(bind);
+        return ["SPACE", "J"];
+    }});
+    t.tick();
+    t.u.settings.SetParent(t.u.root);
+    assert.match(t.finish(), /binder=moved/);
+    assert.deepEqual(checked, ["Mantle"]);
+});
+
+test("J38 keeps the other command result if one native constructor rejects its name", () => {
+    for (const failed of ["+in_mantle", "+jump"]) {
+        const t = trial({window:"hud-base", binders({bind}) {
+            if (bind === "Mantle") return ["SPACE", "J"];
+            if (bind === failed) throw Error("unavailable");
+            return ["B", "V"];
+        }});
+        const out = t.finish();
+        const expected = failed === "+jump" ? "b,v/missing" : "missing/b,v";
+        assert.ok(out.includes("binder=partial/space,j/" + expected));
+        assert.equal(t.calls.filter(([type]) => type === "CitadelSettingsKeyBinder").length, 3);
+    }
+});
+
+test("J38 reports an empty reference layout separately from two empty fields", () => {
+    const t = trial({window:"hud-base", binders() { return []; }});
+    t.tick();
+    const reference = t.u.root.FindChildTraverse("AMK38Reference");
+    reference.children = [];
+    const out = t.finish();
+    assert.match(out, /binder=uncalibrated.*window=hud-base roots=2 slots=0,-,-/);
+    assert.equal(t.calls.filter(([type]) => type === "CitadelSettingsKeyBinder").length, 1);
 });
