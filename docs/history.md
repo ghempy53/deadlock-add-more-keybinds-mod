@@ -240,7 +240,13 @@ The standalone binder check stopped at `no-dashboard`. J37 found a window root, 
 
 The Hideout reached the outer HUD window through two window roots. Each of the three binders created both fields. The reference reproduced Space and J. Both readings of the command binders yielded `-,-` for `+in_mantle` and `+jump`. All 43 literal keys rendered, including I and L. The diagnostic found no command fields on them. The existing Jump row still reported Space and J.
 
-The J38 script used the same dash for a hidden letter, an empty field and the unbound icon. All three cases reproduced the same J38 log line in simulation. The [J39 diagnostic](binding-research.md#what-j39-measures) reports each separately. No Windows result yet identifies which case occurred.
+The J38 script used the same dash for a hidden letter, an empty field and the unbound icon. All three cases reproduced the same J38 log line in simulation. The [J39 diagnostic](binding-research.md#what-j39-measures) reports each separately.
+
+## Windows test after PR #39
+
+With the controls VPK on build 10973, both samples agreed. The visible Mantle reference and the hidden prompt each contained Space and J. The unused Move right secondary showed the unbound icon. Both fields for each of `+in_mantle` and `+jump` reported `empty-main@hidden-field` and the binder had `noKeyBinding`. The active command prompts were empty too. All 43 physical keys rendered with no command metadata.
+
+The reader could see letters behind a hidden parent. The tested command fields contained no I or L labels to recover. This says nothing about whether an engine binding works in gameplay. The [J40 experiment](binding-research.md#what-j40-measures) checks a separate output control in Settings.
 
 ## What remains open
 
