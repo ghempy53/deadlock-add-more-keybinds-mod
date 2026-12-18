@@ -1,15 +1,22 @@
-// J36 is a one-shot comparison in Settings. No result becomes an editable key.
+// J37 is a one-shot comparison in Settings. No result becomes an editable key.
 (function () {
     "use strict";
     var settings = $.GetContextPanel();
     var mouse = ["MouseButton3", "MouseButton4", "MouseButton5", "MouseWheelUp", "MouseWheelDown"];
     var mouseKeys = ["mouse3", "mouse4", "mouse5", "mwheelup", "mwheeldown"];
-    var host, outside, reference, command, alternate, original, stage = "no-window";
+    var inputs = "abcdefghijklmnopqrstuvwxyz0123456789".split("").concat(["space", "backspace"], mouseKeys);
+    var outside, reference, command, alternate, original, stage = "no-window";
 
-    function log(text) { $.Msg("[Jump] J36 " + text); }
+    function log(text) { $.Msg("[Jump] J37 " + text); }
     function find(parent, id) {
         try { return parent && parent.FindChildTraverse(id); }
         catch (_) { return null; }
+    }
+    function control(box, id) {
+        // All probes have unique IDs, so a missing container never blocks a
+        // lookup from the same Settings layout as the working Mantle prompts.
+        var name = "AMK37_" + id;
+        return find(box, name) || find(settings, name);
     }
     function key(text) {
         if (typeof text !== "string") return "?";
@@ -69,7 +76,7 @@
     // The native Settings traversal includes hidden binders. Never create a
     // test binder there or inside PopupManager. Require an actual WindowRoot.
     function createBinder(id, binding) {
-        var node = $.CreatePanel("CitadelSettingsKeyBinder", outside, "AMK36" + id, {
+        var node = $.CreatePanel("CitadelSettingsKeyBinder", outside, "AMK37" + id, {
             bind: binding, enabled: "false", hittest: "false", hittestchildren: "false", acceptsfocus: "false"
         });
         if (!node || node.GetParent() !== outside) throw Error("binder unavailable");
@@ -92,7 +99,7 @@
             var dashboard = find(root, "Dashboard");
             if (!dashboard || dashboard.GetParent() !== root) return;
             stage = "no-factory";
-            outside = $.CreatePanel("Panel", root, "AMK36Isolated");
+            outside = $.CreatePanel("Panel", root, "AMK37Isolated");
             outside.enabled = outside.hittest = outside.hittestchildren = false;
             outside.style.opacity = "0";
             outside.style.ignoreParentFlow = "true";
@@ -163,7 +170,7 @@
             var label = cls ? owner.FindChildrenWithClassTraverse(cls)[0] : find(owner, "hintText");
             if (!label) return "no-label";
             function field(panel) {
-                var invalid = localized(panel, "{s:amk36_unassigned}");
+                var invalid = localized(panel, "{s:amk37_unassigned}");
                 if (invalid !== "-" && invalid !== "literal") return "ambiguous";
                 return localized(panel, "{s:in_mantle}");
             }
@@ -179,17 +186,14 @@
         var hits = {}, actions = {};
         var names = ["command", "bind_key_command", "bind_name", "action"];
         var baseline;
-        try { baseline = $.Localize("#citadel_keybind_popup_subtitle", box); } catch (_) {}
-        var children;
-        try { children = box.Children(); } catch (_) { return "physical=unavailable"; }
-        if (!Array.isArray(children)) return "physical=unavailable";
-        children.forEach(function (node) {
-            var id;
-            try { id = node && node.id; } catch (_) { errors++; return; }
-            if (typeof id !== "string" || id.indexOf("Physical_") !== 0) return;
+        try { baseline = $.Localize("#citadel_keybind_popup_subtitle", box || settings); } catch (_) {}
+        var checked = {};
+        inputs.forEach(function (expected) {
+            var node = control(box, "Physical_" + expected);
+            if (!node) return;
             count++;
-            var expected = key(id.slice(9));
-            if (expected === "?" || glyph(node) !== expected) return;
+            if (glyph(node) !== expected) return;
+            checked[expected] = true;
             matched++;
             var readVar;
             try { readVar = node.GetDialogVariable; } catch (_) { errors++; }
@@ -221,7 +225,8 @@
                 return name + "=" + (values.length > 4 ? "many" : values.join(","));
             }).join(" ") || "-";
         }
-        return "physical=" + matched + "/" + count + " vars=" + variables + " fields=" + fields + " errors=" + errors +
+        return matched + "/" + inputs.length + " vars=" + variables + " fields=" + fields + " errors=" + errors +
+            " found=" + count + " checked-i,l=" + Number(!!checked.i) + "," + Number(!!checked.l) +
             " exact=" + report(hits) + " action=" + report(actions);
     }
 
@@ -246,30 +251,40 @@
                 if (d) inspect(name, d.value);
             } catch (_) {}
         });
-        inspect("glyph", find(box, "Physical_b"));
-        inspect("action", find(box, "ScopeNative"));
-        inspect("keyboard", find(box, "KeyboardBindingComponent"));
+        inspect("glyph", control(box, "Physical_b"));
+        inspect("action", control(box, "ScopeNative"));
+        inspect("keyboard", find(control(box, "ScopeNative"), "KeyboardBindingComponent"));
         return methods.join(",") || "-";
     }
 
-    function sample(box) {
-        var root = settings;
-        for (var i = 0; i < 32 && root.GetParent(); ++i) root = root.GetParent();
+    function sample() {
+        var box = find(settings, "AMK37Box");
         var suffixes = ["Native", "Command", "Bare", "Invalid", "Unknown"];
         function group(prefix) {
-            return suffixes.map(function (suffix) { return rendered(find(box, prefix + suffix)); }).join("/");
+            return suffixes.map(function (suffix) { return rendered(control(box, prefix + suffix)); }).join("/");
         }
-        var raw = ["B", "V", "Mantle", "+in_mantle", "in_mantle", "+amk36_unassigned", "in_amk36_unassigned"];
+        // Keep independent readings even if an unrelated native tree throws.
+        function read(name, fn) {
+            try { return name + "=" + fn(); }
+            catch (_) { return name + "=error"; }
+        }
+        var raw = ["B", "V", "Mantle", "+in_mantle", "in_mantle", "+amk37_unassigned", "in_amk37_unassigned"];
         return [
-            "row=" + pair() + " scoped=" + group("Scope") + " inline=" + group("Inline") + " binder=" + binderReport(),
-            "letters=" + rendered(find(box, "KeyLetterB")) + "," + rendered(find(box, "KeyLetterV")) +
+            "layout=" + (box ? "panel" : "missing") + " stock=" + rendered(find(settings, "AMKMantleMulti")) +
+                " binder=" + binderReport(),
+            "row=" + pair() + " scoped=" + group("Scope") + " inline=" + group("Inline"),
+            "letters=" + rendered(control(box, "KeyLetterB")) + "," + rendered(control(box, "KeyLetterV")) +
                 " key=" + group("Key") + " raw=" + raw.map(function (v) {
                     return localized(settings, "{g:citadel_key:'" + v + "'}", v);
                 }).join("/"),
-            owners(box),
-            "guide=" + legacy(root, "basics_page_jump", "section_description_subLine") +
-                " tutorial=" + legacy(root, "SpaceTask", "KeyboardShortcut") +
-                " hints=" + legacy(root, "hintsPanel", null) + " methods=" + interfaces(box)
+            read("physical", function () { return owners(box); }),
+            read("guide", function () {
+                var root = settings;
+                for (var i = 0; i < 32 && root.GetParent(); ++i) root = root.GetParent();
+                return legacy(root, "basics_page_jump", "section_description_subLine") +
+                    " tutorial=" + legacy(root, "SpaceTask", "KeyboardShortcut") +
+                    " hints=" + legacy(root, "hintsPanel", null);
+            }) + " " + read("methods", function () { return interfaces(box); })
         ];
     }
 
@@ -277,19 +292,26 @@
         return settings.IsValid() && settings.BHasClass("SettingsPopupVisible") && !settings.BHasClass("Hidden");
     }
     function cleanup() {
-        try { if (host && host.IsValid()) host.DeleteAsync(0); } catch (_) {}
+        try {
+            var box = settings.FindChild("AMK37Box");
+            if (box && box.IsValid() && box.GetParent() === settings) box.DeleteAsync(0);
+        } catch (_) {}
         try { if (outside && outside.IsValid()) outside.DeleteAsync(0); } catch (_) {}
-        host = outside = reference = command = alternate = null;
+        outside = reference = command = alternate = null;
     }
     function observe(first) {
         var pending = false;
+        function interrupted(reason) {
+            // A single sample still helps diagnose the lookup. Never label it stable.
+            if (first) first.forEach(function (line) { log("early " + line); });
+            log(reason);
+        }
         try {
-            if (!shown() || !host.IsValid() || host.GetParent() !== settings) return log("closed");
-            var box = find(host, "AMK36Box");
-            if (!box) return log("no-controls");
-            var values = sample(box);
+            if (!shown()) return interrupted("closed");
+            var values = sample();
             if (!first) {
-                $.Schedule(0.5, function () { observe(values); });
+                first = values;
+                $.Schedule(0.5, function () { observe(first); });
                 pending = true;
                 return;
             }
@@ -297,7 +319,7 @@
                 if (first[i] !== line) log("early " + first[i]);
                 log((first[i] === line ? "stable " : "late ") + line);
             });
-        } catch (_) { log("sample-error"); }
+        } catch (_) { interrupted("sample-error"); }
         finally { if (!pending) cleanup(); }
     }
     // The layout can become visible before the client fills either pair.
@@ -318,15 +340,8 @@
             if (!settings.IsValid()) return;
             if (!shown()) {
                 if (remaining > 0) $.Schedule(1, function () { start(remaining - 1); });
+                else cleanup();
                 return;
-            }
-            host = $.CreatePanel("Panel", settings, "AMK36Host");
-            host.hittest = host.hittestchildren = false;
-            host.style.opacity = "0";
-            host.style.ignoreParentFlow = "true";
-            if (host.BLoadLayoutSnippet("AMK36Samples") === false) {
-                cleanup();
-                return log("snippet-unavailable");
             }
             prepareBinder();
             $.Schedule(0.15, function () { calibrate(2); });

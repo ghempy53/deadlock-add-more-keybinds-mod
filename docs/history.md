@@ -220,6 +220,14 @@ The [files build](build.md#dashboard-and-settings-file-check) reported the same 
 
 Both contexts reported `globals=yes readers=0 hints=-`. No tested reader exposed the assignments. Since the existence check also missed files known to be in the VPK, its zeroes cannot establish that any player file was missing. The Jump row and both native prompts supplied Space and J with no extras. The [next test](binding-research.md#one-windows-check) examines native controls without using file access.
 
+## Windows test after PR #36
+
+Both attempts reached the four-field Jump editor. The row and both existing Mantle prompts reported Space and J with no extras. The player verified in the Hideout that I and L still triggered Jump individually.
+
+Both runs printed `J36 no-controls`. The diagnostic could not find the expected child after loading a layout snippet. It returned before reporting the standalone binder, formatters or physical key checks. That leaves every lookup unresolved. In simulation, applying the snippet directly to its host and loading an empty snippet both reproduce this message. The log cannot distinguish the two.
+
+The [J37 diagnostic](binding-research.md#what-j37-measures) puts the passive controls in the same layout as the working prompts and records each reading even when the test panel cannot be found.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

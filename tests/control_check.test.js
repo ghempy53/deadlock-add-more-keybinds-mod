@@ -8,7 +8,9 @@ const { ui, Panel, glyph, read } = require("./panorama.js");
 const script = read("control_check.js");
 const controls = JSON.parse(execFileSync("python3", ["-B", "-c", [
     "import build, json, xml.etree.ElementTree as ET",
-    "box = ET.fromstring(build.control_snippet())[0]",
+    "box = ET.fromstring(build.control_panel())",
+    "assert box.tag == 'Panel' and box.get('id') == 'AMK37Box'",
+    "assert 'opacity: 0;' in box.get('style') and 'ignore-parent-flow: true;' in box.get('style')",
     "assert box.get('hittest') == box.get('hittestchildren') == 'false'",
     "print(json.dumps([[p.tag, p.attrib] for p in box]))"
 ].join("\n")], { cwd: path.join(__dirname, "../tools"), encoding: "utf8" }));
@@ -21,51 +23,50 @@ function cap(parent, id, value) {
     return node;
 }
 
-// Only the compiled snippet defines our test inputs. All glyphs, property
+// The builder's Settings panel defines our test inputs. All glyphs, property
 // values and timing below are supplied by the harness, never by a live game.
-function trial({ populate, customize, localize, globals, refuse, cache, invalid, binders, failSchedule } = {}) {
+function trial({ populate, customize, localize, globals, layout = "panel", cache, invalid, binders, failSchedule } = {}) {
     const u = ui(cache);
     if (binders) {
         u.root.AddClass("WindowRoot");
         new Panel("Dashboard", u.root);
     }
     const jobs = [], messages = [], calls = [];
-    let attached = 0;
+    const stock = new Panel("AMKMantleMulti", u.settings);
+    cap(stock, "Main", "SPACE");
+    cap(stock, "Secondary", "J");
+    if (layout !== "missing") {
+        const box = layout === "flat" ? u.settings : new Panel("AMK37Box", u.settings);
+        for (const [tag, a] of controls) {
+            if (tag === "CitadelKeyboardGlyph") {
+                const code = a.buttoncode;
+                const button = code.replace(/^mouse/, "MouseButton").replace("mwheelup", "MouseWheelUp")
+                    .replace("mwheeldown", "MouseWheelDown");
+                const g = cap(box, a.id, button);
+                g.attributes.buttoncode = code;
+                populate?.(code, g);
+            } else {
+                const node = new Panel(a.id, box);
+                if (/^AMK37_(Scope|Inline)Native$/.test(a.id)) {
+                    cap(node, "MainBind", "SPACE");
+                    cap(node, "SecondaryBind", "J");
+                }
+                if (a.id.startsWith("AMK37_KeyLetter")) cap(node, "Key", a.id.at(-1));
+            }
+        }
+        customize?.(box, u);
+    }
     function create(type, parent, id, props) {
         calls.push([type, id]);
         const host = new Panel(id, parent);
-        if (id === "AMK36Isolated") return host;
+        if (id === "AMK37Isolated") return host;
         if (type === "CitadelSettingsKeyBinder") {
             const values = binders(props, parent);
             cap(host, "keyboardMainGlyph", values[0] || "");
             cap(host, "keyboardSecondaryGlyph", values[1] || "");
             return host;
         }
-        host.BLoadLayoutSnippet = name => {
-            attached++;
-            if (refuse) return false;
-            const box = new Panel("AMK36Box", host);
-            for (const [tag, a] of controls) {
-                if (tag === "CitadelKeyboardGlyph") {
-                    const code = a.buttoncode;
-                    const button = code.replace(/^mouse/, "MouseButton").replace("mwheelup", "MouseWheelUp")
-                        .replace("mwheeldown", "MouseWheelDown");
-                    const g = cap(box, a.id, button);
-                    g.attributes.buttoncode = code;
-                    populate?.(code, g);
-                } else {
-                    const node = new Panel(a.id, box);
-                    if (/^(Scope|Inline)Native$/.test(a.id)) {
-                        cap(node, "MainBind", "SPACE");
-                        cap(node, "SecondaryBind", "J");
-                    }
-                    if (a.id.startsWith("KeyLetter")) cap(node, "Key", a.id.at(-1));
-                }
-            }
-            customize?.(box, u);
-            return true;
-        };
-        return host;
+        throw Error("unexpected dynamic control");
     }
     const $ = {
         GetContextPanel: () => u.settings,
@@ -87,16 +88,18 @@ function trial({ populate, customize, localize, globals, refuse, cache, invalid,
     function finish() {
         for (let n = 0; jobs.length && n <= 305; n++) tick();
         assert.equal(jobs.length, 0);
-        assert.equal(u.settings.FindChild("AMK36Host"), undefined);
-        assert.equal(u.root.FindChildTraverse("AMK36Isolated"), undefined);
+        assert.equal(u.settings.FindChild("AMK37Box"), undefined);
+        assert.equal(u.settings.FindChild("AMKMantleMulti"), stock);
+        assert.equal(u.root.FindChildTraverse("AMK37Isolated"), undefined);
         assert.deepEqual(u.commands, []);
         assert.deepEqual(u.dialogs, []);
         return messages.join("\n");
     }
-    return { u, jobs, messages, calls, finish, tick, attached: () => attached };
+    return { u, jobs, messages, calls, finish, tick };
 }
 
-test("J36 Settings snippet uses only passive displays and covers 43 different literal inputs", () => {
+test("J37 compiled Settings panel uses only passive displays and covers 43 different literal inputs", () => {
+    assert.equal(new Set(controls.map(([, a]) => a.id)).size, 60);
     const physical = controls.filter(([type]) => type === "CitadelKeyboardGlyph").map(([, a]) => a.buttoncode);
     assert.equal(physical.length, 43);
     assert.equal(new Set(physical).size, 43);
@@ -106,20 +109,16 @@ test("J36 Settings snippet uses only passive displays and covers 43 different li
         assert.ok(!Object.keys(a).some(k => k.startsWith("on")));
         if (type === "CitadelBinding") assert.equal(a.actionset, "Default");
     }
-    assert.doesNotMatch(script, /DispatchEvent|Register|SetPanelEvent|SetAttribute|SetFocus|LoadKeyValues|CitadelConCommand/);
+    assert.doesNotMatch(script, /BLoadLayoutSnippet|DispatchEvent|Register|SetPanelEvent|SetAttribute|SetFocus|LoadKeyValues|CitadelConCommand/);
 });
 
-test("J36 retains the native pair and distinguishes a literal echo from a command lookup", () => {
+test("J37 retains the native pair and distinguishes a literal echo from a command lookup", () => {
     const t = trial({localize(token) {
         const match = token.match(/^\{g:citadel_key:'(.+)'\}$/);
         return match ? '<panel paneltype="CitadelKeyboardGlyph" class="InlineKeyGlyph" buttoncode="' +
             match[1] + '" modifierbuttoncode="" vertical-align="center" />' : token;
     }});
     assert.equal(t.tick(), 0.25);
-    const host = t.u.settings.FindChild("AMK36Host");
-    assert.equal(host.style.opacity, "0");
-    assert.equal(host.style.ignoreParentFlow, "true");
-    assert.equal(host.hittest || host.hittestchildren, false);
     assert.equal(t.tick(), 0.15);
     assert.equal(t.tick(), 0.15);
     assert.deepEqual(t.messages, []);
@@ -128,13 +127,13 @@ test("J36 retains the native pair and distinguishes a literal echo from a comman
     assert.match(out, /stable row=space,j scoped=space,j\/-\/-\/-\/- inline=space,j/);
     assert.match(out, /letters=b,v .*raw=echo\/echo\/echo\/echo\/echo\/echo\/echo/);
     assert.match(out, /physical=43\/43 .*exact=- action=-/);
-    assert.equal(t.messages.length, 4);
-    assert.deepEqual(t.calls, [["Panel", "AMK36Host"]]);
-    assert.equal(t.attached(), 1);
+    assert.equal(t.messages.length, 5);
+    assert.match(out, /stable layout=panel stock=space,j/);
+    assert.deepEqual(t.calls, []);
     assert.equal(t.u.root.GetAttributeString("amk_jump_keys"), "");
 });
 
-test("J36 separates exact command metadata from action labels and never changes manual keys", () => {
+test("J37 separates exact command metadata from action labels and never changes manual keys", () => {
     for (const users of [["i", "l"], ["b", "v"], [], ["mouse5", "mwheelup"]]) {
         const t = trial({cache:"z|m",populate(code, g) {
             if (users.includes(code)) g.attributes.command = "  +IN_MANTLE ";
@@ -151,19 +150,19 @@ test("J36 separates exact command metadata from action labels and never changes 
     }
 });
 
-test("J36 exposes negative-control responses and distinguishes later native changes", () => {
+test("J37 exposes negative-control responses and distinguishes later native changes", () => {
     const t = trial({customize(box) {
-        for (const suffix of ["Command", "Invalid"]) cap(box.FindChild("Scope" + suffix), "Main", "L");
+        for (const suffix of ["Command", "Invalid"]) cap(box.FindChild("AMK37_Scope" + suffix), "Main", "L");
     }});
     t.tick(); t.tick(); t.tick();
-    cap(t.u.settings.FindChildTraverse("InlineCommand"), "Main", "B");
+    cap(t.u.settings.FindChildTraverse("AMK37_InlineCommand"), "Main", "B");
     const out = t.finish();
     assert.match(out, /early row=space,j scoped=space,j\/l\/-\/l\/- inline=space,j\/-/);
     assert.match(out, /late row=space,j .* inline=space,j\/b/);
     assert.doesNotMatch(out, /stable row=/);
 });
 
-test("J36 checks existing owners only, ignores the HUD info icon and rejects fallback text", () => {
+test("J37 checks existing owners only, ignores the HUD info icon and rejects fallback text", () => {
     const t = trial({
         customize(box, u) {
             const hints = new Panel("hintsPanel", u.root);
@@ -187,7 +186,7 @@ test("J36 checks existing owners only, ignores the HUD info icon and rejects fal
     assert.doesNotMatch(out, /private|personal|hints=i/);
 });
 
-test("J36 ignores mismatched, hidden and modified glyphs and never calls SDK lookalikes", () => {
+test("J37 ignores mismatched, hidden and modified glyphs and never calls SDK lookalikes", () => {
     let calls = 0;
     const t = trial({
         globals: {
@@ -207,22 +206,20 @@ test("J36 ignores mismatched, hidden and modified glyphs and never calls SDK loo
     assert.equal(calls, 0);
 });
 
-test("J36 waits for Settings, cleans up on closure and stops on unavailable controls", () => {
+test("J37 waits for Settings and cleans up on closure or timeout", () => {
     const idle = trial({invalid:true});
     assert.equal(idle.finish(), "");
-    assert.equal(idle.attached(), 0);
+    assert.deepEqual(idle.calls, []);
     const t = trial({invalid:true});
     t.tick();
-    assert.equal(t.attached(), 0);
+    assert.deepEqual(t.calls, []);
     t.u.settings.AddClass("SettingsPopupVisible");
     t.tick(); t.tick();
     t.u.settings.AddClass("Hidden");
-    assert.match(t.finish(), /J36 closed$/);
-    const failed = trial({refuse:true});
-    assert.match(failed.finish(), /snippet-unavailable/);
+    assert.match(t.finish(), /J37 closed$/);
 });
 
-test("J36 standalone binders stay disabled outside Settings and require the known pair first", () => {
+test("J37 standalone binders stay disabled outside Settings and require the known pair first", () => {
     const calls = [];
     const t = trial({ binders(properties, parent) {
         calls.push({properties, parent});
@@ -242,12 +239,12 @@ test("J36 standalone binders stay disabled outside Settings and require the know
         }
         assert.ok(parent.Children().every(p => !p.enabled && !p.hittest && !p.hittestchildren));
     }
-    assert.equal(t.u.settings.FindChildTraverse("AMK36Reference"), undefined);
+    assert.equal(t.u.settings.FindChildTraverse("AMK37Reference"), undefined);
     assert.match(t.finish(), /binder=checked\/space,j\/b,v\/-,-/);
     assert.equal(t.u.root.GetAttributeString("amk_jump_keys"), "");
 });
 
-test("J36 skips command binders when the reference fails, closes, or the native pair changes", () => {
+test("J37 skips command binders when the reference fails, closes, or the native pair changes", () => {
     for (const condition of ["unavailable", "wrong pair", "closed", "changed row"]) {
         const checked = [];
         const t = trial({ binders({bind}) {
@@ -263,7 +260,7 @@ test("J36 skips command binders when the reference fails, closes, or the native 
     }
 });
 
-test("J36 discards inactive labels and field errors without losing other samples", () => {
+test("J37 discards inactive labels and field errors without losing other samples", () => {
     const t = trial({ populate(code, node) {
         if ("ijkl".includes(code)) node.attributes.command = "+in_mantle";
         if (code === "i") node.FindChildTraverse("MainGlyph").visible = false;
@@ -275,23 +272,31 @@ test("J36 discards inactive labels and field errors without losing other samples
     assert.doesNotMatch(out, /subtitle=|sample-error/);
 });
 
-test("J36 releases both hosts when the scheduler fails after the first observation", () => {
+test("J37 preserves one sample and releases both hosts on interruption", () => {
     const t = trial({ binders: () => ["SPACE", "J"], failSchedule: 0.5 });
     assert.match(t.finish(), /sample-error/);
+    const closed = trial();
+    closed.tick(); closed.tick(); closed.tick();
+    closed.u.settings.AddClass("Hidden");
+    assert.match(closed.finish(), /J37 closed$/);
+    for (const run of [t, closed]) {
+        assert.equal(run.messages.filter(line => line.includes("J37 early ")).length, 5);
+        assert.doesNotMatch(run.messages.join("\n"), /stable/);
+    }
 });
 
-test("J36 keeps independent readings when a native panel cannot enumerate children", () => {
+test("J37 keeps independent readings when a native panel cannot enumerate children", () => {
     const t = trial({ customize(box) {
         box.Children = () => { throw Error("unavailable"); };
     } });
     const out = t.finish();
     assert.match(out, /stable row=space,j scoped=space,j/);
-    assert.match(out, /stable physical=unavailable/);
+    assert.match(out, /stable physical=43\/43 .*found=43 checked-i,l=1,1/);
     assert.match(out, /stable guide=missing/);
     assert.doesNotMatch(out, /sample-error/);
 });
 
-test("J36 tolerates late native and reference keys without querying commands before calibration", () => {
+test("J37 tolerates late native and reference keys without querying commands before calibration", () => {
     const checked = [];
     const t = trial({ binders({bind}) {
         checked.push(bind);
@@ -305,17 +310,60 @@ test("J36 tolerates late native and reference keys without querying commands bef
     secondary.text = "J";
     assert.equal(t.tick(), 0.35);
     assert.deepEqual(checked, ["Mantle"]);
-    const row = t.u.root.FindChildTraverse("AMK36Reference");
+    const row = t.u.root.FindChildTraverse("AMK37Reference");
     row.FindChild("keyboardSecondaryGlyph").setGlyph("J");
     assert.equal(t.tick(), 0.35);
     assert.deepEqual(checked, ["Mantle", "+in_mantle", "+jump"]);
     assert.match(t.finish(), /binder=checked\/space,j/);
 });
 
-test("J36 skips standalone binders in windows without a direct dashboard child", () => {
+test("J37 skips standalone binders in windows without a direct dashboard child", () => {
     const t = trial({ binders() { throw Error("unexpected binder"); } });
     t.u.root.FindChild("Dashboard").id = "Other";
     new Panel("Dashboard", t.u.settings);
     assert.match(t.finish(), /binder=no-dashboard/);
-    assert.deepEqual(t.calls, [["Panel", "AMK36Host"]]);
+    assert.deepEqual(t.calls, []);
+});
+
+test("J37 reads named controls when a wrapper lookup fails as in J36", () => {
+    const t = trial({ layout: "flat", populate(code, node) {
+        if (code === "i" || code === "l") node.attributes.command = "+in_mantle";
+    } });
+    const out = t.finish();
+    assert.match(out, /layout=missing stock=space,j/);
+    assert.match(out, /row=space,j scoped=space,j/);
+    assert.match(out, /physical=43\/43 .*found=43 checked-i,l=1,1 exact=attr.command=i,l/);
+    assert.equal(t.messages.length, 5);
+});
+
+test("J37 can read the Settings layout if only the panel's child lookup fails", () => {
+    const t = trial({ customize(box) {
+        box.FindChildTraverse = () => { throw Error("lookup failed"); };
+    } });
+    const out = t.finish();
+    assert.match(out, /layout=panel stock=space,j/);
+    assert.match(out, /row=space,j scoped=space,j/);
+    assert.match(out, /physical=43\/43 .*found=43/);
+});
+
+test("J37 reports independent binder and formatter results even with no test panel or glyphs", () => {
+    const t = trial({ layout: "missing", binders({bind}) {
+        if (bind === "Mantle") return ["SPACE", "J"];
+        return bind === "+in_mantle" ? ["I", "L"] : [];
+    } });
+    const out = t.finish();
+    assert.match(out, /layout=missing stock=space,j binder=checked\/space,j\/i,l\/-,-/);
+    assert.match(out, /row=space,j scoped=missing/);
+    assert.match(out, /letters=missing,missing .* raw=literal/);
+    assert.match(out, /physical=0\/43 .* found=0 checked-i,l=0,0 exact=-/);
+    assert.match(out, /guide=missing/);
+    assert.doesNotMatch(out, /no-controls|sample-error/);
+});
+
+test("J37 distinguishes the physical key found from whether its label could be read", () => {
+    const t = trial({ customize(box) {
+        box.FindChild("AMK37_Physical_i").DeleteAsync(0);
+        box.FindChild("AMK37_Physical_l").visible = false;
+    } });
+    assert.match(t.finish(), /physical=41\/43 .*found=42 checked-i,l=0,0 exact=-/);
 });

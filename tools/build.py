@@ -218,14 +218,13 @@ def pack_control(archive):
     packed.replace(archive)
 
 
-def control_snippet():
+def control_panel():
     # Only display controls. The game walks editable binder descendants for
     # its own key map, missing-bind checks and Settings export.
-    snippet = ET.Element("snippet", name="AMK36Samples")
-    box = ET.SubElement(snippet, "Panel", id="AMK36Box", hittest="false", hittestchildren="false",
-                        style="opacity: 0; ignore-parent-flow: true; width: 1px; height: 1px;")
+    box = ET.Element("Panel", id="AMK37Box", hittest="false", hittestchildren="false",
+                     style="opacity: 0; ignore-parent-flow: true; width: 1px; height: 1px;")
     cases = {"Native": "Mantle", "Command": "+in_mantle", "Bare": "in_mantle",
-             "Invalid": "+amk36_unassigned", "Unknown": "in_amk36_unassigned"}
+             "Invalid": "+amk37_unassigned", "Unknown": "in_amk37_unassigned"}
     for suffix, value in cases.items():
         ET.SubElement(box, "CitadelBinding", id="Scope" + suffix, action=value,
                       actionset="Default", show_single_bind="false")
@@ -237,14 +236,18 @@ def control_snippet():
         "space", "backspace", "mouse3", "mouse4", "mouse5", "mwheelup", "mwheeldown"]
     for key in keys:
         ET.SubElement(box, "CitadelKeyboardGlyph", id="Physical_" + key, buttoncode=key)
-    return ET.tostring(snippet, encoding="unicode")
+    for child in box:
+        child.set("id", "AMK37_" + child.get("id"))
+    return ET.tostring(box, encoding="unicode")
 
 
 def add_control_check(stage, layouts):
     script = (SOURCE / "control_check.js").read_bytes()
     subprocess.run(["node", "--check"], input=script, check=True)
     (stage / (CONTROL_SCRIPT + ".js")).write_bytes(script)
-    xml = insert_after(layouts["popup_settings"], "<snippets>", control_snippet())
+    # Load with the two working Mantle prompts. No snippet host or assumptions
+    # about whether the client preserves a snippet's root panel ID.
+    xml = layouts["popup_settings"].replace("</PopupSettings>", control_panel() + "</PopupSettings>")
     layouts["popup_settings"] = insert_after(xml, "<scripts>", f'<include src="s2r://{CONTROL_SCRIPT}.vjs" />')
 
 
@@ -301,11 +304,14 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
             raise ValueError(f"Extra binding fields must start empty in {name}")
         if name == "popup_settings":
             if control_check:
-                samples = layout.find("./snippets/snippet[@name='AMK36Samples']")
-                if samples is None or any(p.tag not in {"snippet", "Panel", "Label", "CitadelBinding",
-                                                        "CitadelKeyboardGlyph"} for p in samples.iter()):
+                popup = layout.find("PopupSettings")
+                samples = popup.find("./Panel[@id='AMK37Box']")
+                if (samples is None or len(samples) != 60
+                        or samples.get("hittest") != "false" or samples.get("hittestchildren") != "false"
+                        or any(p.tag not in {"Label", "CitadelBinding", "CitadelKeyboardGlyph"}
+                               or not p.get("id", "").startswith("AMK37_") or len(p) for p in samples)):
                     raise ValueError("Unexpected native sample control")
-                layout.find("snippets").remove(samples)
+                popup.remove(samples)
                 layout.find("scripts").remove(layout.find("scripts/include"))
                 if structure(layout) != structure(ET.fromstring(patch(name))):
                     raise ValueError("Native control check changed the Settings UI")
