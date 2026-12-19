@@ -45,9 +45,15 @@ Only confirming a changed extra binding sends a bind or unbind command. The scri
 
 [Modlock](https://paralin.github.io/modlock/reference/cli#game-files) compiles four resources into a single VPK. The build checks an independent list of allowed paths, the script includes, the structure of both decompiled layouts, the JavaScript and the expected CSS selectors. The [launch regression](history.md#windows-test-after-pr-8) shows why package checks also need a Windows launch test.
 
+## Saved key profile check
+
+Run `python3 tools/build.py --profile-check` for **add-more-keybinds-jump-profile.vpk** and `node --test tests/profile_check.test.js` for the [J44 simulations](binding-research.md#what-j44-measures). A [Windows check](binding-research.md#one-windows-check) is needed to establish live access.
+
+The four standard resources stay unchanged. The builder verifies the script at `panorama/scripts/amk_profile.vjs_c`, the single include added to the stock Hideout layout and the exact contents of the private marker at `cfg/amk_j44_control.vcfg`. The package contains no player files. Another mod overriding `panorama/layout/hud_hideout.vxml_c` could prevent the check from running.
+
 ## Engine binding lookup check
 
-Run `python3 tools/build.py --lookup-check` for **add-more-keybinds-jump-lookup.vpk** and `node --test tests/lookup_check.test.js` for the [J43 simulations](binding-research.md#what-j43-measures). Follow the [Windows check](binding-research.md#one-windows-check) to determine which methods the game exposes.
+Run `python3 tools/build.py --lookup-check` for **add-more-keybinds-jump-lookup.vpk** and `node --test tests/lookup_check.test.js` for the [J43 simulations](binding-research.md#what-j43-measures). See the [Windows result](history.md#windows-test-after-pr-43).
 
 The six entries include the four standard resources, `panorama/scripts/amk_lookup.vjs_c` and `panorama/layout/hud_hideout.vxml_c`. The builder compares the compiled script with its source and checks the Hideout against its pinned layout after removing the single script include. A mod that also replaces the Hideout layout can prevent the test from running. J43 needs no language override.
 
