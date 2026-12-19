@@ -1,21 +1,43 @@
 # Building the Jump prototype
 
-Use Python 3.11 or newer, Node.js 20 or newer and [Modlock v0.1.150](https://github.com/paralin/modlock/releases/tag/v0.1.150). Put Modlock on your PATH, set `MODLOCK` to its absolute path, or use `.tools/modlock` on macOS or Linux.
+The current J48 build writes **`add-more-keybinds-jump-guarded.vpk`** to the repository root. Run the following commands there. The [archived variants](../archive/README.md) have separate rebuild flags and all write to `archive/`. Use `--native-check` for J46 or `--standard` for the earlier editor without Hideout diagnostics.
 
-Run both commands from the repository root.
+## Test a checkout
+
+Use Python 3.11 or newer, Node.js 20 or newer and Lua 5.1. These checks need no game installation, player profile or Modlock.
 
 ```sh
+python3 -B tests/test_build.py
 node --test tests/*.test.js
-python3 tools/build.py
+lua5.1 tests/vcfg_reader.lua
 ```
 
-The build downloads the pinned [settings layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings.xml#L390-L410) and [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml) if missing from `build/reference/`. It verifies their SHA-256 hashes and writes only `add-more-keybinds-jump-native.vpk` to the repository root. When the test build changes, move the superseded package into [archive](../archive/README.md) and keep its rebuild there. Use `--standard` to rebuild the earlier editor. All historical flags write to `archive/`.
+On the first run the builder downloads the pinned [settings layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings.xml#L390-L410) and [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml) plus the [Hideout layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/hud_hideout.xml). Each file in `build/reference/` must match its SHA-256 digest. Once those three files are cached, the checks above work offline.
 
-## Current native binding test
+[GitHub Actions](../.github/workflows/checks.yml) runs the same checks for pull requests and pushes to `main` using Ubuntu 24.04, Python 3, Node 24 and Lua 5.1. It caches only the three layouts. Node simulates Panorama and Lua replays the archived reader. These tests cannot establish whether the Windows client exposes a particular binding.
 
-The default build runs the [reader](../src/native_reader.js) with a [targeted list of controls](../src/native_surfaces.js) in the [Hideout](../src/native_hud.js), [Settings and Bind Hotkey](../src/native_editor.js). The [context checks](../src/binding_context.js) compare existing prompts and panel ancestry. The builder reuses the indexed and button-code checks from J43, the calibrated file checks from J44 and the preview guard from J45. The historical entry points remain available for reproducible builds. J46 replaces the broad J45 HUD scan. Only the two scripts differ inside the package.
+## Rebuild and review a change
 
-Run `node --test tests/native*.test.js tests/binding_context.test.js` for the focused simulations. See the [diagnostic audit](diagnostic-audit.md), [J46 log guide](binding-research.md#what-j46-measures) and [Windows check](binding-research.md#one-windows-check). An injected reader proves the simulation can show saved keys. Windows testing must establish whether a real reader is available.
+Install [Modlock v0.1.150](https://github.com/paralin/modlock/releases/tag/v0.1.150) on your PATH, set `MODLOCK` to its absolute path or place it at `.tools/modlock`. Run `python3 tools/build.py` to compile J48 and verify the decompiled resources.
+
+[The Python tests](../tests/test_build.py) check the patched popup fields, script includes and Hideout layout, then verify the current VPK's seven resource paths, CRCs, control file and embedded scripts. They also compare both J46 scripts with the archived native package. [The snapshot](../tests/build-digests.json) records SHA-256 digests of the assembled inputs and every current and archived VPK.
+
+After an intentional change, rebuild first. Generate a candidate snapshot and review it before replacing the checked-in one.
+
+```sh
+python3 -B tests/test_build.py --snapshot > build/build-digests.json
+diff -u tests/build-digests.json build/build-digests.json
+```
+
+Investigate unexpected changes, especially to archived packages. When the differences match the intended change, copy the candidate to `tests/build-digests.json` and rerun all three checkout checks. Commit the matching source, VPK and snapshot together. Keep raw logs and player data out of commits.
+
+## Current guarded binding test
+
+[The builder](../tools/build.py) composes the two scripts from named [shared modules](../src/shared/) for profile parsing, input services, engine lookups and previews. `// @shared` includes expand at build time. Sections marked `// @guarded` select current code, with optional `// @original` alternatives for archived builds. Both branches end at `// @endguarded`.
+
+The [reader](../src/native_reader.js) checks selected [native controls](../src/native_surfaces.js) in the [Hideout](../src/native_hud.js), [Settings and Bind Hotkey](../src/native_editor.js). [Context checks](../src/binding_context.js) compare existing prompts and panel ancestry. J48 adds [binding ownership checks](../src/binding_owners.js) and [guards for saving edits](../src/guarded_save.js). Another mod that replaces the same Hideout or popup layouts can prevent these checks from running.
+
+Run `node --test tests/binding_owners.test.js tests/guarded_save.test.js` for the J48 safeguards. Run `node --test tests/native*.test.js tests/binding_context.test.js` to compare with J46. The [diagnostic audit](diagnostic-audit.md) and [binding research](binding-research.md) explain why automatic detection still needs a Windows test.
 
 ## How it works
 
@@ -29,21 +51,27 @@ Run `node --test tests/native*.test.js tests/binding_context.test.js` for the fo
 - Both editors check the four displayed values together. The native dialog checks its live pair against slots 3 and 4 on changes and again on Confirm. It uses the existing disabled Confirm button for duplicates and preserves native validation. With a borrowed listener the check uses the four visible drafts and ignores the temporary recorder.
 - The [stock binding style](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/popups/citadel_popup_keybind.css) fades a key to 5% opacity behind the centered cursor. Jump uses green for the active key and gray for idle keys in both editors. A conflict changes the key to red and preserves the same fade. The cursor and warning remain independently visible. Unsupported input has its own warning and leaves the previous draft intact.
 - Native Backspace stays bindable. In the **+** editor a focused, hidden text entry starts with one placeholder character even for empty slots. Removing the placeholder registers Backspace. The entry reports text changes, so other ways of deleting the placeholder could look identical. The extra-key command uses `backspace`. The experimental reader also recognizes scancode 42.
-- Only extra keys use `CitadelConCommand`. A mixed edit requires the untouched native controls, a valid pair and the game's enabled Confirm. The mod sends the extra changes and requests native confirmation separately. When the recorder has been borrowed or the editor was opened through **+**, the first two fields allow previews. Confirm stays disabled if either preview differs from the saved original. Confirming extra keys discards any temporary native recording through Cancel.
+- Only extra keys use `CitadelConCommand`. A mixed edit requires the untouched native controls, a valid pair and the game's enabled Confirm. J48 requests native confirmation first and waits for the Settings row to show the requested pair before changing extra keys. A dismissed popup alone cannot authorize the extra commands. The script attempts additions before removals and rechecks ownership before each command. When the recorder has been borrowed or the editor was opened through **+**, the first two fields allow previews. Confirm stays disabled if either preview differs from the saved original. Confirming extra keys discards any temporary native recording through Cancel.
 
 ## Conflict checks
 
-Both packages compare the four displayed Jump keys with each other and with the loaded Settings rows. They read assigned primary and secondary glyphs, include Quick Ping controls and recognize any other row using the same extra-slot template. The check runs again on Confirm. Stock conflict details stay on the original fields. The extra fields can copy an action name from the matching native duplicate glyph or a Settings row. A delayed warning on the other recorder cannot reject the new key.
+Both editors compare the four displayed Jump keys with each other and with the loaded Settings rows. They read assigned primary and secondary glyphs, include Quick Ping controls and recognize any other row using the same extra-slot template. The check runs again on Confirm. Stock conflict details stay on the original fields. The extra fields can copy an action name from the matching native duplicate glyph or a Settings row. A delayed warning on the other recorder cannot reject the new key.
 
 The Shop, spectator and replay sections have separate input contexts. A match confined to those sections does not block Jump by itself. A native rejection still takes precedence. This policy uses the game's [Shop](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/resource/localization/citadel_main/citadel_main_english.txt#L3667) and [spectator descriptions](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/resource/localization/citadel_main/citadel_main_english.txt#L4255) and the [Windows Shop check](history.md#windows-test-after-pr-19). Exact sharing rules outside that test still need in-game verification. The original pair keeps existing shared defaults such as Space for Jump and Zipline.
 
-Where Panorama exposes a saved binding table, the editor checks candidate key names and supported scancodes against both known user files. A nonempty command other than a standalone `+in_mantle` blocks replacement. The editor skips removing an extra key that has a different known owner. Command arguments are never copied to a label or log. A saved file may be stale. An absent reader or missing entry leaves ownership unknown and the normal edit path remains available. The tested Windows build exposes no such reader.
+Where Panorama exposes a saved binding table, the editor checks candidate key names and supported scancodes against both known user files. A nonempty command other than a standalone `+in_mantle` blocks replacement. The [owner check](../src/owner_guard.js) keeps known conflicts for the edit and checks for new ones on Confirm. The editor skips removing an extra key that has a different known owner. Command arguments are never copied to a label or log.
+
+A saved file may be stale. An absent reader or missing entry leaves ownership unknown and the normal edit path remains available. J48 checks live binding values after commands when available. Without a live reader the session can track issued requests, but their success and persistence remain unverified.
 
 `tests/conflict_details.test.js` reads the pinned Settings XML and simulates both key positions on each of the 110 other actions against each Jump slot. It also simulates 43 supported extra keys with saved command owners. The tests supply the panel state and file reader. They cannot verify live console ownership, inactive hero settings or the rendering of native glyphs.
 
+## Archived native binding test
+
+Run `python3 tools/build.py --native-check` to rebuild `archive/add-more-keybinds-jump-native.vpk`. The [J46 log guide](binding-research.md#what-j46-measures) describes the targeted native controls that replaced the broad J45 HUD scan.
+
 ## Standard package checks
 
-The mod only loads its script in the two settings layouts. Two noninteractive Mantle prompts sit outside the row. One is collapsed. The second requests multiple keys and can lay out at zero opacity. The first eligible hover logs one `[Jump] Keys` line comparing their keyboard labels. A tilde marks hidden labels, a question mark indicates unsupported input and a dash means empty. This check sends no commands and adds no console or input listeners.
+The archived `--standard` build loads its script only in the two settings layouts. Two noninteractive Mantle prompts sit outside the row. One is collapsed. The second requests multiple keys and can lay out at zero opacity. The first eligible hover logs one `[Jump] Keys` line comparing their keyboard labels. A tilde marks hidden labels, a question mark indicates unsupported input and a dash means empty. This check sends no commands and adds no console or input listeners.
 
 Both named glyphs must match the native pair before any extra keys count. Conflicting extra lists are never combined. In the [PR #13 Windows test](history.md#windows-test-after-pr-13), both prompts supplied only the native pair, leaving the editor dependent on keys confirmed in this session. The [Keybind Map](history.md#windows-test-after-pr-12) also missed the console bindings. Tests that supply additional glyphs simulate how the editor would handle them.
 
@@ -219,4 +247,4 @@ Only the experimental package runs the lookup. Both builds use the same Bind Hot
 
 ## After a game update
 
-Compare both layouts and the Jump action against the new client. Update `REV`, the hashes in `LAYOUTS` and the cached files together. Rerun the tests and build, then [verify the editor in game](usage.md#verify-that-the-editor-works). Check the restart and conflict cases in the [test history](history.md).
+Compare both popup layouts, the Hideout layout and the Jump action against the new client. Update `REV`, the relevant pinned hashes and the cached files together. Rerun the tests and build, then [verify the editor in game](usage.md#verify-that-the-editor-works). Check the restart and conflict cases in the [test history](history.md).

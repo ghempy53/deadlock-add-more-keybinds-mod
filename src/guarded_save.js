@@ -1,0 +1,131 @@
+    // Only the active editor may finish a save. Keep pending work here,
+    // never in panel attributes that might survive a closed Settings view.
+    var waitingForNative = false;
+    function save(row, opening, draft, owners, original, expected, nativeButton) {
+        if (waitingForNative || opening.preview || !row || !row.IsValid()) return false;
+        // PopupSettings has no id in the stock layout.
+        var settings = row;
+        while (settings && settings.paneltype !== "PopupSettings" && settings.id !== "PopupSettings" &&
+                !settings.BHasClass("SettingsPopupVisible")) settings = settings.GetParent();
+        if (!settings) return false;
+        var visibleAtStart = settings.BHasClass("SettingsPopupVisible");
+        var initial = opening.keys.slice(), desired = compact(draft);
+        var startCache = root.GetAttributeString(cache, "");
+        var pair = expected || original;
+        var additions = desired.filter(function (k) { return allowed(k) && initial.indexOf(k) < 0; });
+        var removals = initial.filter(function (k) { return allowed(k) && desired.indexOf(k) < 0; });
+        function valid() {
+            return root.IsValid() && settings.IsValid() && settings.visible && !settings.BHasClass("Hidden") &&
+                (!visibleAtStart || settings.BHasClass("SettingsPopupVisible")) &&
+                !settings.BHasClass("lookingAtUnitSpecificBinds") && row.IsValid() && row.enabled &&
+                root.FindChildTraverse("MantleBinder") === row &&
+                row.GetAttributeString("amk48_edit", "") === opening.edit &&
+                root.GetAttributeString(cache, "") === startCache;
+        }
+        function matches(keys, transitioning) {
+            function slot(cls, id, index) {
+                var bound = row.BHasClass(cls);
+                var current = bound ? read(row.FindChildTraverse(id)) : "";
+                // Glyphs and bound flags can update on separate frames.
+                // An incomplete value is never a positive acknowledgement.
+                if (transitioning && (!current || current === original[index])) return true;
+                return keys[index] ? current === keys[index] : !bound;
+            }
+            return slot("hasPrimaryBinding", "keyboardMainGlyph", 0) &&
+                slot("hasSecondaryBinding", "keyboardSecondaryGlyph", 1);
+        }
+        function unchanged() {
+            var current = bindings(row);
+            if (opening.preview || current.preview) return false;
+            if (current.observed === opening.observed && current.keys.join("|") === initial.join("|")) return true;
+            refreshRow(current.keys);
+            return false;
+        }
+        function live(keys) {
+            return jumpReader.owners(keys, ownerTargets(row), true);
+        }
+        function issue(key, add) {
+            if (!valid() || !matches(pair) || !unchanged()) return false;
+            checkSavedOwners([key], owners, row);
+            // An indexed service can list the old key but omit a proposed
+            // replacement. In that case the reader exists, even if the new
+            // key never appears in its response.
+            var prior = live(add ? [key].concat(removals) : [key]);
+            var before = prior[key];
+            // A removed extra may have become a native key or been reused by
+            // another action. Forget that slot without unbinding its new owner.
+            if (pair.indexOf(key) >= 0 || nativeKeys(row).used[key] || before === "other" ||
+                (owners[key] && !owners[key].jump)) return !add;
+            // A reader that cannot confirm ownership is different from an
+            // engine with no reader. Never clear a key on an ambiguous read.
+            if (!add && before && before !== "jump") return false;
+            if (add && before === "jump") return true;
+            // The dispatch result says nothing about the engine applying a
+            // command. Prefer a live reread. Without a reader the session can
+            // only track requests that were issued without throwing.
+            $.DispatchEvent("CitadelConCommand", add ? 'bind "' + key + '" "+in_mantle"' : 'unbind "' + key + '"');
+            var after = live([key])[key];
+            if (!Object.keys(prior).length && !after) return true;
+            return add ? after === "jump" : after === "absent" && before === "jump";
+        }
+        function apply() {
+            // Bind before unbinding. Never retry a partial batch or roll it
+            // back blindly. A key's owner may have changed in the meantime.
+            var progress = initial.filter(Boolean), complete = false;
+            try {
+                for (var i = 0; i < additions.length; i++) {
+                    if (!issue(additions[i], true)) return false;
+                    progress.push(additions[i]);
+                }
+                for (var j = 0; j < removals.length; j++) {
+                    if (!issue(removals[j], false)) return false;
+                    progress.splice(progress.indexOf(removals[j]), 1);
+                }
+                complete = true;
+                return true;
+            } catch (_) {
+                return false;
+            } finally {
+                if (!complete) uiLog("save=interrupted");
+                var values = complete ? desired : compact(progress);
+                if (valid() && matches(pair) && (complete || values.join("|") !== initial.join("|"))) {
+                    root.SetAttributeString(beforeSave, opening.observed);
+                    root.SetAttributeString(cache, values.join("|"));
+                    refreshRow(values);
+                }
+            }
+        }
+        var polls = 0;
+        function wait() {
+            try {
+                if (valid() && unchanged()) {
+                    if (matches(expected)) {
+                        waitingForNative = false;
+                        apply();
+                        return;
+                    }
+                    if (matches(expected, true) && ++polls < 21) {
+                        $.Schedule(0.05, wait);
+                        return;
+                    }
+                }
+                uiLog("save=native-unverified");
+            } catch (_) { uiLog("save=interrupted"); }
+            waitingForNative = false;
+        }
+        try {
+            if (!valid() || !matches(original) || !unchanged()) return false;
+            if (!expected) return apply();
+            if (!nativeButton || !nativeButton.enabled || expected.indexOf("?") >= 0) return false;
+            waitingForNative = true;
+            $.DispatchEvent("CitadelConfirmKeyBind", nativeButton);
+            // The popup can already be gone. Only the Settings row can
+            // acknowledge the requested pair, including an explicitly cleared slot.
+            wait();
+        } catch (_) {
+            waitingForNative = false;
+            uiLog("save=interrupted");
+        }
+        // Native confirmation owns dismissal. Never submit or close it twice.
+        return false;
+    }

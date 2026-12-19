@@ -1,0 +1,200 @@
+"""Check the shipped assembly and VPKs with Python's standard library and Node.
+
+After rebuilding, review changes from
+    python3 -B tests/test_build.py --snapshot > tests/build-digests.json
+Run without --snapshot to test. No Modlock, game files or player data needed.
+"""
+import hashlib
+import json
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
+import zlib
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import build
+
+
+def assembly():
+    with tempfile.TemporaryDirectory() as directory:
+        stage = Path(directory)
+        (stage / build.HIDEOUT).parent.mkdir(parents=True)
+        (stage / build.DISCOVERY_SCRIPT).parent.mkdir(parents=True)
+        build.add_hideout_check(stage, None, build.DISCOVERY_SCRIPT, protected=True)
+        return {
+            "popup_settings.xml": build.patch("popup_settings").encode(),
+            "citadel_popup_keybind.xml": build.patch("citadel_popup_keybind").encode(),
+            "hud_hideout.xml": (stage / (build.HIDEOUT + ".xml")).read_bytes(),
+            "amk_discovery.js": (stage / (build.DISCOVERY_SCRIPT + ".js")).read_bytes(),
+            "extra_jump.js": build.script_source(protected=True),
+            "extra_jump.css": (build.SOURCE / "extra_jump.css").read_bytes(),
+            "amk_j44_control.vcfg": build.PROFILE_MARKER,
+        }
+
+
+def digests(files):
+    packages = [*build.ROOT.glob("*.vpk"), *build.ARCHIVE.rglob("*.vpk")]
+    return {
+        "assembly": {name: hashlib.sha256(data).hexdigest() for name, data in files.items()},
+        "packages": {p.relative_to(build.ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                     for p in packages},
+    }
+
+
+def unpack(data):
+    """Read Modlock's inline v1 VPKs without extracting any paths to disk."""
+    magic, version, tree_size = struct.unpack_from("<III", data)
+    cursor = 12
+    base = cursor + tree_size
+    if magic != 0x55AA1234 or version != 1 or base > len(data):
+        raise ValueError("Expected a single-file VPK v1")
+
+    def word():
+        nonlocal cursor
+        end = data.index(b"\0", cursor, base)
+        text = data[cursor:end].decode()
+        cursor = end + 1
+        return text
+
+    entry = struct.Struct("<IHHIIH")
+    resources = {}
+    while extension := word():
+        while folder := word():
+            while stem := word():
+                path = f"{folder}/{stem}.{extension}"
+                crc, preload, store, offset, size, tag = entry.unpack_from(data, cursor)
+                cursor += entry.size
+                if (path in resources or preload or store != 0x7FFF or tag != 0xFFFF
+                        or cursor > base or base + offset + size > len(data)):
+                    raise ValueError(f"Invalid or duplicate VPK entry {path}")
+                payload = data[base + offset:base + offset + size]
+                if zlib.crc32(payload) != crc:
+                    raise ValueError(f"CRC mismatch for {path}")
+                resources[path] = payload
+    if cursor != base:
+        raise ValueError("Unexpected trailing VPK directory data")
+    return resources
+
+
+def script_data(resource):
+    # Source 2 block directory offsets are relative to the offset field itself.
+    total, _, _, offset, count = struct.unpack_from("<IHHII", resource)
+    for i in range(count):
+        position = 8 + offset + i * 12
+        tag, relative, size = struct.unpack_from("<4sII", resource, position)
+        start = position + 4 + relative
+        if tag == b"DATA" and start + size <= total == len(resource):
+            return resource[start:start + size]
+    raise ValueError("Missing or invalid compiled script DATA block")
+
+
+class BuildTests(unittest.TestCase):
+    maxDiff = None
+
+    @classmethod
+    def setUpClass(cls):
+        cls.files = assembly()
+
+    def test_popup_patches(self):
+        settings = ET.fromstring(self.files["popup_settings.xml"])
+        native = ET.fromstring(self.files["citadel_popup_keybind.xml"])
+        build.verify_editor(settings, native)
+        for layout in (settings, native):
+            self.assertEqual([node.get("src") for node in layout.findall(".//scripts/include")],
+                             ["s2r://panorama/scripts/extra_jump.vjs"])
+            styles = [node.get("src") for node in layout.findall(".//styles/include")]
+            self.assertEqual(styles.count("s2r://panorama/styles/extra_jump.vcss"), 1)
+            for name in ("AMKConfirm", "AMKField3", "AMKField4"):
+                self.assertEqual(len(layout.findall(f".//*[@id='{name}']")), 1, name)
+        row = settings.find(".//CitadelSettingsKeyBinder[@id='MantleBinder']/..")
+        self.assertEqual([node.get("id") for node in row],
+                         ["MantleBinder", "AMKSlot3", "AMKSlot4", "AMKAdd"])
+        editor = settings.find(".//*[@id='AMKRowEditor']//*[@id='AMKRowBindings']")
+        self.assertEqual([node.get("id") for node in editor if node.get("id")],
+                         ["AMKBinding1", "AMKBinding2", "AMKBinding3", "AMKBinding4"])
+        bindings = native.find(".//*[@id='BindingsContainer']")
+        for name in ("PrimaryBinding", "SecondaryBinding", "AMKField3", "AMKField4"):
+            self.assertIsNotNone(bindings.find(f".//*[@id='{name}']"), name)
+
+    def test_patch_rejects_missing_or_ambiguous_anchor(self):
+        stock = build.reference("popup_settings")
+        for invalid in (stock.replace("MantleBinder", "OtherBinder"), stock + stock):
+            with patch.object(build, "reference", return_value=invalid), self.assertRaises(ValueError):
+                build.patch("popup_settings")
+
+    def test_guarded_assembly_rejects_broken_markers(self):
+        for text in ("// @original", "// @guarded", "// @endguarded", "// @guarded\n// @guarded"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                build.select_variant(text, True)
+        for count in (0, 1, 3):
+            with self.subTest(count=count), self.assertRaises(ValueError):
+                build.replace_count("marker" * count, "marker", "new", 2)
+        for name in ("amk_discovery.js", "extra_jump.js"):
+            script = self.files[name]
+            self.assertIn(b"[Jump] J48 ", script)
+            for token in (b"J46 ", b"amk46_", b"// @"):
+                self.assertNotIn(token, script, name)
+
+    def test_resource_in_existing_directory(self):
+        # An archive may already contain a sibling in the target folder.
+        def fake_modlock(tool, verb, source, dest):
+            self.assertEqual(tool, "vpk")
+            if verb == "unpack":
+                (dest / "cfg").mkdir(parents=True)
+                (dest / "cfg/a").write_bytes(source.read_bytes())
+            else:
+                self.assertEqual(verb, "pack")
+                dest.write_bytes((source / "cfg/a").read_bytes() + (source / "cfg/b").read_bytes())
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(build, "run", fake_modlock):
+            archive = Path(tmp) / "test.vpk"
+            archive.write_bytes(b"one")
+            build.pack_resource(archive, "cfg/b", b"two")
+            self.assertEqual(archive.read_bytes(), b"onetwo")
+
+    def test_hideout_adds_only_the_script(self):
+        root = ET.fromstring(self.files["hud_hideout.xml"])
+        self.assertEqual([n.get("src") for n in root.findall(".//scripts/include")],
+                         ["s2r://panorama/scripts/amk_discovery.vjs"])
+        root.remove(root.find("scripts"))
+        self.assertEqual(build.structure(root), build.structure(ET.fromstring(build.hideout_source())))
+
+    def test_current_package(self):
+        self.assertEqual(list(build.ROOT.glob("*.vpk")), [build.DEST])
+        resources = unpack(build.DEST.read_bytes())
+        self.assertEqual(set(resources), {
+            "panorama/layout/popups/popup_settings.vxml_c",
+            "panorama/layout/popups/citadel_popup_keybind.vxml_c",
+            "panorama/layout/hud_hideout.vxml_c",
+            "panorama/styles/extra_jump.vcss_c",
+            "panorama/scripts/extra_jump.vjs_c",
+            "panorama/scripts/amk_discovery.vjs_c",
+            "cfg/amk_j44_control.vcfg",
+        })
+        self.assertEqual(resources["cfg/amk_j44_control.vcfg"], self.files["amk_j44_control.vcfg"])
+        subprocess.run(["node", "--check"], input=self.files["extra_jump.js"], check=True)
+        for name in ("extra_jump", "amk_discovery"):
+            packaged = script_data(resources[f"panorama/scripts/{name}.vjs_c"])
+            self.assertTrue(packaged == self.files[name + ".js"], f"Rebuild stale {name}.vjs_c")
+
+    def test_previous_native_build_still_matches(self):
+        resources = unpack((build.ARCHIVE / "add-more-keybinds-jump-native.vpk").read_bytes())
+        for name, source in (("extra_jump", build.script_source), ("amk_discovery", build.discovery_hud)):
+            packaged = script_data(resources[f"panorama/scripts/{name}.vjs_c"])
+            self.assertTrue(packaged == source(native=True), f"Archived {name} assembly changed")
+
+    def test_reviewed_digests(self):
+        expected = json.loads(Path(__file__).with_name("build-digests.json").read_text())
+        self.assertEqual(digests(self.files), expected)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--snapshot"]:
+        print(json.dumps(digests(assembly()), sort_keys=True, indent=2))
+    else:
+        unittest.main()

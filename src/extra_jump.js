@@ -52,7 +52,12 @@
 
     // A saved mapping can warn of another command, never prove a key is
     // free. Do not print commands, invoke getters or copy command arguments.
+// @guarded
+    // @guard
+    function checkFileOwners(keys, owners) {
+// @original
     function checkSavedOwners(keys, owners) {
+// @endguarded
         if (typeof $.LoadKeyValuesFile !== "function") return;
         ["cfg/user_keys.vcfg", "cfg/user_keys_0_slot0.vcfg"].forEach(function (path) {
             try {
@@ -490,6 +495,9 @@
         return { used: used, shared: shared };
     }
 
+// @guarded
+    // @save
+// @original
     function save(row, opening, draft, owners) {
         var initial = opening.keys;
         var current = bindings(row);
@@ -517,6 +525,7 @@
         refreshRow(values);
         return true;
     }
+// @endguarded
 
     function extendPopup(row, layer, requested, opening) {
         var dialog = layer || panel;
@@ -527,6 +536,9 @@
                 (layer ? layer.BHasClass("AMKEditing") : isJump());
         }
         opening = opening || bindings(row);
+// @guarded
+        opening.edit = row && row.GetAttributeString("amk48_edit", "");
+// @endguarded
         refreshRow(opening.keys);
         var draft = opening.keys.slice();
         var primary = layer ? row.FindChildTraverse("keyboardMainGlyph") : find("PrimaryDisplayGlyph");
@@ -591,7 +603,12 @@
         function extraChanged() {
             return draft[0] !== opening.keys[0] || draft[1] !== opening.keys[1];
         }
+// @guarded
+        var lastOwnerKeys;
+        function draw(force) {
+// @original
         function draw() {
+// @endguarded
             var pair = recording ? pairDraft : [read(primary), read(secondary)];
             var keys = pair.concat(draft).map(function (key, i) {
                 // A native rejection with no new glyph cannot identify a key.
@@ -602,7 +619,13 @@
             });
             var duplicate = duplicates.some(Boolean);
             var rows = nativeKeys(row);
+// @guarded
+            var signature = keys.join("|");
+            checkSavedOwners(keys.concat(opening.keys), owners, row, !force && lastOwnerKeys === signature);
+            lastOwnerKeys = signature;
+// @original
             checkSavedOwners(keys.concat(opening.keys), owners);
+// @endguarded
             function external(key, native) {
                 // Preserve existing shared defaults such as Space on both
                 // Jump and Zipline. Duplicates within Jump are checked above.
@@ -1045,7 +1068,11 @@
                         if (attempt === 0) $.DispatchEvent("CitadelCaptureBinding", field, index);
                         else $.DispatchEvent("Activated", field, "mouse");
                     } catch (error) {
+// @guarded
+                        uiLog("capture=failed slot=" + slot);
+// @original
                         $.Msg("[Jump] Capture request failed for slot " + slot + ". " + error);
+// @endguarded
                     }
                 }
                 var selected = recorders.findIndex(active);
@@ -1122,15 +1149,27 @@
         });
         confirm.SetPanelEvent("onactivate", function () {
             if (capture || !activeDialog()) return;
+// @guarded
+            draw(true);
+// @original
             draw();
+// @endguarded
             if (!confirm.enabled) return;
             var commitNative = !recording && nativeChanged();
             confirm.enabled = false;
+// @guarded
+            var expected = commitNative ? [read(primary), read(secondary)] : null;
+            if (!save(row, opening, draft, owners, original, expected, find("ConfirmBinding"))) return;
+            opening.keys = draft.slice();
+            if (layer) return dismiss();
+            $.DispatchEvent("UIPopupButtonClicked", "");
+// @original
             if (!save(row, opening, draft, owners)) return;
             opening.keys = draft.slice();
             if (layer) return dismiss();
             if (commitNative) $.DispatchEvent("CitadelConfirmKeyBind", find("ConfirmBinding"));
             else $.DispatchEvent("UIPopupButtonClicked", "");
+// @endguarded
         });
         draw();
         dialog.AddClass("AMKJump");

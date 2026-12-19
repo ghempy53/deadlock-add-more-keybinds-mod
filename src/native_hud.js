@@ -40,6 +40,9 @@
                     if (last && top.GetAttributeString("amk46_request", "") === last) {
                         top.SetAttributeString("amk46_ack", "");
                         top.SetAttributeString("amk46_reply", "");
+// @guarded
+                        top.SetAttributeString("amk48_occupied", "");
+// @endguarded
                     }
                 }
                 return log("stop=" + (remaining < 0 ? "expired" : "inactive"));
@@ -51,8 +54,17 @@
                 top.SetAttributeString("amk46_ack", id);
                 log("request=" + id + " ack=" + (top.GetAttributeString("amk46_ack", "") === id ? "sent" : "blocked"));
                 var current = function () { return active() && top.GetAttributeString("amk46_request", "") === raw; };
+// @guarded
+                start("request=" + id, parts[1].split("|"), current, function (result, map) {
+// @original
                 start("request=" + id, parts[1].split("|"), current, function (result) {
+// @endguarded
                     if (!current()) return log("stop=stale");
+// @guarded
+                    // Share vetoes only, scoped to this request. No commands or free-key assertions.
+                    var occupied = Object.keys(map || {}).filter(function (k) { return map[k] === "other"; });
+                    top.SetAttributeString("amk48_occupied", id + ":" + occupied.join(","));
+// @endguarded
                     top.SetAttributeString("amk46_reply", id + ":" + result);
                     log("request=" + id + " reply=" + result +
                         " stored=" + (top.GetAttributeString("amk46_reply", "") === id + ":" + result));

@@ -4,7 +4,7 @@ Use the [current test build](../docs/download.md) unless you need a rollback or 
 
 [**Standard editor**](add-more-keybinds-jump.vpk?raw=true) is the rollback for the four-slot Jump editor without the Hideout diagnostics. It can miss console-only assignments after a restart.
 
-| Earlier experiment | Last test | Rebuild flag |
+| Earlier experiment | Reference | Rebuild flag |
 | --- | --- | --- |
 | [Binding checks](add-more-keybinds-jump-check.vpk?raw=true) | [#33](../docs/history.md#windows-test-after-pr-33) | `--binding-check` |
 | [Dashboard file access](add-more-keybinds-jump-files.vpk?raw=true) | [#35](../docs/history.md#windows-test-after-pr-35) | `--file-check` |
@@ -15,5 +15,8 @@ Use the [current test build](../docs/download.md) unless you need a rollback or 
 | [Engine lookup](add-more-keybinds-jump-lookup.vpk?raw=true) | [#43](../docs/history.md#windows-test-after-pr-43) | `--lookup-check` |
 | [Profile access](add-more-keybinds-jump-profile.vpk?raw=true) | [#44](../docs/history.md#windows-test-after-pr-44) | `--profile-check` |
 | [HUD and Settings discovery](add-more-keybinds-jump-discovery.vpk?raw=true) | [#45](../docs/history.md#windows-test-after-pr-45) | `--discovery-check` |
+| [Native binding reader](add-more-keybinds-jump-native.vpk?raw=true) | [J46 log guide](../docs/binding-research.md#what-j46-measures) | `--native-check` |
 
-Use `python3 tools/build.py --standard` for the rollback or substitute a flag from the table. These commands write to this folder. Earlier experiments did not recover the missing I and L assignments on the tested Windows profile.
+Use `python3 tools/build.py --standard` for the rollback or substitute a flag from the table. These commands write to this folder. The [default build](../docs/build.md) writes `add-more-keybinds-jump-guarded.vpk` to the repository root. The [package checks](../tests/build-digests.json) track each archive by its SHA-256 digest.
+
+The two [J32 XML snippets](j32/) are retained for research. No package uses them.

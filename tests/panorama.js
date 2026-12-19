@@ -5,7 +5,13 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const read = name => fs.readFileSync(path.join(__dirname, "../src", name), "utf8");
+function read(name) {
+    const source = fs.readFileSync(path.join(__dirname, "../src", name), "utf8");
+    if (!name.endsWith(".js") || !/\/\/ @(shared|guarded)/.test(source)) return source;
+    return execFileSync("python3", ["-B", "-c",
+        "import build,sys;sys.stdout.write(build.module_source(sys.argv[1]))", name
+    ], {cwd: path.join(__dirname, "../tools"), encoding: "utf8"});
+}
 const script = read("extra_jump.js");
 
 function bindingRows() {

@@ -2,7 +2,7 @@
 
 **Still open after the [Windows test of #45](history.md#windows-test-after-pr-45).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
 
-The [J46 test](#one-windows-check) adds a third place to read bindings, the live Bind Hotkey dialog. The [diagnostic audit](diagnostic-audit.md) explains why the earlier HUD and Settings results left that question open. The goal remains one VPK with no setup, console commands or external tools.
+The [J48 test](#one-windows-check) keeps the J46 comparison of the Hideout, Settings and the live Bind Hotkey dialog. The J46 Windows result is still pending. The [diagnostic audit](diagnostic-audit.md) explains why the earlier HUD and Settings results left that question open. The goal remains one VPK with no setup, console commands or external tools.
 
 ## Where the assignments are stored
 
@@ -21,12 +21,20 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 ## One Windows check
 
-1. With Deadlock closed, replace the previous Jump VPK with [**add-more-keybinds-jump-native.vpk**](../add-more-keybinds-jump-native.vpk?raw=true) under your usual name, such as `pak91_dir.vpk`.
+1. With Deadlock closed, replace the previous Jump VPK with [**add-more-keybinds-jump-guarded.vpk**](../add-more-keybinds-jump-guarded.vpk?raw=true) under your usual name, such as `pak91_dir.vpk`.
 2. Enter the Hideout and wait ten seconds. Within five minutes open **Settings → Keybinds → Movement**. Wait four seconds and read **Jump / mantle**.
 3. Click **Space**, wait two seconds and check slots 3 and 4. **Cancel**, wait one second and check the row. Repeat with **J**. Leave the keys untouched. Skip **+** and **Confirm**.
-4. Send the before and after results with the `[Jump] J46` lines and any Panorama errors from F7. No commands are needed.
+4. Send the before and after results with the `[Jump] J48` lines and any Panorama errors from F7. No commands are needed.
 
 A result found only in the dialog can first appear **after Cancel**. The next dialog can then show those keys. If launch or the HUD fails, close the game and restore your previous VPK.
+
+## What changed in J48
+
+The J46 measurements below carry forward with the `[Jump] J48` prefix. A `saved-none` result means that the reader found no matching extra Jump keys. Other commands can still occupy those keys. The [reader](../src/binding_owners.js) classifies assignments separately from the preview. Only occupied key names pass between layouts for conflict checks. The [editor](../src/owner_guard.js) keeps vetoes for this visit, checks again on Confirm and never infers that a missing result means a key is free.
+
+When both kinds of binding change, the [save path](../src/guarded_save.js) asks Deadlock to update its pair first. It waits up to one second for the row to show that pair. It then requests replacements before removals. A failed or unverified operation stops the batch. `save=native-unverified` means the new pair could not be confirmed. `save=interrupted` means a request or its verification failed. Neither message includes raw exception text. The read-only test above should produce neither message.
+
+These checks cannot provide a transaction across the engine and the mod. A closed popup may interrupt a pending save. The session shows at most two extras, even if a partial change leaves more console assignments active. Without a working reader a free-key edit still relies on a player choosing an unused key. Neither absence of a warning nor a successful dispatch proves a command was saved.
 
 ## What J46 measures
 

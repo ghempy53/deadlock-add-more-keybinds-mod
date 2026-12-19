@@ -1,17 +1,18 @@
 # CLAUDE.md
 
-Add More Keybinds is a Deadlock (Valve, Source 2) Panorama UI mod that ships as one VPK. It gives **Jump / mantle** four key slots in **Settings → Keybinds**. Slots 1–2 are Deadlock's native bindings. Slots 3–4 are console binds written as `bind "<key>" "+in_mantle"`. The open problem since PR #6: after a restart, Panorama cannot see existing console binds, so slots 3–4 look empty. PRs #7–#46 are Windows-tested diagnostics, numbered J7–J46, looking for a read-only source. For state and plan, read [docs/review.md](docs/review.md). For evidence, read [docs/diagnostic-audit.md](docs/diagnostic-audit.md).
+Add More Keybinds is a Deadlock (Valve, Source 2) Panorama UI mod that ships as one VPK. It gives **Jump / mantle** four key slots in **Settings → Keybinds**. Slots 1–2 are Deadlock's native bindings. Slots 3–4 are console binds written as `bind "<key>" "+in_mantle"`. After a restart, previous Windows tests showed blank extra fields even when the console binds worked. J46 has no recorded Windows result yet. J48 carries the same diagnostic forward with additional checks before saving. See [the current test](docs/binding-research.md#one-windows-check), [the review follow-up](docs/review.md#follow-up-after-the-review) and [the evidence](docs/diagnostic-audit.md).
 
 ## Layout
 
 - `src/extra_jump.js`, `src/extra_jump.css`: the editor (the row, the **+** editor and the Bind Hotkey extension). One script runs in both the Settings and Bind Hotkey layouts.
 - `src/jump-row.xml`, `row-editor.xml`, `editor.xml`: templates that `tools/build.py` splices into Valve's stock layouts.
-- `src/native_*.js`, `src/binding_context.js`: the current J46 diagnostic, which is the default build.
-- `src/discovery_*.js`, `*_check.js`, `*_sources.js`, `jump_tables.js`, `indexed_jump.js`, `windows_check.js`, `vcfg_reader.js`: earlier experiments, kept so archived VPKs rebuild. **Not all dead:** the default build slices sections out of `profile_check.js`, `lookup_check.js`, `discovery_reader.js` and `discovery_editor.js`.
+- `src/native_*.js`, `src/binding_context.js`: the native diagnostic used in J46 and J48.
+- The default J48 build uses `src/shared/`, `src/binding_owners.js`, `src/owner_guard.js` and `src/guarded_save.js` for the common readers and save checks.
+- `src/discovery_*.js`, `*_check.js`, `*_sources.js`, `jump_tables.js`, `indexed_jump.js`, `windows_check.js`, `vcfg_reader.js`: earlier experiments, kept so archived VPKs rebuild. Both archived and current builds include named modules from `src/shared/`.
 - `src/*.lua`: the J30–J32 Lua handshake. Only `tests/vcfg_reader.lua` uses it; no build includes it.
 - `tools/build.py`: the only build entry point. `tools/audit_binding_sources.py` audits an unpacked GameTracking snapshot offline.
 - `tests/`: `node:test` suites over a fake Panorama runtime (`tests/panorama.js`).
-- `add-more-keybinds-jump-native.vpk`: the current test build, the only VPK at the root. `archive/` holds earlier VPKs and their rebuild flags.
+- `add-more-keybinds-jump-guarded.vpk`: the current test build, the only VPK at the root. `archive/` holds earlier VPKs and their rebuild flags.
 - `docs/`: player docs (`download.md`, `usage.md`) and the research record (`binding-research.md`, `history.md`, `diagnostic-audit.md`, `build.md`).
 
 ## Commands
@@ -19,7 +20,8 @@ Add More Keybinds is a Deadlock (Valve, Source 2) Panorama UI mod that ships as 
 Run from the repository root.
 
 ```sh
-node --test tests/*.test.js        # ~400 tests, ~5 s; first run fetches a pinned layout into build/reference/
+python3 -B tests/test_build.py     # verify pinned layouts, assembled sources and VPK digests
+node --test tests/*.test.js        # Panorama simulations
 lua5.1 tests/vcfg_reader.lua       # archived Lua replay
 python3 tools/build.py             # current test VPK at the root; needs Modlock v0.1.150
 python3 tools/build.py --standard  # or another flag from archive/README.md; writes to archive/
@@ -30,22 +32,22 @@ Prerequisites: Python ≥3.11, Node ≥20 and Modlock v0.1.150, found via `PATH`
 Without Modlock you can still run the tests and inspect what ships:
 
 ```sh
-cd tools && python3 -B -c "import build,sys; sys.stdout.buffer.write(build.script_source(native=True))"
+cd tools && python3 -B -c "import build,sys; sys.stdout.buffer.write(build.script_source(protected=True))"
 ```
 
-`build.discovery_hud(native=True)` gives the Hideout script.
+`build.discovery_hud(protected=True)` gives the Hideout script.
 
 ## How the build works
 
 - `build.py` is not a bundler. It fetches Valve's layouts at the pinned GameTracking `REV`, checks their SHA-256 (`LAYOUTS`, `pinned_resource`), and inserts templates at exact string markers. `insert_after` and `replace_once` raise unless a marker occurs exactly once. It then compiles with Modlock, decompiles, and checks the package against an independent path allow-list (`verify`).
-- The shipped scripts are assembled. `script_source(native=True)` is `extra_jump.js` plus spliced reader and editor modules. Tests import these functions, so they test the assembled script. **Review the assembled output, not only the `src/` diff.**
-- Editing a comment or marker line in an archived `*_check.js` or `discovery_*.js` file can break the default build or change it silently. Run the full suite after touching any file in `src/` or `tools/`.
+- The shipped scripts are assembled. `script_source(protected=True)` is `extra_jump.js` plus spliced reader and editor modules. The native editor and guarded save suites import the assembled script. Other suites cover smaller modules or historical variants. **Review the assembled output, not only the `src/` diff.**
+- Review the [snapshot changes](docs/build.md#rebuild-and-review-a-change) after rebuilding. Historical packages should reproduce byte for byte. Run the full suite after touching any file in `src/` or `tools/`.
 
 ## Invariants
 
 Do not break these without calling it out in the PR.
 
-- In the current build, only `save()` in `extra_jump.js` sends console commands: `bind "<key>" "+in_mantle"` and `unbind "<key>"`, for keys that pass `allowed()`. New diagnostics send no commands. J7–J40 sent `echo` and `key_findbinding` queries; don't revive that.
+- In the current build, only `save()` in `guarded_save.js` sends console commands: `bind "<key>" "+in_mantle"` and `unbind "<key>"`, for keys that pass `allowed()`. New diagnostics send no commands. J7–J40 sent `echo` and `key_findbinding` queries; don't revive that.
 - Diagnostics never print raw command strings, file or profile contents, and never run getters. They call only fixed-name readers, after a self-check.
 - Never let an uncertain, missing or stale read clear or overwrite a key. Confirm stays disabled for extra-slot edits while a detected preview is shown.
 - Slots 1–2 belong to Deadlock. Save them only through the game's `CitadelConfirmKeyBind`.
@@ -54,7 +56,7 @@ Do not break these without calling it out in the PR.
 - Keep exactly one VPK at the root. A new test build means:
   - move the old VPK into `archive/` with a row and rebuild flag in `archive/README.md`
   - update `DEST`, `docs/download.md`, `docs/build.md` and the Windows check in `docs/binding-research.md`
-- Each new experiment takes the next J-number in log prefixes (`[Jump] J47 …`) and private names (`amk47_…`). Never reuse an older prefix.
+- Each new experiment takes the next J-number in log prefixes (`[Jump] J48 …`) and private names (`amk48_…`). Never reuse an older prefix.
 - No player files, raw F7 logs or player identifiers in commits.
 
 ## Code style

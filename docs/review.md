@@ -2,6 +2,14 @@
 
 Reviewed at `76c7a42` (PR #46 merged). This review changes no code. It records the current state, findings with evidence and a proposed order for follow-up PRs. Line references point to that commit.
 
+## Follow-up after the review
+
+The review below describes the PR #46 baseline. The [J48 build](build.md#current-guarded-binding-test) adds ownership checks, safer save ordering, named reader modules, package checks and CI. It moves the unused J32 templates to [the archive](../archive/j32/). The original counts and paths below refer to that earlier checkout.
+
+Replaying the J46 package in a simulated Panorama runtime exposed an additional issue. A service could identify another command on I while the editor still accepted I for Jump. A refused native save could also leave a removal already issued. The new [editor cases](../tests/native_editor.test.js) and [save cases](../tests/guarded_save.test.js) cover these risks. No Windows result yet establishes automatic detection or persistence of newly assigned keys.
+
+A few qualifications matter when using this review. Of the 401 baseline Node cases, 14 loaded both assembled J46 scripts. Counting the 17 discovery editor cases with the 216 older diagnostic cases gives 233. For R10 the defect was creating a directory that already existed. Packing a second resource under a different directory worked. In the J45 Windows trace Settings saw no matching reply by its deadline. That observation alone cannot distinguish a late reply from a disconnected HUD. See the [diagnostic audit](diagnostic-audit.md) and [next Windows check](binding-research.md#one-windows-check).
+
 ## Summary
 
 - **What it does.** One VPK gives **Jump / mantle** four key slots in Settings. Slots 1–2 are Deadlock's native bindings. Slots 3–4 are console binds that the mod writes with `bind "<key>" "+in_mantle"`.

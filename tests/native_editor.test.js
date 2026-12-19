@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const {execFileSync} = require("node:child_process");
 const {ui, hideout, Panel, glyph} = require("./panorama.js");
 const [editor, hudScript] = JSON.parse(execFileSync("python3", ["-B", "-c",
-    "import build,json;print(json.dumps([build.script_source(native=True).decode(),build.discovery_hud(native=True).decode()]))"
+    "import build,json;print(json.dumps([build.script_source(protected=True).decode(),build.discovery_hud(protected=True).decode()]))"
 ], {cwd: __dirname + "/../tools", encoding: "utf8"}));
 
 const jump = "+in_mantle";
@@ -21,7 +21,7 @@ function noWrites(u) {
     assert.deepEqual(u.commands, []);
     assert.deepEqual(u.nativeSaves, []);
     assert.equal(u.root.GetAttributeString("amk_jump_keys", ""), "");
-    assert.doesNotMatch(log(u), /in_mantle|secret|J4[0-5] /);
+    assert.doesNotMatch(log(u), /in_mantle|secret|J4[0-7] /);
 }
 function start(globals = {}, hud, mode = "shared") {
     const u = ui("", "J", globals, editor);
@@ -156,7 +156,14 @@ test("a closed or edited native dialog, a detached row and a hero-specific view 
 });
 
 test("the plus editor never impersonates the native dialog or imports into a user's draft", () => {
-    const u = ui("", "J", {Input:engine()}, editor);
+    const keys = {scancode12: jump, scancode15: jump};
+    const u = ui("", "J", {Input:engine(keys), $: {
+        DispatchEvent(event, command) {
+            assert.equal(event, "CitadelConCommand");
+            u.commands.push(command);
+            if (command === 'bind "b" "+in_mantle"') keys.b = jump;
+        }
+    }}, editor);
     u.settings.AddClass("SettingsPopupVisible");
     u.tick(0.3);
     const d = u.clickPlus();
@@ -164,7 +171,7 @@ test("the plus editor never impersonates the native dialog or imports into a use
     u.tick(3);
     assert.equal(d.face(3), "B");
     assert.equal(d.face(4), undefined);
-    assert.doesNotMatch(log(u), /J46 popup/);
+    assert.doesNotMatch(log(u), /J48 popup/);
     d.click("AMKConfirm");
     u.tick(0.5);
     assert.deepEqual(outer(u), ["B",""]);
@@ -177,7 +184,7 @@ test("non-Jump editors and repeated idle ticks cannot start extra reads", () => 
     u.open("Dash");
     u.tick(12);
     assert.equal(u.messages.length, initial);
-    assert.doesNotMatch(log(u), /J46 popup/);
+    assert.doesNotMatch(log(u), /J48 popup/);
     noWrites(u);
 });
 
@@ -207,7 +214,7 @@ test("an unavailable first popup cannot veto a verified second popup", () => {
 });
 
 test("blocked and lost attributes cannot spin the reader or claim delivery", () => {
-    for (const attr of ["amk46_visit", "amk46_popup", "lost"]) {
+    for (const attr of ["amk48_visit", "amk48_popup", "lost"]) {
         const u = ui("", "J", {setupDialog(d) { d.Input = engine(); }}, editor);
         const write = u.row.SetAttributeString.bind(u.row);
         u.row.SetAttributeString = (k,v) => { if (k !== attr) write(k,v); };
@@ -215,12 +222,12 @@ test("blocked and lost attributes cannot spin the reader or claim delivery", () 
         u.tick(3);
         const d = u.primary.handlers.onactivate();
         u.tick(1);
-        if (attr === "lost") write("amk46_visit", "");
+        if (attr === "lost") write("amk48_visit", "");
         d.click("CancelBinding");
         u.tick(7);
-        const failure = {amk46_visit: "visit-storage", amk46_popup: "popup-storage", lost: "visit-lost"}[attr];
+        const failure = {amk48_visit: "visit-storage", amk48_popup: "popup-storage", lost: "visit-lost"}[attr];
         assert.equal(log(u).split("failure=" + failure).length, 2);
-        if (attr === "amk46_popup") assert.match(log(u), /queued=false failure=popup-storage/);
+        if (attr === "amk48_popup") assert.match(log(u), /queued=false failure=popup-storage/);
         assert.deepEqual(outer(u), ["",""]);
         noWrites(u);
     }
@@ -259,5 +266,79 @@ test("already visible Settings waits past the HUD's two-second startup boundary"
     for (let n=0; n<70; ++n) { u.tick(0.05); h.tick(0.05); }
     assert.deepEqual(outer(u), ["I","L"]);
     assert.match(log(u), /hud=replied/);
+    noWrites(u);
+});
+
+function refuseI(u, d) {
+    d.type("i");
+    assert.equal(d.face(3), "I");
+    assert.equal(d.confirm.enabled, false);
+    assert.match(d.find("AMKBinding3").FindChildrenWithClassTraverse("AMKConflict")[0].text, /Console binding/);
+    noWrites(u);
+}
+
+test("a calibrated non-Jump result vetoes both editor paths even with no file reader", () => {
+    for (const native of [false, true]) {
+        const {u} = start({$: {Input: engine({i: "secret_action arg"})}});
+        assert.match(log(u), /local=saved-none/);
+        const d = native ? u.open() : u.clickPlus();
+        if (native) d.select(3);
+        refuseI(u, d);
+    }
+});
+
+test("nested popup evidence stays private and reaches the plus editor after Cancel", () => {
+    const {u} = start({setupDialog(dialog) {
+        dialog.FindChildTraverse("SecondaryBinding").Input = {InputAPI: engine({scancode12: "secret_action"})};
+    }});
+    const d = u.open();
+    u.tick(1);
+    d.click("CancelBinding");
+    u.tick(0.5);
+    assert.equal(u.row.GetAttributeString("amk48_occupied", ""), "1:i");
+    refuseI(u, u.clickPlus());
+});
+
+test("only a matching live HUD reply vetoes a key, and only for its Settings visit", () => {
+    const {u,h} = start({}, {Input: engine({I: "secret_action"})});
+    assert.match(log(u), /hud=replied/);
+    const d = u.clickPlus();
+    refuseI(u, d);
+    d.click("AMKCancel");
+    u.settings.RemoveClass("SettingsPopupVisible");
+    u.tick(0.5);
+    h.hud.RemoveClass("InHideout");
+    h.tick(0.5);
+    u.settings.AddClass("SettingsPopupVisible");
+    u.tick(3);
+    u.root.SetAttributeString("amk48_occupied", "1:i");
+    const next = u.clickPlus();
+    next.type("i");
+    assert.equal(next.confirm.enabled, true);
+    noWrites(u);
+});
+
+test("Confirm refreshes ownership even when the draft has not changed", () => {
+    const keys = {};
+    const {u} = start({Input: engine(keys)});
+    const d = u.clickPlus();
+    d.type("i");
+    assert.equal(d.confirm.enabled, true);
+    keys.scancode12 = "secret_action";
+    d.click("AMKConfirm");
+    assert.equal(d.confirm.enabled, false);
+    noWrites(u);
+});
+
+test("a visit veto also prevents a conflicting preview from being displayed", () => {
+    const u = ui("", "J", {Input: engine()}, editor);
+    u.settings.AddClass("SettingsPopupVisible");
+    u.tick(0.35);
+    const id = u.row.GetAttributeString("amk48_visit", "");
+    assert.ok(id);
+    u.row.SetAttributeString("amk48_occupied", id + ":i");
+    u.tick(3);
+    assert.match(log(u), /local=saved-keys-i,l/);
+    assert.deepEqual(outer(u), ["",""]);
     noWrites(u);
 });

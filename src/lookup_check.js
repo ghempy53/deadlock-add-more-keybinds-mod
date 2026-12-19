@@ -3,23 +3,9 @@
 (function () {
     "use strict";
     var root = $.GetContextPanel();
-    var jump = "+in_mantle";
-    var letters = "abcdefghijklmnopqrstuvwxyz1234567890";
-    var physical = letters.split("").concat(["space", "backspace", "mouse3", "mouse4", "mouse5",
-        "mwheelup", "mwheeldown"]);
-    var arrows = ["uparrow", "leftarrow"];
-    var aliases = {spacebar: "space", scancode42: "backspace", scancode44: "space",
-        scancode80: "leftarrow", scancode82: "uparrow"};
-    letters.split("").forEach(function (key, i) { aliases["scancode" + (4 + i)] = key; });
-
+// @shared sdk_keys
     function log(s) { $.Msg("[Jump] J43 " + s); }
-    function normalize(raw) {
-        if (typeof raw !== "string" || raw.length > 32) return "";
-        var k = raw.trim().toLowerCase();
-        if (Object.prototype.hasOwnProperty.call(aliases, k)) k = aliases[k];
-        return physical.indexOf(k) >= 0 || arrows.indexOf(k) >= 0 ? k : "";
-    }
-
+// @shared sdk_normalize
     // Inspect descriptors without invoking arbitrary getters, including when
     // the first descriptor shadows a method on the prototype.
     function member(obj, key) {
@@ -163,82 +149,7 @@
         return owners;
     }
 
-    // Key_LookupBindingEx(command, current user, zero-based index, no joystick).
-    // Require termination, not just two plausible names from a repeated first key.
-    function indexed(obj, fn) {
-        function list(command, limit) {
-            var keys = [];
-            for (var i = 0; i <= limit; i++) {
-                var raw = fn.call(obj, command, -1, i, 0);
-                if (raw === null || raw === "") return keys.sort().join(",") || "none";
-                var key = normalize(raw);
-                if (!key) return "invalid";
-                if (keys.indexOf(key) >= 0) return "repeated";
-                if (i === limit) return "overflow";
-                keys.push(key);
-            }
-        }
-        var up = list("+turnup", 1), left = list("+turnleft", 1);
-        var absent = list("+amk43_missing", 0);
-        if (up !== "uparrow" || left !== "leftarrow" || absent !== "none")
-            return "controls-failed:" + up + "/" + left + "/" + absent;
-        var keys = list(jump, 2);
-        if (keys === "none" || keys === "invalid" || keys === "repeated" || keys === "overflow") return keys;
-        if (keys.split(",").some(function (k) { return physical.indexOf(k) < 0; })) return "overlap";
-        var other = list("+jump", 2).split(",");
-        if (keys.split(",").some(function (k) { return other.indexOf(k) >= 0; })) return "shared-jump";
-        return "keys-" + keys;
-    }
-
-    // Engine button codes and SDL scancodes differ. Obtain every code by name
-    // and check its inverse before using it. Never print a command string.
-    function byCode(obj, fn, input, reverse) {
-        var toCode = method(input, "StringToButtonCode"), toName = method(input, "ButtonCodeToString");
-        var codes = [], keys = [], inputs = reverse ? physical.slice().reverse() : physical;
-        var names = arrows.concat(inputs);
-        for (var i = 0; i < names.length; i++) {
-            var name = names[i], code = toCode.call(input, name.toUpperCase());
-            if (!Number.isInteger(code) || code <= 0 || code > 65535 || codes.indexOf(code) >= 0 ||
-                normalize(toName.call(input, code)) !== name) return "conversion-failed";
-            codes.push(code);
-            var raw = fn.call(obj, code);
-            if (raw !== null && (typeof raw !== "string" || raw.length > 512)) return "invalid";
-            var value = raw === null ? "" : raw.trim().toLowerCase();
-            if (i < 2) {
-                if (value !== (i ? "+turnleft" : "+turnup")) return "controls-failed:" + name;
-            } else if (value === jump) {
-                keys.push(name);
-                if (keys.length > 2) return "overflow";
-            } else if (value.indexOf(jump) !== -1) return "ambiguous";
-        }
-        return keys.length ? "keys-" + keys.sort().join(",") : "none";
-    }
-
-    function queries(owners, repeat) {
-        var jobs = [], indices = 0, codes = 0, converters = owners.filter(function (o) {
-            return method(o.obj, "StringToButtonCode") && method(o.obj, "ButtonCodeToString");
-        });
-        owners.forEach(function (o) {
-            var index = method(o.obj, "Key_LookupBindingEx");
-            if (index) {
-                indices++;
-                jobs.push({type: "index", id: o.name + ".Key_LookupBindingEx",
-                    run: function () { return indexed(o.obj, index); }});
-            }
-            ["GetBindingForButtonCode", "Key_BindingForKey", "GetBindingForButton"].forEach(function (key) {
-                var fn = method(o.obj, key);
-                if (!fn) return;
-                codes++;
-                converters.forEach(function (input) {
-                    jobs.push({type: "code", id: o.name + "." + key + "/" + input.name,
-                        run: function (reverse) { return byCode(o.obj, fn, input.obj, reverse); }});
-                });
-            });
-        });
-        if (!repeat) log("indexed=" + indices + " code=" + codes + " converters=" + converters.length);
-        return jobs;
-    }
-
+// @shared sdk_queries
     // Only veto a duplicate of the existing tutorial pair. It can never supply
     // an engine key or qualify a reader on its own.
     function nativePair(hud) {
