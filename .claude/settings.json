@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(node --test:*)",
+      "Bash(node --check:*)",
+      "Bash(lua5.1 tests/vcfg_reader.lua)",
+      "Bash(python3 tools/build.py:*)",
+      "Bash(python3 tools/audit_binding_sources.py:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(sha256sum:*)",
+      "Bash(shasum -a 256:*)"
+    ],
+    "deny": [
+      "Edit(**/*.vpk)",
+      "Write(**/*.vpk)",
+      "Edit(build/**)",
+      "Write(build/**)"
+    ]
+  }
+}
