@@ -9,7 +9,13 @@ node --test tests/*.test.js
 python3 tools/build.py
 ```
 
-The build downloads the pinned [settings layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings.xml#L390-L410) and [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml) if missing from `build/reference/`. It verifies their SHA-256 hashes and writes `add-more-keybinds-jump.vpk` to the repository root.
+The build downloads the pinned [settings layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings.xml#L390-L410) and [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml) if missing from `build/reference/`. It verifies their SHA-256 hashes and writes only `add-more-keybinds-jump-discovery.vpk` to the repository root. When the test build changes, move the superseded package into [archive](../archive/README.md) and keep its rebuild there. Use `--standard` to rebuild the earlier editor. All historical flags write to `archive/`.
+
+## Current discovery build
+
+The default build combines the [shared reader](../src/discovery_reader.js), the [Hideout script](../src/discovery_hud.js) and [scan](../src/discovery_scan.js) with the [Settings preview](../src/discovery_editor.js). The builder reuses the calibrated parser, file probes and private marker from J44. It omits the old scanner and startup loop. Only the Hideout script includes the new scanner. The two popup layouts and CSS are unchanged. The script in each popup reads preview state from the same Jump row.
+
+Run `node --test tests/discovery*.test.js` for the [J45 simulations](binding-research.md#what-j45-measures). Follow the [current Windows check](binding-research.md#one-windows-check) for the live result.
 
 ## How it works
 
@@ -47,7 +53,7 @@ Only confirming a changed extra binding sends a bind or unbind command. The scri
 
 ## Saved key profile check
 
-Run `python3 tools/build.py --profile-check` for **add-more-keybinds-jump-profile.vpk** and `node --test tests/profile_check.test.js` for the [J44 simulations](binding-research.md#what-j44-measures). A [Windows check](binding-research.md#one-windows-check) is needed to establish live access.
+Run `python3 tools/build.py --profile-check` for **add-more-keybinds-jump-profile.vpk** and `node --test tests/profile_check.test.js` for the [J44 simulations](binding-research.md#what-j44-measures). See the [Windows result](history.md#windows-test-after-pr-44).
 
 The four standard resources stay unchanged. The builder verifies the script at `panorama/scripts/amk_profile.vjs_c`, the single include added to the stock Hideout layout and the exact contents of the private marker at `cfg/amk_j44_control.vcfg`. The package contains no player files. Another mod overriding `panorama/layout/hud_hideout.vxml_c` could prevent the check from running.
 

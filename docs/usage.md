@@ -13,6 +13,10 @@ Across **Settings → Keybinds**, assigned keys are gray at rest. Only the key u
 
 Only Jump has four slots. Its row hides Reset while it shows fewer than four keys. Click an original key to access Deadlock’s Reset inside Bind Hotkey.
 
+## Detected keys in the test build
+
+If the [discovery build](download.md) detects existing assignments, they appear in the same gray keycaps and in both ways of opening **Bind Hotkey**. A detected pair is a preview. You can select a field, try edits and cancel. Confirm is disabled for extra-slot edits while a detected key is present, because a saved copy could be out of date. The manual editing steps below apply to slots you fill yourself.
+
 ## Set extra keys
 
 1. Click **+** and wait for the green outline in **Bind Hotkey**.
