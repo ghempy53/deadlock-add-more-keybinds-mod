@@ -1,6 +1,6 @@
 # Download
 
-[**Download add-more-keybinds-jump-discovery.vpk**](../add-more-keybinds-jump-discovery.vpk?raw=true)
+[**Download add-more-keybinds-jump-native.vpk**](../add-more-keybinds-jump-native.vpk?raw=true)
 
 This is the current Windows test for Deadlock client 6913. It checks whether the game exposes existing console assignments for **Jump / mantle** and can preview them in slots 3 and 4. Automatic detection still needs in-game verification. A blank slot can have a working key.
 

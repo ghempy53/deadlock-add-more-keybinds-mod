@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src"
 BUILD = ROOT / "build"
-DEST = ROOT / "add-more-keybinds-jump-discovery.vpk"
+DEST = ROOT / "add-more-keybinds-jump-native.vpk"
 ARCHIVE = ROOT / "archive"
 DISCOVERY_SCRIPT = "panorama/scripts/amk_discovery"
 REV = "f01138fa6ce761352d3e3cc76661d6b9731602ad"
@@ -157,7 +157,7 @@ def replace_once(code, old, new):
     return code.replace(old, new)
 
 
-def discovery_reader():
+def discovery_reader(native=False):
     # Share J44's calibrated file reader and comparison, without running its
     # old inventory or startup logic. Keep the historical J44 build reproducible.
     original = (SOURCE / "profile_check.js").read_text(encoding="utf-8")
@@ -170,27 +170,75 @@ def discovery_reader():
     common = section("    var control =", "    function log(")
     common += section("    function record(", "    // Inspect public signatures")
     common += section("    var lexical =", "    function inside()")
+    if native:
+        # Keep archived resources reproducible. Reuse the exact profile parser,
+        # calibrated file checks and comparison. Only service owners read files.
+        common = replace_once(common, "sample(hud, repeat)", "sample(owners, repeat)")
+        common = replace_once(common, "var owners = services(), out =", "var out =")
+        common = replace_once(common, "        if (!repeat) hints(owners, hud);\n", "")
+        common = replace_once(common, "stores = 0, caches = 0;", "stores = 0, caches = 0, blocked = 0;")
+        common = common.replace("                } catch (_) {}\n", "                } catch (_) { blocked++; }\n")
+        common = replace_once(common, '" caches=" + caches);', '" caches=" + caches + " blocked=" + blocked);')
+        common = replace_once(common, 'if (!repeat) log("readers=', 'log("files pass=" + (repeat ? 2 : 1) + " readers=')
+        original = (SOURCE / "discovery_reader.js").read_text(encoding="utf-8")
+        common += section("    lexical.LoadKeyValues3File", "    // A button number")
+        common = insert_after(common, "            InputAPI: function () { return InputAPI; },",
+                              "            GameUIService: function () { return GameUIService; },\n"
+                              "            EngineGameUI: function () { return EngineGameUI; },\n"
+                              "            KeyBindingManager: function () { return KeyBindingManager; },")
+        common = replace_once(common, '["InputService", "KeyBindings", "InputSystem"]',
+                              '["InputService", "KeyBindings", "InputSystem", "Input", "InputAPI", "KeyBindingManager"]')
+        original = (SOURCE / "lookup_check.js").read_text(encoding="utf-8")
+        sdk = section("    var jump =", "    function log(")
+        sdk += section("    function normalize(", "    // Inspect descriptors")
+        sdk += section("    // Key_LookupBindingEx(", "    // Only veto a duplicate")
+        # Live lookups can include the native pair. Filter those two only
+        # after checking the complete list for duplicates and shared keys.
+        sdk = replace_once(sdk, "list(jump, 2)", "list(jump, 4)")
+        sdk = replace_once(sdk, "if (keys.length > 2)", "if (keys.length > 4)")
+        # The earlier indexed probe treated a malformed +jump list as disjoint.
+        sdk = replace_once(sdk, 'var other = list("+jump", 2).split(",");',
+                           'var other = list("+jump", 2).split(",");\n'
+                           '        if (/^(invalid|repeated|overflow)$/.test(other[0])) return "unverified";')
+        reader = (SOURCE / "native_reader.js").read_text(encoding="utf-8")
+        reader = replace_once(reader, "    // Include profile helpers.", common.rstrip())
+        reader = replace_once(reader, "        // Include SDK helpers.", textwrap.indent(sdk.rstrip(), "    "))
+        return "".join((SOURCE / f).read_text(encoding="utf-8") + "\n"
+                       for f in ("native_surfaces.js", "binding_context.js")) + reader
     common = replace_once(common, "if (!repeat) hints(owners, hud);", "readEngine(owners, repeat, report);")
     common = replace_once(common, "var owners = services()", "var owners = jumpServices()")
     return replace_once((SOURCE / "discovery_reader.js").read_text(encoding="utf-8"),
                         "    // Include calibrated profile functions.", common.rstrip())
 
 
-def discovery_hud():
-    hud = (SOURCE / "discovery_hud.js").read_text(encoding="utf-8")
-    modules = discovery_reader() + (SOURCE / "discovery_scan.js").read_text(encoding="utf-8")
+def discovery_hud(native=False):
+    hud = (SOURCE / ("native_hud.js" if native else "discovery_hud.js")).read_text(encoding="utf-8")
+    modules = discovery_reader(native)
+    if not native:
+        modules += (SOURCE / "discovery_scan.js").read_text(encoding="utf-8")
     return replace_once(hud, "    // Include reader and scanner.", textwrap.indent(modules, "    ")).encode()
 
 
-def discovery_editor(code):
-    modules = discovery_reader() + (SOURCE / "discovery_editor.js").read_text(encoding="utf-8")
+def discovery_editor(code, native=False):
+    editor = (SOURCE / "discovery_editor.js").read_text(encoding="utf-8")
+    if native:
+        # J46 keeps the existing preview guard and the actual glyph readback.
+        editor = editor[:editor.index("function watchSavedKeys(")].replace("J45 ", "J46 ").replace("amk45_", "amk46_")
+        editor += (SOURCE / "native_editor.js").read_text(encoding="utf-8")
+    modules = discovery_reader(native) + editor
     code = insert_after(code, "    var slots = [3, 4];", textwrap.indent(modules, "    "))
     code = replace_once(code, "        if (!extra.length) return state;",
                         "        if (!extra.length) return previewKeys(row, first, second, state);")
     code = insert_after(code, '        $.Schedule(0.5, sync);', '        watchSavedKeys(row, layer, sync);')
     code = insert_after(code, "        opening = opening || bindings(row);", "        noteEditor(row);")
-    code = insert_after(code, '        dialog.AddClass("AMKJump");',
-                        '        reportFields(dialog, layer ? "extra" : "native", opening);')
+    hook = '        reportFields(dialog, layer ? "extra" : "native", opening);'
+    if native:
+        hook += '\n        if (!layer) inspectNativePopup(dialog, row, original);'
+        code = replace_once(code, "else $.Msg(\"[Jump] The native keys did not load.",
+                            "else $.Msg(\"[Jump] J46 popup failure=glyph-timeout The native keys did not load.")
+        code = replace_once(code, "[Jump] Could not attach the extra slots",
+                            "[Jump] J46 ui failure=attach Could not attach the extra slots")
+    code = insert_after(code, '        dialog.AddClass("AMKJump");', hook)
     code = replace_once(code, "confirm.enabled = valid && !capture",
                         "confirm.enabled = !opening.preview && valid && !capture")
     code = insert_after(code, "        var current = bindings(row);",
@@ -200,10 +248,10 @@ def discovery_editor(code):
     return code
 
 
-def script_source(binding_check=False, *, replay_32=False, discovery=False):
+def script_source(binding_check=False, *, replay_32=False, discovery=False, native=False):
     code = (SOURCE / "extra_jump.js").read_text(encoding="utf-8")
-    if discovery:
-        return discovery_editor(code).encode()
+    if discovery or native:
+        return discovery_editor(code, native).encode()
     if binding_check:
         # The normal script stays byte-identical. In the experiment, share
         # the lookup between the row and both editors' existing Confirm path.
@@ -348,8 +396,8 @@ def token_file():
     return (stock[:-4] + extra.rstrip() + "\n" + stock[-4:]).encode()
 
 
-def add_hideout_check(stage, source, path):
-    script = discovery_hud() if path == DISCOVERY_SCRIPT else (SOURCE / source).read_bytes()
+def add_hideout_check(stage, source, path, native=False):
+    script = discovery_hud(native) if path == DISCOVERY_SCRIPT else (SOURCE / source).read_bytes()
     subprocess.run(["node", "--check"], input=script, check=True)
     (stage / (path + ".js")).write_bytes(script)
     include = f'<scripts><include src="s2r://{path}.vjs" /></scripts>'
@@ -359,7 +407,7 @@ def add_hideout_check(stage, source, path):
 
 def verify(archive, expected, code, binding_check=False, *, file_check=False, control_check=False,
            engine_check=False, hud_check=False, token_check=False, lookup_check=False, profile_check=False,
-           discovery=False):
+           discovery=False, native=False):
     def decompile(path):
         return run("panorama", "decompile", "--archive", archive, path)
 
@@ -429,7 +477,7 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
         hideout.remove(scripts)
         if structure(hideout) != structure(ET.fromstring(hideout_source())):
             raise ValueError("Hideout UI changed")
-        expected_js = discovery_hud() if discovery else (SOURCE / source).read_bytes()
+        expected_js = discovery_hud(native) if discovery else (SOURCE / source).read_bytes()
         if decompile(path + ".vjs_c").rstrip() != expected_js.rstrip():
             raise ValueError("HUD diagnostic changed during compilation")
     if sorted(entries) != sorted(files):
@@ -503,20 +551,23 @@ def main():
     variants.add_argument("--token-check", action="store_true", help="Test command names in localization variables")
     variants.add_argument("--lookup-check", action="store_true", help="Check indexed engine binding lookups in the Hideout")
     variants.add_argument("--profile-check", action="store_true", help="Check saved key access in the Hideout")
+    variants.add_argument("--discovery-check", action="store_true", help="Rebuild the archived J45 scan")
     args = parser.parse_args()
     # Only the current test belongs at the root. Rebuilding an older variant
     # must never overwrite it or populate the root with competing downloads.
     suffixes = {"standard": "", "binding_check": "-check", "file_check": "-files",
                 "control_check": "-controls", "engine_check": "-engine", "hud_check": "-hud",
-                "token_check": "-tokens", "lookup_check": "-lookup", "profile_check": "-profile"}
+                "token_check": "-tokens", "lookup_check": "-lookup", "profile_check": "-profile",
+                "discovery_check": "-discovery"}
     suffix = next((suffixes[k] for k, enabled in vars(args).items() if enabled), None)
-    discovery = suffix is None
-    dest = DEST if discovery else ARCHIVE / f"add-more-keybinds-jump{suffix}.vpk"
+    native = suffix is None
+    discovery = native or args.discovery_check
+    dest = DEST if native else ARCHIVE / f"add-more-keybinds-jump{suffix}.vpk"
     dest.parent.mkdir(exist_ok=True)
     BUILD.mkdir(exist_ok=True)
     if run("version").decode().split()[-1] != "v0.1.150":
         raise ValueError("Use Modlock v0.1.150 to reproduce this build")
-    code = script_source(args.binding_check, discovery=discovery)
+    code = script_source(args.binding_check, discovery=discovery, native=native)
     subprocess.run(["node", "--check"], input=code, check=True)
     layouts = {name: patch(name, args.binding_check) for name in LAYOUTS}
     with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
@@ -533,7 +584,7 @@ def main():
         if args.engine_check:
             add_engine_check(stage, layouts)
         if discovery:
-            add_hideout_check(stage, None, DISCOVERY_SCRIPT)
+            add_hideout_check(stage, None, DISCOVERY_SCRIPT, native=native)
         if args.hud_check:
             add_hideout_check(stage, "hud_check.js", HUD_SCRIPT)
         if args.token_check:
@@ -556,7 +607,7 @@ def main():
         verify(archive, layouts, code, args.binding_check, file_check=args.file_check,
                control_check=args.control_check, engine_check=args.engine_check, hud_check=args.hud_check,
                token_check=args.token_check, lookup_check=args.lookup_check, profile_check=args.profile_check,
-               discovery=discovery)
+               discovery=discovery, native=native)
         archive.replace(dest)
         print(hashlib.sha256(dest.read_bytes()).hexdigest(), dest.name)
 

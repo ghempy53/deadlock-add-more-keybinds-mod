@@ -1,8 +1,8 @@
 # Can one VPK find existing console bindings?
 
-**Still open after the [Windows test of #44](history.md#windows-test-after-pr-44).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
+**Still open after the [Windows test of #45](history.md#windows-test-after-pr-45).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
 
-The [J45 build](#one-windows-check) tests a fresh read in both the Hideout and Settings. Matching assignments can appear in the Jump row and both editor paths. This is a preview until we can verify which profile is active and how current the returned data is. The target remains a single VPK with no player setup.
+The [J46 test](#one-windows-check) adds a third place to read bindings, the live Bind Hotkey dialog. The [diagnostic audit](diagnostic-audit.md) explains why the earlier HUD and Settings results left that question open. The goal remains one VPK with no setup, console commands or external tools.
 
 ## Where the assignments are stored
 
@@ -21,11 +21,35 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 ## One Windows check
 
-1. With Deadlock closed, replace the previous Jump VPK with [**add-more-keybinds-jump-discovery.vpk**](../add-more-keybinds-jump-discovery.vpk?raw=true) under your usual name, such as `pak91_dir.vpk`.
-2. Enter the Hideout and wait ten seconds. Open **Settings → Keybinds → Movement**. Wait two seconds and read **Jump / mantle** before editing.
-3. Click **Space**, read slots 3 and 4, then **Cancel**. Report the row and the two fields along with just the `[Jump] J45` lines in F7. Stop without typing a key, saving or running a command.
+1. With Deadlock closed, replace the previous Jump VPK with [**add-more-keybinds-jump-native.vpk**](../add-more-keybinds-jump-native.vpk?raw=true) under your usual name, such as `pak91_dir.vpk`.
+2. Enter the Hideout and wait ten seconds. Within five minutes open **Settings → Keybinds → Movement**. Wait four seconds and read **Jump / mantle**.
+3. Click **Space**, wait two seconds and check slots 3 and 4. **Cancel**, wait one second and check the row. Repeat with **J**. Leave the keys untouched. Skip **+** and **Confirm**.
+4. Send the before and after results with the `[Jump] J46` lines and any Panorama errors from F7. No commands are needed.
 
-Start the check within five minutes of entering the Hideout. If launch or the HUD fails, close the game and restore your previous VPK.
+A result found only in the dialog can first appear **after Cancel**. The next dialog can then show those keys. If launch or the HUD fails, close the game and restore your previous VPK.
+
+## What J46 measures
+
+The [live popup](../src/native_editor.js) is a different object from the extra editor opened with **+**. Inside [Valve's layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml) the two native fields have separate containers, glyphs and duplicate indicators. We inspect both instances and the dialog itself after the native glyphs load. No hidden editor is created. No control is clicked by the diagnostic.
+
+The [Hideout](../src/native_hud.js) and [Settings](../src/native_editor.js) take independent samples. The [context checks](../src/binding_context.js) compare the window hierarchy, shared MenuBack prompts, the Hideout camera prompt and the keybind map if already loaded. These controls can reveal input services. A glyph or a matching action attribute alone cannot establish a binding.
+
+The [inventory](../src/native_surfaces.js) checks fixed public property names, then looks for related method names on selected panels. It skips getters and limits the panel list to 16, nested expansion to 16 objects and emitted hints to 24 per pass. The [reader](../src/native_reader.js) runs at most eight lookup jobs per pass. It repeats after half a second. The key-name check rejects an invented input and requires two known arrow assignments. It tries both cases and [SDL scancodes](https://github.com/libsdl-org/SDL/blob/SDL2/include/SDL_scancode.h) as well as key names. Remapped arrows can make validation inconclusive. Indexed lookups must terminate. Button codes must convert back to their key names.
+
+The live reader removes the two known native keys only after checking the full result. File reads retain the stricter overlap check. The editor accepts at most two additional known inputs with an exact `+in_mantle` assignment. Disagreement, stale replies, native conflicts or a change of profile view block the preview. The read-only check never writes player bindings or sends console commands. Logs contain structural information, method names, validation results and candidate Jump keys. They omit raw command strings and profile contents.
+
+| Signal | How to interpret it |
+| --- | --- |
+| `self`, `reflected`, `errors`, `cutoff`, `blocked` | Check the synthetic controls and the expected native functions first. Reflection failures or incomplete coverage limit what a negative scan can establish. |
+| `context`, `prompt`, `missing`, `targets` | Locate actual controls in each window. An unopened map may be missing. A prompt can show a label without exposing a reader. |
+| `signatures`, `indexed`, `code`, `converters`, `byKey`, `jobs` | Distinguish hints from callable lookups. A trailing question mark indicates an unread getter. A code reader needs a matching converter. |
+| `files`, `arrows`, `calls`, `scanOnly`, `overlap` | Check file and cache coverage, calibration, scancode-only mappings and overlap with the native pair. |
+| `no-reader`, `no-table`, `saved-none` | No result-producing reader found, no usable table returned, or no matching extras in the tested data. None establishes that a physical key is unbound. |
+| `hudLive`, `ack`, `stored`, `hud` | Distinguish presence, receipt, local storage and actual delivery. A local write can succeed on an isolated panel tree. A missing acknowledgement can also mean a paused or expired HUD. |
+| `popup open`, `cursor`, `glyphsMatch`, `queued`, `popup=received` | Check recognition, active native field, consistency with the original glyphs, storage and receipt after dismissal. |
+| `saved-keys-…`, `result=preview`, `shown` | Compare the reader, the accepted preview and the child keycaps. Confirm the final appearance visually. |
+
+If only the popup finds a verified pair, the next question is whether its service can be reached before the player clicks a key. If a signature appears without a valid read, investigate that specific method and its calibration. If controls pass and all three contexts return zero readers, repeating the same scan would add little. [Simulations](../tests/native_editor.test.js) establish these distinctions on fixtures. Live results are pending.
 
 ## What J45 measures
 

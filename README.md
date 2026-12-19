@@ -4,7 +4,7 @@ Assign up to **four keys to Jump / mantle** in Deadlock. Throughout **Settings â
 
 ## Install
 
-The [current test VPK](docs/download.md) is the only package in the repository root. It can preview existing console keys if Deadlock exposes them. Automatic detection is experimental. [Previous builds and rollback](archive/README.md) are kept separately.
+The [current test VPK](docs/download.md) is the only package in the repository root. Automatic detection is experimental. **Console keys can still work when their slots appear empty.** [Previous builds and rollback](archive/README.md) are kept separately.
 
 For a manual install, follow the [download instructions](docs/download.md). For Deadlock Mod Manager, follow these steps.
 
