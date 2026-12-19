@@ -31,6 +31,7 @@ CONTROL_SCRIPT = "panorama/scripts/amk_controls"
 ENGINE_SCRIPT = "panorama/scripts/amk_engine"
 HUD_SCRIPT = "panorama/scripts/amk_hud"
 TOKEN_SCRIPT = "panorama/scripts/amk_tokens"
+LOOKUP_SCRIPT = "panorama/scripts/amk_lookup"
 TOKEN_FILE = "resource/keybindings_english.txt"
 HIDEOUT = "panorama/layout/hud_hideout"
 DASHBOARD = "panorama/layout/base_dashboard"
@@ -301,7 +302,7 @@ def add_hideout_check(stage, source, path):
 
 
 def verify(archive, expected, code, binding_check=False, *, file_check=False, control_check=False,
-           engine_check=False, hud_check=False, token_check=False):
+           engine_check=False, hud_check=False, token_check=False, lookup_check=False):
     def decompile(path):
         return run("panorama", "decompile", "--archive", archive, path)
 
@@ -345,9 +346,13 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
             run("vpk", "unpack", archive, tmp, TOKEN_FILE)
             if (Path(tmp) / TOKEN_FILE).read_bytes() != token_file():
                 raise ValueError("Unexpected token file")
-    if hud_check or token_check:
-        path, source = ("panorama/scripts/amk_tokens", "token_check.js") if token_check else (
-            "panorama/scripts/amk_hud", "hud_check.js")
+    if hud_check or token_check or lookup_check:
+        if lookup_check:
+            path, source = "panorama/scripts/amk_lookup", "lookup_check.js"
+        elif token_check:
+            path, source = "panorama/scripts/amk_tokens", "token_check.js"
+        else:
+            path, source = "panorama/scripts/amk_hud", "hud_check.js"
         files.extend(["panorama/layout/hud_hideout.vxml_c", path + ".vjs_c"])
         hideout = ET.fromstring(decompile(HIDEOUT + ".vxml_c"))
         scripts = hideout.find("scripts")
@@ -427,6 +432,7 @@ def main():
     variants.add_argument("--engine-check", action="store_true", help="Check an isolated output control in Settings")
     variants.add_argument("--hud-check", action="store_true", help="Check binding sources in Hideout gameplay")
     variants.add_argument("--token-check", action="store_true", help="Test command names in localization variables")
+    variants.add_argument("--lookup-check", action="store_true", help="Check indexed engine binding lookups in the Hideout")
     args = parser.parse_args()
     dest = ROOT / "add-more-keybinds-jump-check.vpk" if args.binding_check else DEST
     if args.file_check:
@@ -439,6 +445,8 @@ def main():
         dest = ROOT / "add-more-keybinds-jump-hud.vpk"
     if args.token_check:
         dest = ROOT / "add-more-keybinds-jump-tokens.vpk"
+    if args.lookup_check:
+        dest = ROOT / "add-more-keybinds-jump-lookup.vpk"
     BUILD.mkdir(exist_ok=True)
     if run("version").decode().split()[-1] != "v0.1.150":
         raise ValueError("Use Modlock v0.1.150 to reproduce this build")
@@ -462,6 +470,8 @@ def main():
             add_hideout_check(stage, "hud_check.js", HUD_SCRIPT)
         if args.token_check:
             add_hideout_check(stage, "token_check.js", TOKEN_SCRIPT)
+        if args.lookup_check:
+            add_hideout_check(stage, "lookup_check.js", LOOKUP_SCRIPT)
         for name, xml in layouts.items():
             ET.fromstring(xml)
             (stage / POPUPS / f"{name}.xml").write_bytes(xml.encode())
@@ -473,7 +483,7 @@ def main():
             pack_resource(archive, TOKEN_FILE, token_file())
         verify(archive, layouts, code, args.binding_check, file_check=args.file_check,
                control_check=args.control_check, engine_check=args.engine_check, hud_check=args.hud_check,
-               token_check=args.token_check)
+               token_check=args.token_check, lookup_check=args.lookup_check)
         archive.replace(dest)
         print(hashlib.sha256(dest.read_bytes()).hexdigest(), dest.name)
 

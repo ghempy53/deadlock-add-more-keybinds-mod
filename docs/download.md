@@ -10,7 +10,7 @@ Replace the previous VPK while Deadlock is closed and keep only one version enab
 
 All four keys worked in a [Windows private match](history.md#eight-observations). The [Hideout test](history.md#windows-test-after-pr-41) confirmed four jumps while the game still showed only the native pair. A key can already be assigned even when no conflict warning appears.
 
-For the separate **J42** test, follow the [Windows instructions](binding-research.md#one-windows-check). That build checks for existing assignments without importing them.
+For the separate **J43** test, follow the [Windows instructions](binding-research.md#one-windows-check). That build checks for existing assignments without importing them.
 
 - Follow the [installation steps](../README.md#install), then [test the editor](usage.md#verify-that-the-editor-works).
 - Other mods may replace `popup_settings.vxml_c` or `citadel_popup_keybind.vxml_c`. A conflict can hide part of the interface.

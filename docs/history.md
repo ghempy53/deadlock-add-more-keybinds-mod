@@ -260,6 +260,12 @@ The player pressed Space, J, I and L in order and confirmed four jumps in the Hi
 
 The action count cannot tell us which input the HUD saw. The [J42 experiment](binding-research.md#what-j42-measures) instead tests whether a command can be translated to a key before the player moves.
 
+## Windows test after PR #42
+
+The Hideout loaded the private English marker and the stock string on build 10973. All four variable checks passed. The literal key formatter produced B and V. The Mantle formatter produced a native action, and the live reference still showed Space and J.
+
+All 120 command results were empty on both passes, including the default arrow controls. The five HUD variables were empty too. The [J42 formatters](binding-research.md#what-j42-measures) could not identify the console assignments. This observation gives no reason to clear or rebind a key. [J43](binding-research.md#what-j43-measures) checks whether the engine exposes a callable lookup directly.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).
