@@ -278,6 +278,12 @@ The [profile diagnostic](binding-research.md#what-j44-measures) passed the scrip
 
 The separate HUD inspection reached 512 panels. One generic image check and 19 repeated layout lookups filled all 20 method slots. In simulation, duplicates hid a later method without affecting the independent reader. [J45](binding-research.md#what-j45-measures) filters these helpers and tests a preview on the actual row and both editor paths.
 
+## Windows test after PR #45
+
+Jump / mantle still showed Space and J. Slots 3 and 4 were blank when the player entered through Space, J and **+**. The row and editor logs agreed with the player. Both the Hideout and Settings reported zero tested readers, stores and caches. The Hideout scan hit its 8,192-panel limit and filtered 311 generic results. It found no binding methods in the sampled panels.
+
+Settings saw no matching HUD reply at its single deadline. The [diagnostic audit](diagnostic-audit.md) explains how a missing reply can have several causes. The [J46 check](binding-research.md#what-j46-measures) separates delivery from lookup and examines the live native popup. The [previous build](../archive/add-more-keybinds-jump-discovery.vpk?raw=true) remains available for comparison.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

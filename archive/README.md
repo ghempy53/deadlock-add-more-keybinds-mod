@@ -14,5 +14,6 @@ Use the [current test build](../docs/download.md) unless you need a rollback or 
 | [Localization](add-more-keybinds-jump-tokens.vpk?raw=true) | [#42](../docs/history.md#windows-test-after-pr-42) | `--token-check` |
 | [Engine lookup](add-more-keybinds-jump-lookup.vpk?raw=true) | [#43](../docs/history.md#windows-test-after-pr-43) | `--lookup-check` |
 | [Profile access](add-more-keybinds-jump-profile.vpk?raw=true) | [#44](../docs/history.md#windows-test-after-pr-44) | `--profile-check` |
+| [HUD and Settings discovery](add-more-keybinds-jump-discovery.vpk?raw=true) | [#45](../docs/history.md#windows-test-after-pr-45) | `--discovery-check` |
 
 Use `python3 tools/build.py --standard` for the rollback or substitute a flag from the table. These commands write to this folder. Earlier experiments did not recover the missing I and L assignments on the tested Windows profile.

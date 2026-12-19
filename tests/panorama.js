@@ -287,6 +287,7 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
             fields[index].AddClass("ShowCursor");
         };
         fields.forEach((f, i) => f.SetPanelEvent("onactivate", () => dialog.record(i)));
+        globals.setupDialog?.(dialog);
         load(dialog);
         const click = id => {
             const field = find(id);
@@ -365,4 +366,28 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
         commands, messages, requests, nativeSaves, clearedDrafts, tick};
 }
 
-module.exports = {ui, Panel, glyph, read, script, bindingRows};
+// Run the two layouts in different VMs and connect only through a panel.
+// Advance the HUD independently so the handshake cannot use a shared JS global.
+function hideout(hudScript, root, globals, messages) {
+    const hud = new Panel("Hud", root), context = new Panel("Hideout", hud);
+    hud.AddClass("InHideout");
+    const queue = [];
+    let clock = 0;
+    vm.runInNewContext(hudScript, {...globals, $: {
+        GetContextPanel: () => context, Msg: line => messages.push(line),
+        Schedule: (s, fn) => queue.push({at: s + clock, fn})
+    }});
+    return {hud, tick(seconds) {
+        const end = clock + seconds;
+        for (let n = 0; queue.length; n++) {
+            assert.ok(n < 5000, "bounded scheduling");
+            queue.sort((a,b) => a.at - b.at);
+            if (queue[0].at > end) break;
+            const next = queue.shift();
+            clock = next.at;
+            next.fn();
+        }
+        clock = end;
+    }};
+}
+module.exports = {hideout, ui, Panel, glyph, read, script, bindingRows};

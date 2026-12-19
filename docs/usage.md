@@ -15,7 +15,9 @@ Only Jump has four slots. Its row hides Reset while it shows fewer than four key
 
 ## Detected keys in the test build
 
-If the [discovery build](download.md) detects existing assignments, they appear in the same gray keycaps and in both ways of opening **Bind Hotkey**. A detected pair is a preview. You can select a field, try edits and cancel. Confirm is disabled for extra-slot edits while a detected key is present, because a saved copy could be out of date. The manual editing steps below apply to slots you fill yourself.
+If the [current build](download.md) detects existing assignments, they appear in the same gray keycaps. If only **Bind Hotkey** can read them, they can first appear on the row after you click **Cancel**. Reopen the editor to see them. This keeps the fields stable while you edit.
+
+Detected keys are a preview. You can select a field, try edits and cancel. Confirm is disabled for extra-slot edits while a detected key is present, because a saved copy could be out of date. The manual editing steps below apply to slots you fill yourself.
 
 ## Set extra keys
 

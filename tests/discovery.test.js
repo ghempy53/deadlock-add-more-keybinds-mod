@@ -1,8 +1,7 @@
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
-const vm = require("node:vm");
 const {execFileSync} = require("node:child_process");
-const {ui, Panel, glyph} = require("./panorama.js");
+const {ui, Panel, glyph, hideout: startHud} = require("./panorama.js");
 const [editor, hudScript] = JSON.parse(execFileSync("python3", ["-B", "-c",
     "import build,json;print(json.dumps([build.script_source(discovery=True).decode(),build.discovery_hud().decode()]))"
 ], {cwd: __dirname + "/../tools", encoding: "utf8"}));
@@ -28,30 +27,7 @@ function show(u, enabled = true) {
     u.settings.SetHasClass("Hidden", !enabled);
     u.tick(enabled ? 1.6 : 0.35);
 }
-// Run the two layouts in different VMs and connect only through a panel.
-// Advance the HUD independently so the handshake cannot use a shared JS global.
-function hideout(root, globals, messages) {
-    const hud = new Panel("Hud", root), context = new Panel("Hideout", hud);
-    hud.AddClass("InHideout");
-    const queue = [];
-    let clock = 0;
-    vm.runInNewContext(hudScript, {...globals, $: {
-        GetContextPanel: () => context, Msg: line => messages.push(line),
-        Schedule: (s, fn) => queue.push({at: s + clock, fn})
-    }});
-    return {hud, tick(seconds) {
-        const end = clock + seconds;
-        for (let n = 0; queue.length; n++) {
-            assert.ok(n < 5000, "bounded scheduling");
-            queue.sort((a,b) => a.at - b.at);
-            if (queue[0].at > end) break;
-            const next = queue.shift();
-            clock = next.at;
-            next.fn();
-        }
-        clock = end;
-    }};
-}
+const hideout = (...args) => startHud(hudScript, ...args);
 function both(u, h) {
     u.settings.AddClass("SettingsPopupVisible");
     for (let i = 0; i < 35; ++i) { u.tick(0.05); h.tick(0.05); }

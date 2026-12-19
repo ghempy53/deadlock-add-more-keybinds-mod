@@ -961,7 +961,9 @@ test("a missed native activation does not display a fake blinking cursor", () =>
     d.select(3);
     u.tick(1);
     assert.equal(d.find("AMKField3").BHasClass("ShowCursor"), false);
-    assert.match(u.messages.at(-1), /could not start native capture/);
+    // A read-only probe may finish after capture fails.
+    assert.deepEqual(u.messages.filter(message => message.includes("could not start native capture")),
+        ["[Jump] Slot 3 could not start native capture."]);
     assert.deepEqual(u.commands, []);
     d.click("CancelBinding");
 });

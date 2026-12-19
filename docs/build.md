@@ -9,13 +9,13 @@ node --test tests/*.test.js
 python3 tools/build.py
 ```
 
-The build downloads the pinned [settings layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings.xml#L390-L410) and [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml) if missing from `build/reference/`. It verifies their SHA-256 hashes and writes only `add-more-keybinds-jump-discovery.vpk` to the repository root. When the test build changes, move the superseded package into [archive](../archive/README.md) and keep its rebuild there. Use `--standard` to rebuild the earlier editor. All historical flags write to `archive/`.
+The build downloads the pinned [settings layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings.xml#L390-L410) and [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml) if missing from `build/reference/`. It verifies their SHA-256 hashes and writes only `add-more-keybinds-jump-native.vpk` to the repository root. When the test build changes, move the superseded package into [archive](../archive/README.md) and keep its rebuild there. Use `--standard` to rebuild the earlier editor. All historical flags write to `archive/`.
 
-## Current discovery build
+## Current native binding test
 
-The default build combines the [shared reader](../src/discovery_reader.js), the [Hideout script](../src/discovery_hud.js) and [scan](../src/discovery_scan.js) with the [Settings preview](../src/discovery_editor.js). The builder reuses the calibrated parser, file probes and private marker from J44. It omits the old scanner and startup loop. Only the Hideout script includes the new scanner. The two popup layouts and CSS are unchanged. The script in each popup reads preview state from the same Jump row.
+The default build runs the [reader](../src/native_reader.js) with a [targeted list of controls](../src/native_surfaces.js) in the [Hideout](../src/native_hud.js), [Settings and Bind Hotkey](../src/native_editor.js). The [context checks](../src/binding_context.js) compare existing prompts and panel ancestry. The builder reuses the indexed and button-code checks from J43, the calibrated file checks from J44 and the preview guard from J45. The historical entry points remain available for reproducible builds. J46 replaces the broad J45 HUD scan. Only the two scripts differ inside the package.
 
-Run `node --test tests/discovery*.test.js` for the [J45 simulations](binding-research.md#what-j45-measures). Follow the [current Windows check](binding-research.md#one-windows-check) for the live result.
+Run `node --test tests/native*.test.js tests/binding_context.test.js` for the focused simulations. See the [diagnostic audit](diagnostic-audit.md), [J46 log guide](binding-research.md#what-j46-measures) and [Windows check](binding-research.md#one-windows-check). An injected reader proves the simulation can show saved keys. Windows testing must establish whether a real reader is available.
 
 ## How it works
 
