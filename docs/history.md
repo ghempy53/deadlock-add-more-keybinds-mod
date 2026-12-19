@@ -266,6 +266,12 @@ The Hideout loaded the private English marker and the stock string on build 1097
 
 All 120 command results were empty on both passes, including the default arrow controls. The five HUD variables were empty too. The [J42 formatters](binding-research.md#what-j42-measures) could not identify the console assignments. This observation gives no reason to clear or rebind a key. [J43](binding-research.md#what-j43-measures) checks whether the engine exposes a callable lookup directly.
 
+## Windows test after PR #43
+
+The [Hideout lookup](binding-research.md#what-j43-measures) passed both Panorama controls. It saw `$` and the global object and sampled 81 HUD types before reaching the panel limit. It found zero indexed readers, button-code readers or converters and finished with `result=no-reader`. The row and both prompts still reported Space and J with no extra keys.
+
+The same run logged two successful 95-byte Steam saves to `user_keys.vcfg`, along with local writes to `cfg/user_keys_0_slot0.vcfg` and its `_lastclouded` copy. These writes confirm the filenames. The contents remain unknown to Panorama. [J44](binding-research.md#what-j44-measures) checks for a saved table independently of the input methods.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

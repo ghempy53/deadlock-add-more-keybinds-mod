@@ -1,8 +1,8 @@
 # Can one VPK find existing console bindings?
 
-**Still open after the [Windows test of #42](history.md#windows-test-after-pr-42).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
+**Still open after the [Windows test of #43](history.md#windows-test-after-pr-43).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
 
-The [J43 diagnostic](#one-windows-check) checks whether Panorama can ask the engine for every key bound to a command or read each key's command directly. It leaves the row and editor unchanged. Automatic import remains unverified. The target is one manually installed VPK that needs no companion, manager, import or console interaction.
+The [J44 diagnostic](#one-windows-check) checks whether the Hideout can read the saved key table before the player opens Settings or presses a key. It leaves the row and editor unchanged. Automatic import remains unverified. The target is one manually installed VPK that needs no companion, manager, import or console interaction.
 
 ## Where the assignments are stored
 
@@ -21,11 +21,30 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 ## One Windows check
 
-1. With Deadlock closed, move the previous Jump VPK outside the mods folder. Install only [**add-more-keybinds-jump-lookup.vpk**](../add-more-keybinds-jump-lookup.vpk?raw=true) as `pak91_dir.vpk`.
+1. With Deadlock closed, move the previous Jump VPK outside the mods folder. Install only [**add-more-keybinds-jump-profile.vpk**](../add-more-keybinds-jump-profile.vpk?raw=true) as `pak91_dir.vpk`.
 2. Enter the Hideout directly. Once you can move, stand still for six seconds. Leave Settings closed and skip the jumps.
-3. Open F7 and copy just the `[Jump] J43` lines. If none appear, report that. No commands or saves are needed.
+3. Open F7 and copy just the `[Jump] J44` lines. If none appear, report that. No commands or saves are needed.
 
 Enter the Hideout within five minutes of launch. If launch or the HUD fails, close Deadlock and restore the previous VPK.
+
+## What J44 measures
+
+[The last run](history.md#windows-test-after-pr-43) showed two successful saves. Can a script see either file? [J35](history.md#windows-test-after-pr-35) and [J41](history.md#windows-test-after-pr-41) searched for named file methods using property descriptors. The [new script](../src/profile_check.js) also resolves script identifiers directly, checks nested services and looks for public methods that a native wrapper resolves only by name. Existing HUD panels supply method names only. The script never calls a method just because it appeared in that list.
+
+- **Game files.** Try `LoadKeyValues`, `LoadKeyValuesFile` and `FileToString` if exposed. Each reader must return the private VPK marker with its nested test value and correctly miss an absent filename before seeing the slot, bare and legacy paths. These paths can resolve differently under different services.
+- **Steam storage.** The [engine log format](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/bin/win64/engine2_strings.txt#L4529) names a size check and a read. On a named Steam storage service, verify [existence](https://partner.steamgames.com/doc/api/ISteamRemoteStorage#FileExists) and [size](https://partner.steamgames.com/doc/api/ISteamRemoteStorage#GetFileSize) for a missing file before checking `user_keys.vcfg`. The VPK marker lives outside Steam storage. Only try a separate text reader there if it correctly misses the absent file and the saved file has a positive size. Require matching ASCII byte length. The [native buffer API][steam-read] is never called.
+- **Already loaded data.** Inspect fixed saved-key properties and selected services' own `config.bindings` data. Skip accessor properties. A cached copy may be stale.
+
+The test repeats after one second and reverses the order of the file paths. It accepts quoted KeyValues text or a returned table. A key must have the standalone command `+in_mantle`. Duplicate physical names, unsupported matches, compound commands and more than two matches prevent a positive result. F7 displays fixed source names, status, method hints, sizes and supported matches. The script never prints file contents or unrelated commands.
+
+| Final report | Interpretation |
+| --- | --- |
+| `saved-keys-i,l` | A stable candidate on the test profile. Check which source supplied it. [Different and cleared profiles](#what-would-justify-automatic-import) still need verification before using the result. |
+| `saved-none` | A readable binding table returned no exact matches. Its identity and freshness still need verification. |
+| `no-reader`, `no-table` | No usable reader surfaced, or none supplied a usable table. Even `bytes-95` alone tells us nothing about individual keys. |
+| `changed`, `disagreement`, `inconclusive`, `limit` | A result changed, sources disagreed, validation failed or the diagnostic reached its bounds. Leave existing assignments alone. |
+
+The [simulations](../tests/profile_check.test.js) use artificial services. This experiment never sends console commands, reads console output, captures input or imports a key. The editor will still look the same even on a successful read.
 
 ## What J43 measures
 
@@ -204,6 +223,7 @@ A disposable prototype accepted an empty result only after two consistent reads 
 From the repository root, run the focused [simulations](../tests/binding_check.test.js) and the full suite with the [build prerequisites](build.md). The simulations use synthetic values and never launch the game.
 
 ```sh
+node --test tests/profile_check.test.js
 node --test tests/lookup_check.test.js
 node --test tests/token_check.test.js
 node --test tests/hud_check.test.js
