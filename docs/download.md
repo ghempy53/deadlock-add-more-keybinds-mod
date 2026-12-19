@@ -1,17 +1,13 @@
 # Download
 
-[**Download the Jump prototype VPK**](../add-more-keybinds-jump.vpk?raw=true)
+[**Download add-more-keybinds-jump-discovery.vpk**](../add-more-keybinds-jump-discovery.vpk?raw=true)
 
-This build adds two slots to the existing **Jump / Mantle** row and binding dialog in **Settings → Keybinds → Movement**. Other actions keep their original controls. It targets Deadlock client 6913, dated December 11, 2026.
+This is the current Windows test for Deadlock client 6913. It checks whether the game exposes existing console assignments for **Jump / mantle** and can preview them in slots 3 and 4. Automatic detection still needs in-game verification. A blank slot can have a working key.
 
-**Upgrading**
+## Install the test build
 
-Replace the previous VPK while Deadlock is closed and keep only one version enabled. This build keeps the console layout untouched. Opening Settings leaves existing bindings in place. The game may still omit keys set through the console from the labels after a restart.
+1. Close Deadlock and move the previous Jump VPK outside the loaded folder.
+2. Install only the file above using your usual method. For a manual install, keep the numbered filename you already use in `game\citadel\addons`.
+3. Start Deadlock and follow the [Hideout check](binding-research.md#one-windows-check) before editing any keys.
 
-All four keys worked in a [Windows private match](history.md#eight-observations). The [Hideout test](history.md#windows-test-after-pr-41) confirmed four jumps while the game still showed only the native pair. A key can already be assigned even when no conflict warning appears.
-
-For the separate **J44** test, follow the [Windows instructions](binding-research.md#one-windows-check). That build checks for existing assignments without importing them.
-
-- Follow the [installation steps](../README.md#install), then [test the editor](usage.md#verify-that-the-editor-works).
-- Other mods may replace `popup_settings.vxml_c` or `citadel_popup_keybind.vxml_c`. A conflict can hide part of the interface.
-- If a game update changes either layout, disable this package until both layouts have been checked.
+A second mod replacing `hud_hideout.vxml_c`, `popup_settings.vxml_c` or `citadel_popup_keybind.vxml_c` may prevent the test from working. To roll back, close the game and replace the test file with the [standard editor](../archive/add-more-keybinds-jump.vpk?raw=true). [Older experiments](../archive/README.md) remain available for comparison.

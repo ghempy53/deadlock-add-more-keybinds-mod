@@ -1,0 +1,18 @@
+# Archived Jump packages
+
+Use the [current test build](../docs/download.md) unless you need a rollback or want to reproduce an earlier experiment. Keep one Jump VPK enabled at a time. Close Deadlock before replacing it.
+
+[**Standard editor**](add-more-keybinds-jump.vpk?raw=true) is the rollback for the four-slot Jump editor without the Hideout diagnostics. It can miss console-only assignments after a restart.
+
+| Earlier experiment | Last test | Rebuild flag |
+| --- | --- | --- |
+| [Binding checks](add-more-keybinds-jump-check.vpk?raw=true) | [#33](../docs/history.md#windows-test-after-pr-33) | `--binding-check` |
+| [Dashboard file access](add-more-keybinds-jump-files.vpk?raw=true) | [#35](../docs/history.md#windows-test-after-pr-35) | `--file-check` |
+| [Native controls](add-more-keybinds-jump-controls.vpk?raw=true) | [#39](../docs/history.md#windows-test-after-pr-39) | `--control-check` |
+| [Console text](add-more-keybinds-jump-engine.vpk?raw=true) | [#40](../docs/history.md#windows-test-after-pr-40) | `--engine-check` |
+| [HUD prompts](add-more-keybinds-jump-hud.vpk?raw=true) | [#41](../docs/history.md#windows-test-after-pr-41) | `--hud-check` |
+| [Localization](add-more-keybinds-jump-tokens.vpk?raw=true) | [#42](../docs/history.md#windows-test-after-pr-42) | `--token-check` |
+| [Engine lookup](add-more-keybinds-jump-lookup.vpk?raw=true) | [#43](../docs/history.md#windows-test-after-pr-43) | `--lookup-check` |
+| [Profile access](add-more-keybinds-jump-profile.vpk?raw=true) | [#44](../docs/history.md#windows-test-after-pr-44) | `--profile-check` |
+
+Use `python3 tools/build.py --standard` for the rollback or substitute a flag from the table. These commands write to this folder. Earlier experiments did not recover the missing I and L assignments on the tested Windows profile.

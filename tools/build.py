@@ -16,7 +16,9 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src"
 BUILD = ROOT / "build"
-DEST = ROOT / "add-more-keybinds-jump.vpk"
+DEST = ROOT / "add-more-keybinds-jump-discovery.vpk"
+ARCHIVE = ROOT / "archive"
+DISCOVERY_SCRIPT = "panorama/scripts/amk_discovery"
 REV = "f01138fa6ce761352d3e3cc76661d6b9731602ad"
 LAYOUTS = {
     "popup_settings": "d5cbaa1120a7dd5e7f58849c4521b185a772835f4f55e81329c47a9a8078b4ee",
@@ -149,8 +151,59 @@ def verify_editor(settings, native):
             raise ValueError(f"Unexpected Jump editor button for {stock_id}")
 
 
-def script_source(binding_check=False, *, replay_32=False):
+def replace_once(code, old, new):
+    if code.count(old) != 1:
+        raise ValueError(f"Expected one occurrence of {old}")
+    return code.replace(old, new)
+
+
+def discovery_reader():
+    # Share J44's calibrated file reader and comparison, without running its
+    # old inventory or startup logic. Keep the historical J44 build reproducible.
+    original = (SOURCE / "profile_check.js").read_text(encoding="utf-8")
+
+    def section(start, stop):
+        if original.count(start) != 1 or original.count(stop) != 1:
+            raise ValueError("Profile reader boundaries changed")
+        return original[original.index(start):original.index(stop)]
+
+    common = section("    var control =", "    function log(")
+    common += section("    function record(", "    // Inspect public signatures")
+    common += section("    var lexical =", "    function inside()")
+    common = replace_once(common, "if (!repeat) hints(owners, hud);", "readEngine(owners, repeat, report);")
+    common = replace_once(common, "var owners = services()", "var owners = jumpServices()")
+    return replace_once((SOURCE / "discovery_reader.js").read_text(encoding="utf-8"),
+                        "    // Include calibrated profile functions.", common.rstrip())
+
+
+def discovery_hud():
+    hud = (SOURCE / "discovery_hud.js").read_text(encoding="utf-8")
+    modules = discovery_reader() + (SOURCE / "discovery_scan.js").read_text(encoding="utf-8")
+    return replace_once(hud, "    // Include reader and scanner.", textwrap.indent(modules, "    ")).encode()
+
+
+def discovery_editor(code):
+    modules = discovery_reader() + (SOURCE / "discovery_editor.js").read_text(encoding="utf-8")
+    code = insert_after(code, "    var slots = [3, 4];", textwrap.indent(modules, "    "))
+    code = replace_once(code, "        if (!extra.length) return state;",
+                        "        if (!extra.length) return previewKeys(row, first, second, state);")
+    code = insert_after(code, '        $.Schedule(0.5, sync);', '        watchSavedKeys(row, layer, sync);')
+    code = insert_after(code, "        opening = opening || bindings(row);", "        noteEditor(row);")
+    code = insert_after(code, '        dialog.AddClass("AMKJump");',
+                        '        reportFields(dialog, layer ? "extra" : "native", opening);')
+    code = replace_once(code, "confirm.enabled = valid && !capture",
+                        "confirm.enabled = !opening.preview && valid && !capture")
+    code = insert_after(code, "        var current = bindings(row);",
+                        "        if (opening.preview || current.preview) return false;")
+    code = replace_once(code, 'if (typeof $.LoadKeyValuesFile !== "function") return;',
+                        'if (!jumpReader.safeFileReader()) return;')
+    return code
+
+
+def script_source(binding_check=False, *, replay_32=False, discovery=False):
     code = (SOURCE / "extra_jump.js").read_text(encoding="utf-8")
+    if discovery:
+        return discovery_editor(code).encode()
     if binding_check:
         # The normal script stays byte-identical. In the experiment, share
         # the lookup between the row and both editors' existing Confirm path.
@@ -296,7 +349,7 @@ def token_file():
 
 
 def add_hideout_check(stage, source, path):
-    script = (SOURCE / source).read_bytes()
+    script = discovery_hud() if path == DISCOVERY_SCRIPT else (SOURCE / source).read_bytes()
     subprocess.run(["node", "--check"], input=script, check=True)
     (stage / (path + ".js")).write_bytes(script)
     include = f'<scripts><include src="s2r://{path}.vjs" /></scripts>'
@@ -305,7 +358,8 @@ def add_hideout_check(stage, source, path):
 
 
 def verify(archive, expected, code, binding_check=False, *, file_check=False, control_check=False,
-           engine_check=False, hud_check=False, token_check=False, lookup_check=False, profile_check=False):
+           engine_check=False, hud_check=False, token_check=False, lookup_check=False, profile_check=False,
+           discovery=False):
     def decompile(path):
         return run("panorama", "decompile", "--archive", archive, path)
 
@@ -349,14 +403,16 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
             run("vpk", "unpack", archive, tmp, TOKEN_FILE)
             if (Path(tmp) / TOKEN_FILE).read_bytes() != token_file():
                 raise ValueError("Unexpected token file")
-    if profile_check:
+    if profile_check or discovery:
         files.append("cfg/amk_j44_control.vcfg")
         with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
             run("vpk", "unpack", archive, tmp, PROFILE_CONTROL)
             if (Path(tmp) / PROFILE_CONTROL).read_bytes() != PROFILE_MARKER:
                 raise ValueError("Missing or incorrect profile diagnostic control")
-    if hud_check or token_check or lookup_check or profile_check:
-        if profile_check:
+    if hud_check or token_check or lookup_check or profile_check or discovery:
+        if discovery:
+            path, source = "panorama/scripts/amk_discovery", None
+        elif profile_check:
             path, source = "panorama/scripts/amk_profile", "profile_check.js"
         elif lookup_check:
             path, source = "panorama/scripts/amk_lookup", "lookup_check.js"
@@ -373,7 +429,8 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
         hideout.remove(scripts)
         if structure(hideout) != structure(ET.fromstring(hideout_source())):
             raise ValueError("Hideout UI changed")
-        if decompile(path + ".vjs_c").rstrip() != (SOURCE / source).read_bytes().rstrip():
+        expected_js = discovery_hud() if discovery else (SOURCE / source).read_bytes()
+        if decompile(path + ".vjs_c").rstrip() != expected_js.rstrip():
             raise ValueError("HUD diagnostic changed during compilation")
     if sorted(entries) != sorted(files):
         raise ValueError(f"Unexpected package contents: {entries}")
@@ -437,6 +494,7 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     variants = parser.add_mutually_exclusive_group()
+    variants.add_argument("--standard", action="store_true", help="Rebuild the archived four-slot editor")
     variants.add_argument("--binding-check", action="store_true", help="Build the separate Jump lookup experiment")
     variants.add_argument("--file-check", action="store_true", help="Test file access on the dashboard and in Settings")
     variants.add_argument("--control-check", action="store_true", help="Compare native keyboard controls in Settings")
@@ -446,25 +504,19 @@ def main():
     variants.add_argument("--lookup-check", action="store_true", help="Check indexed engine binding lookups in the Hideout")
     variants.add_argument("--profile-check", action="store_true", help="Check saved key access in the Hideout")
     args = parser.parse_args()
-    dest = ROOT / "add-more-keybinds-jump-check.vpk" if args.binding_check else DEST
-    if args.file_check:
-        dest = ROOT / "add-more-keybinds-jump-files.vpk"
-    if args.control_check:
-        dest = ROOT / "add-more-keybinds-jump-controls.vpk"
-    if args.engine_check:
-        dest = ROOT / "add-more-keybinds-jump-engine.vpk"
-    if args.hud_check:
-        dest = ROOT / "add-more-keybinds-jump-hud.vpk"
-    if args.token_check:
-        dest = ROOT / "add-more-keybinds-jump-tokens.vpk"
-    if args.lookup_check:
-        dest = ROOT / "add-more-keybinds-jump-lookup.vpk"
-    if args.profile_check:
-        dest = ROOT / "add-more-keybinds-jump-profile.vpk"
+    # Only the current test belongs at the root. Rebuilding an older variant
+    # must never overwrite it or populate the root with competing downloads.
+    suffixes = {"standard": "", "binding_check": "-check", "file_check": "-files",
+                "control_check": "-controls", "engine_check": "-engine", "hud_check": "-hud",
+                "token_check": "-tokens", "lookup_check": "-lookup", "profile_check": "-profile"}
+    suffix = next((suffixes[k] for k, enabled in vars(args).items() if enabled), None)
+    discovery = suffix is None
+    dest = DEST if discovery else ARCHIVE / f"add-more-keybinds-jump{suffix}.vpk"
+    dest.parent.mkdir(exist_ok=True)
     BUILD.mkdir(exist_ok=True)
     if run("version").decode().split()[-1] != "v0.1.150":
         raise ValueError("Use Modlock v0.1.150 to reproduce this build")
-    code = script_source(args.binding_check)
+    code = script_source(args.binding_check, discovery=discovery)
     subprocess.run(["node", "--check"], input=code, check=True)
     layouts = {name: patch(name, args.binding_check) for name in LAYOUTS}
     with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
@@ -480,6 +532,8 @@ def main():
             add_control_check(stage, layouts)
         if args.engine_check:
             add_engine_check(stage, layouts)
+        if discovery:
+            add_hideout_check(stage, None, DISCOVERY_SCRIPT)
         if args.hud_check:
             add_hideout_check(stage, "hud_check.js", HUD_SCRIPT)
         if args.token_check:
@@ -495,13 +549,14 @@ def main():
         run("panorama", "compile", "-o", archive, stage)
         if args.file_check:
             pack_resource(archive, CONTROL, MARKER)
-        if args.profile_check:
+        if args.profile_check or discovery:
             pack_resource(archive, PROFILE_CONTROL, PROFILE_MARKER)
         if args.token_check:
             pack_resource(archive, TOKEN_FILE, token_file())
         verify(archive, layouts, code, args.binding_check, file_check=args.file_check,
                control_check=args.control_check, engine_check=args.engine_check, hud_check=args.hud_check,
-               token_check=args.token_check, lookup_check=args.lookup_check, profile_check=args.profile_check)
+               token_check=args.token_check, lookup_check=args.lookup_check, profile_check=args.profile_check,
+               discovery=discovery)
         archive.replace(dest)
         print(hashlib.sha256(dest.read_bytes()).hexdigest(), dest.name)
 

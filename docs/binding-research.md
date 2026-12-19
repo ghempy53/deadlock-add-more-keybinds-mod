@@ -1,8 +1,8 @@
 # Can one VPK find existing console bindings?
 
-**Still open after the [Windows test of #43](history.md#windows-test-after-pr-43).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
+**Still open after the [Windows test of #44](history.md#windows-test-after-pr-44).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
 
-The [J44 diagnostic](#one-windows-check) checks whether the Hideout can read the saved key table before the player opens Settings or presses a key. It leaves the row and editor unchanged. Automatic import remains unverified. The target is one manually installed VPK that needs no companion, manager, import or console interaction.
+The [J45 build](#one-windows-check) tests a fresh read in both the Hideout and Settings. Matching assignments can appear in the Jump row and both editor paths. This is a preview until we can verify which profile is active and how current the returned data is. The target remains a single VPK with no player setup.
 
 ## Where the assignments are stored
 
@@ -21,11 +21,28 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 ## One Windows check
 
-1. With Deadlock closed, move the previous Jump VPK outside the mods folder. Install only [**add-more-keybinds-jump-profile.vpk**](../add-more-keybinds-jump-profile.vpk?raw=true) as `pak91_dir.vpk`.
-2. Enter the Hideout directly. Once you can move, stand still for six seconds. Leave Settings closed and skip the jumps.
-3. Open F7 and copy just the `[Jump] J44` lines. If none appear, report that. No commands or saves are needed.
+1. With Deadlock closed, replace the previous Jump VPK with [**add-more-keybinds-jump-discovery.vpk**](../add-more-keybinds-jump-discovery.vpk?raw=true) under your usual name, such as `pak91_dir.vpk`.
+2. Enter the Hideout and wait ten seconds. Open **Settings → Keybinds → Movement**. Wait two seconds and read **Jump / mantle** before editing.
+3. Click **Space**, read slots 3 and 4, then **Cancel**. Report the row and the two fields along with just the `[Jump] J45` lines in F7. Stop without typing a key, saving or running a command.
 
-Enter the Hideout within five minutes of launch. If launch or the HUD fails, close Deadlock and restore the previous VPK.
+Start the check within five minutes of entering the Hideout. If launch or the HUD fails, close the game and restore your previous VPK.
+
+## What J45 measures
+
+The [Hideout scan](../src/discovery_scan.js) skips the three generic helpers that occupied every slot in [J44](history.md#windows-test-after-pr-44). It groups duplicate names and ranks binding and storage methods ahead of generic file helpers. It visits at most 8,192 panels and 16,384 links in batches of up to 128 work items or 16 fresh inspections. It excludes Settings, chat, console, popup and HTML subtrees. A reported method name cannot establish that a reader works.
+
+The [reader](../src/discovery_reader.js) runs separately in each layout. It repeats the calibrated profile checks and looks for additional input services and wrappers. [Another Panorama implementation](https://github.com/StrataSource/pano-typed/blob/520350a69edcc79ea3e41977b002f127e311048e/shared/apis.d.ts#L249-L264) documents `LoadKeyValues3File`. Deadlock may lack this method or reject the quoted VCFG marker. A key-to-command method must recognize two default arrow commands and reject a made-up key before checking the 43 supported inputs in both directions of traversal. Both reads must agree.
+
+The [Hideout script](../src/discovery_hud.js) watches for a fresh request on the top panel for up to five minutes. The [Settings script](../src/discovery_editor.js) requests a new read on each visible base-settings visit. This tests whether the two contexts share an ancestor. A [Deadlock mod using root attributes](https://github.com/Hantu-Raya/Deadlock-mods-collection/blob/main/hp_colors_rewrite/FEATURES.md) also reports that some contexts are isolated. Settings can use its own verified read independently. A reply for another request, a changed mapping, mismatched sources or a native conflict cannot populate the preview.
+
+| Report | Interpretation |
+| --- | --- |
+| `hud scan`, `hints`, `methods` | Coverage, limits, skipped trees, errors, suppressed helpers and up to 32 names. A question mark marks an unread getter. |
+| `hud result`, `hud reply` | First Hideout sample and the fresh response to Settings. A size, method name or missing reader supplies no keys. |
+| `ui local`, `hud=replied`, `result=preview` | Settings' own read, whether it received the current reply, and whether a pair or single key passed validation. |
+| `ui row`, `ui native`, `ui extra` | Key names read back from the row, a dialog opened through an original key, or the extra editor. These labels still need a visual check. |
+
+The [simulated tests](../tests/discovery.test.js) include I/L, B/V, single keys, different and missing sources, active edits, hero-specific views and stale replies. The display uses the existing keyboard and mouse glyphs. It never inserts test key names into the player's profile. Previewing keys does not modify the session cache. Extra-slot changes to a detected set cannot be confirmed in this build. The existing manual workflow remains available when there is no detected set.
 
 ## What J44 measures
 
@@ -223,6 +240,7 @@ A disposable prototype accepted an empty result only after two consistent reads 
 From the repository root, run the focused [simulations](../tests/binding_check.test.js) and the full suite with the [build prerequisites](build.md). The simulations use synthetic values and never launch the game.
 
 ```sh
+node --test tests/discovery*.test.js
 node --test tests/profile_check.test.js
 node --test tests/lookup_check.test.js
 node --test tests/token_check.test.js

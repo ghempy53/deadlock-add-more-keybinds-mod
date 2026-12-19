@@ -272,6 +272,12 @@ The [Hideout lookup](binding-research.md#what-j43-measures) passed both Panorama
 
 The same run logged two successful 95-byte Steam saves to `user_keys.vcfg`, along with local writes to `cfg/user_keys_0_slot0.vcfg` and its `_lastclouded` copy. These writes confirm the filenames. The contents remain unknown to Panorama. [J44](binding-research.md#what-j44-measures) checks for a saved table independently of the input methods.
 
+## Windows test after PR #44
+
+The [profile diagnostic](binding-research.md#what-j44-measures) passed the script and parser checks in the Hideout on build 10973. It found no named reader, Steam storage service or profile cache in the tested scopes. It never read the player file. The result was `no-reader`.
+
+The separate HUD inspection reached 512 panels. One generic image check and 19 repeated layout lookups filled all 20 method slots. In simulation, duplicates hid a later method without affecting the independent reader. [J45](binding-research.md#what-j45-measures) filters these helpers and tests a preview on the actual row and both editor paths.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).
