@@ -14,7 +14,7 @@ Add More Keybinds is a Deadlock (Valve, Source 2) Panorama UI mod that ships as 
 - `tests/`: `node:test` suites over a fake Panorama runtime (`tests/panorama.js`).
   - `tests/test_build.py` checks layout patches, the assembled scripts and the VPK contents without Modlock.
   - `tests/build-digests.json` pins the reviewed SHA-256 of every assembled input and every VPK.
-- **No CI/CD.** The maintainer decided this repository will never use it. Don't add or propose workflows, GitHub Actions, bots or release automation. Run the test commands below locally instead.
+- **No CI/CD.** The maintainer decided this repository will never use it. Don't add or propose workflows, GitHub Actions or release automation. Run the test commands below locally instead.
 - `add-more-keybinds-jump-guarded.vpk`: the current test build, the only VPK at the root. `archive/` holds earlier VPKs and their rebuild flags.
 - `docs/`:
   - player docs: `download.md`, `usage.md`
