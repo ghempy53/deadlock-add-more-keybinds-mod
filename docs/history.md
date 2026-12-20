@@ -1,6 +1,6 @@
 # Four keys for Jump
 
-[Latest Windows result](#j50-windows-save-in-the-hideout) · [Current scope and open questions](README.md)
+[Latest Windows result](#j51-on-windows) · [Current scope and open questions](README.md)
 
 Earlier “next check” notes describe the investigation at that point. The results below cover one setup. Screenshots document what the player saw and may include other mods.
 
@@ -349,18 +349,36 @@ The four additional cases passed alongside 49 packaged replay cases and 13 [guar
 
 ## J50 Windows save in the Hideout
 
-Before the edit, console queries for O and U returned empty results and the player observed no action from either key. The first restart happened before assignment. After the player assigned O to slot 3 and U to slot 4 through the UI, the Base Settings screenshot showed Space, J, O and U in order on Jump / mantle. The player confirmed that both new keys made the hero jump in the Hideout. This establishes a fresh save for that session. The player subsequently reported losing O and U after a full restart. We still need to distinguish a missing engine assignment from an input conflict and a blank UI label.
+Before the edit, console queries for O and U returned empty results and the player observed no action from either key. The first restart happened before assignment. After the player assigned O to slot 3 and U to slot 4 through the UI, the Base Settings screenshot showed Space, J, O and U in order on Jump / mantle. The player confirmed that both new keys made the hero jump in the Hideout. This establishes a fresh save for that session. After restarting, the player initially reported losing O and U. The [follow-up](#j50-after-restart) traced this to missing labels.
 
 In the J50 save session, both earlier Steam saves reported 95 bytes. Just before the edit the editor saw only Space and J. It opened at slot 3 and Deadlock interpreted the two requests as scancodes 18 and 24 for `+in_mantle`. The next two Steam saves reported 135 bytes with local slot 0 and last-clouded writes. On reopening, the editor reported O and U in its session cache, while both native prompts still showed only Space and J. The player opened slots 3 and 4 again. The capture ends before shutdown.
 
 A synthetic tab-indented VCFG with LF endings, `config.bindings` and an empty `analogbindings` block grew from 95 to 135 bytes when two more one-letter Jump entries were added. That is consistent with the reported sizes. The file contents and the version selected at launch remain unknown. The [vanilla baseline](vanilla-hideout.md#what-still-needs-attention) also captured two saves during startup.
 
+## J50 after restart
+
+Individual F7 lookups and the reverse lookup showed O, U, I and L assigned to `+in_mantle` for player 0. On another fresh launch, Space, J, I, L, O and U each triggered Jump in the Hideout. O and U had survived alongside the original pair and both older console bindings.
+
+The hovered Jump / mantle row in Base Settings showed Space OR J and the usual **+** add control. The O and U labels seen after Confirm were gone.
+
 ## J51 on Mac
 
-Replaying the [packaged editor](../tests/persistence.test.js) exercises the **+** route and both original keys. The [new check](binding-research.md#one-windows-check) asks the engine for the live Jump list after extra commands, after Settings closes and in the Hideout. Each answer stays in F7. The game still owns saving and loading. No J51 Windows result yet.
+The [J51 simulations](../tests/persistence.test.js) cover **+** and both original keys. The [diagnostic](binding-research.md#one-windows-check) prints the live bindings in F7 after extra commands, after Settings closes following an edit, and on Hideout entry.
+
+## J51 on Windows
+
+After installing PR #55 on build 10973, revision 11359682, the player entered the Hideout. The J51 query listed I, L, O and U for player 0 with the same `+in_mantle` command and no slot numbers. All six keys still triggered Jump. The player made no new assignments.
+
+The Settings watcher started and the four-field editor attached without a reported Jump error. With the pointer off the row, Base Settings → Keybinds → Movement showed only Space OR J. Neither editor was opened. This confirmed the missing labels independently of the hovered J50 screenshot.
+
+The `SAVE` and `CLOSED` checkpoints require an extra command during Confirm, so neither was expected here. The 135-byte Steam Remote Storage write for `user_keys.vcfg` and local slot 0 writes do not reveal file contents.
+
+## J52 on Mac
+
+The [storage experiment](slot-memory.md) uses two sample numbers when Settings first becomes visible. The [editor simulations](../tests/slot_editor.test.js) check that a previous sample cannot populate either editor or override an existing owner. A Windows restart is still needed to establish whether the sample survives.
 
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).
 
-The goal is for the row and both editors to show the same four keys on a clean launch without sending a bind or unbind command. Other actions, per-hero overrides and persistence after game and PC restarts need separate verification.
+The goal is for the row and both editors to show the same four keys on a clean launch without sending a bind or unbind command. Remembered labels alone cannot establish that Jump still owns a key.

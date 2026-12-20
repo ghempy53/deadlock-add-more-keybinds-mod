@@ -18,7 +18,7 @@ def live_version(script, version):
     old = (SOURCE / "native_surfaces.js").read_text()
     new = (SOURCE / "live_targets.js").read_text()
     change(indent(old, "    "), indent(new, "    "))
-    # Map panels stay out of the owner checks. J51 omits the map entirely.
+    # Map panels stay out of the owner checks. J51 and J52 omit the map entirely.
     status = ('if (row) log("mapAtSample=" + (!manager ? "manager-missing" :\n'
               '            child(manager, "KeybindMapView") ? "present" :\n'
               '            child(manager, "PreviewKeybindMap") ? "share-only" : "missing"));')
@@ -33,6 +33,13 @@ def live_version(script, version):
                'function log(line) { if (line === "loaded") $.Msg("[Jump] J49 hud loaded"); }')
         change('        if (!last) start("initial", [], active, function (result) { log("initial=" + result); });\n', '')
     else:
+        if version == 52:
+            # Run only in the attached Settings row. Bind Hotkey shares this script.
+            probe = (SOURCE / "slot_probe.js").read_text(encoding="utf-8")
+            change('    "use strict";', '    "use strict";\n' + indent(probe, "    "))
+            attached = '        $.Msg("[Jump] Four-field editor attached to Jump / mantle.");'
+            change(attached, attached + '\n        try { jumpSlotProbe(panel); }'
+                   ' catch (_) { $.Msg("[Jump] J52 slot-probe=error"); }')
         change('function log(s) { $.Msg("[Jump] J48 popup " + s); }',
                'function log(s) { if (/^failure=/.test(s)) $.Msg("[Jump] J49 popup " + s); }')
         map_log = ('var lastMapStatus;\n'
