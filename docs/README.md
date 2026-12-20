@@ -9,6 +9,7 @@ In [both J49 runs](history.md#windows-test-after-pr-52), calibration failed befo
 | Question | Where to start |
 | --- | --- |
 | What did Windows prove? | [Test history](history.md) and [failed approaches by experiment](diagnostic-audit.md). The original four keys worked across a client restart. J48 did not test saving. |
+| Which F7 warnings also occur without mods? | [Vanilla Hideout baseline](vanilla-hideout.md) compares startup messages and key file saves on build 10973. |
 | Where does the UI change? | [How it works](build.md#how-it-works). Original keys open the native popup. The extra **+** and extra keycaps open an editor inside Settings. Test both paths. |
 | Can a new save overwrite a key? | [Conflict handling](build.md#conflict-checks) and [guarded save](../src/guarded_save.js). A known conflicting owner can block edits. Without a reader, another command can remain hidden. |
 | Which files ship? | [Build and verify](build.md), [reviewed digests](../tests/build-digests.json) and [package checks](../tests/test_build.py). Compare the assembled scripts and the four overridden layouts. |
