@@ -1,10 +1,10 @@
 # Download and rollback
 
-[**Download add-more-keybinds-jump-idle.vpk from main**](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-idle.vpk)
+[**Download add-more-keybinds-jump-focus.vpk from main**](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-focus.vpk)
 
-**[The J56 color check](usage.md#j56-windows-check) requires no edits.** Keep every binding unchanged. Label storage needs access to [one static page](confirmed-slots.md#storage-and-privacy). Install only the VPK.
+**[The J57 Space check](usage.md#j57-windows-check) requires no edits.** Keep every binding unchanged. Label storage needs access to [one static page](confirmed-slots.md#storage-and-privacy). Install only the VPK.
 
-The root VPK is 531,280 bytes. Its SHA-256 is `436e45f53999c3cea72b07e77fab5efc8ced7f098b4c99db346dae4a5b37fd8b`.
+The root VPK is 532,326 bytes. Its SHA-256 is `c1a080c7d3573a0f80a7c884ef5cdd9e8c2e98ceba26c0803071368530aa519a`.
 
 ## Install one copy
 
@@ -14,6 +14,6 @@ The Keybind Map uses the stock layout again. Replacements for `hud_hideout.vxml_
 
 ## Roll back
 
-Close Deadlock and replace J56 with your last working copy or [archived J55](../archive/add-more-keybinds-jump-tint.vpk?raw=true). J55 and [J54](../archive/add-more-keybinds-jump-https.vpk?raw=true) use the same hosted page and saved label format as J56. In both earlier builds, an idle custom key can stay green in **Bind Hotkey**.
+Close Deadlock and replace J57 with your last working copy or [archived J56](../archive/add-more-keybinds-jump-idle.vpk?raw=true). In J56 the selected Space keycap can appear gray behind the cursor. In [J55](../archive/add-more-keybinds-jump-tint.vpk?raw=true) and [J54](../archive/add-more-keybinds-jump-https.vpk?raw=true), an idle custom key can stay green. All three use the same hosted page and saved label format as J57.
 
 [Archived J53](../archive/add-more-keybinds-jump-labels.vpk?raw=true) avoids the hosted page. Its packaged page returned a blank navigation on Windows. [Archived J52](../archive/add-more-keybinds-jump-slot-memory.vpk?raw=true) tests synthetic data and can contact GitHub Pages. Other options include [archived J51](../archive/add-more-keybinds-jump-persistence.vpk?raw=true). [Archived J50](../archive/add-more-keybinds-jump-map-controls.vpk?raw=true) restores the previous map test. [Archived J49](../archive/add-more-keybinds-jump-map.vpk?raw=true) restores the first map experiment. [Archived J48](../archive/add-more-keybinds-jump-guarded.vpk?raw=true) keeps the guarded editor without overriding the map. The [archived standard editor](../archive/add-more-keybinds-jump.vpk?raw=true) omits the Hideout diagnostics and the newer save safeguards. Switching packages leaves saved assignments and browser records in place. See [changing or clearing a key](usage.md#change-or-remove-a-key).

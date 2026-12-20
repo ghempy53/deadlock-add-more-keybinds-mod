@@ -960,7 +960,11 @@
         // recorders. The live glyph remains the source of every draft value.
         function clearNativeTint(r) {
             if (!r.idleKey) return;
+// @focus
+            if (r.field.IsValid()) r.field.RemoveClass(r.displayClass);
+// @unfocused
             if (r.field.IsValid()) r.field.RemoveClass("AMKIdleKey");
+// @endfocus
             r.idleKey = "";
         }
 
@@ -975,8 +979,17 @@
 
         function showIdleKey(r, key) {
             var copy = r.glyph === primary ? copies[0] : copies[1];
+// @focus
+            // Default Space fades gray in the native listener. Keep its
+            // display copy during capture, even when the glyph starts to Hide.
+            var focused = active(r);
+            var eligible = focused ? key === "space" : !r.glyph.BHasClass("Hide");
+            if (!copy || !eligible || !/^(?:[a-z0-9]|space|backspace)$/.test(key) ||
+                    invalid(r) || occupied(r) ||
+// @unfocused
             if (!copy || !/^(?:[a-z0-9]|space|backspace)$/.test(key) ||
                     active(r) || invalid(r) || occupied(r) || r.glyph.BHasClass("Hide") ||
+// @endfocus
                     r.glyph.BHasClass("AMKConflictKey") || r.glyph.BHasClass("AlreadyBound") ||
                     r.glyph.BHasClass("BindKeyLeftUnbound") || r.glyph.BHasClass("BindKeyKeepsOtherBind")) {
                 return clearNativeTint(r);
@@ -985,17 +998,32 @@
             if (main.BHasClass("AlreadyBound") ||
                     !visiblePart(r.glyph, main.FindChildTraverse("KeyboardLetter")) ||
                     visiblePart(r.glyph, main.FindChildTraverse("KeyboardButtonImage"))) return clearNativeTint(r);
+// @focus
+            // Focus can move without a change to the underlying draft.
+            var displayClass = focused ? "AMKFocusKey" : "AMKIdleKey";
+            if (r.idleKey === key && r.displayClass === displayClass) return;
+            clearNativeTint(r);
+            r.displayClass = displayClass;
+// @unfocused
             if (r.idleKey === key) return;
+// @endfocus
             copy.hittestchildren = false;
             copy.AddClass("light");
             setGlyph(copy, key);
             r.idleKey = key;
+// @focus
+            r.field.AddClass(displayClass);
+// @unfocused
             r.field.AddClass("AMKIdleKey");
+// @endfocus
         }
 
         // One developer observation after the popup settles. No key names.
         var faceSamples = 0;
         function describeFace(r) {
+// @focus
+            if (r.field.BHasClass("AMKFocusKey")) return "focus";
+// @endfocus
             if (r.field.BHasClass("AMKIdleKey")) return "copy";
             return active(r) ? "active" : "native";
         }

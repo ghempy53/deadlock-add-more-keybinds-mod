@@ -1,0 +1,14 @@
+
+/* Fade the Space copy behind the native cursor. Suppress the underlying
+   glyph even when ShowCursor and Hide are both active. */
+.AMKJump #BindingsContainer .InputField.AMKFocusKey CitadelKeyboardGlyph {
+    transition-duration: 0s;
+    opacity: 0;
+}
+.AMKJump #BindingsContainer .InputField.AMKFocusKey .AMKOriginal {
+    visibility: visible;
+    opacity: 0.05;
+}
+.AMKJump #BindingsContainer .InputField.AMKFocusKey .AMKOriginal .KeyboardKeyGlyphContainer {
+    background-color: brandGreen;
+}

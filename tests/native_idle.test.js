@@ -172,3 +172,89 @@ test("a stale keyboard snippet never covers a replacement icon or a native warni
     d.click("CancelBinding");
     assert.deepEqual([...u.commands, ...u.nativeSaves], []);
 });
+
+function focusCopy(d) {
+    const primary = field(d, "Primary");
+    assert.ok(!field(d, "Secondary").BHasClass("AMKFocusKey"));
+    if (!primary.BHasClass("AMKFocusKey")) return null;
+    assert.ok(!primary.BHasClass("AMKIdleKey"));
+    assert.equal(d.find("AMKPrimary").hittestchildren, false);
+    return d.find("AMKPrimary").FindChildTraverse("KeyboardLetter").text;
+}
+
+test("focused Space keeps its faded copy on first open and when returning from J", () => {
+    const u = launch();
+    const d = u.primary.handlers.onactivate();
+    assert.equal(focusCopy(d), "SPACE");
+    assert.deepEqual(copies(d), [null, "J"]);
+    assert.ok(field(d, "Primary").BHasClass("ShowCursor"));
+    const original = glyph(d, "Primary");
+    assert.ok(!original.BHasClass("customBinding"));
+    for (const next of ["Secondary", "Primary"]) {
+        d.blur();
+        d.click(next + "Binding");
+        u.tick(0.05);
+        assert.equal(focusCopy(d), next === "Primary" ? "SPACE" : null);
+        assert.deepEqual(copies(d), next === "Primary" ? [null, "J"] : ["SPACE", null]);
+        assert.ok(glyph(d, "Secondary").BHasClass("customBinding"));
+    }
+    d.click("CancelBinding");
+    u.tick(0.05);
+    assert.equal(focusCopy(d), null);
+    assert.deepEqual([...u.nativeSaves, ...u.commands], []);
+});
+
+test("Space follows either native focus signal and the Hide animation, then yields to stock", () => {
+    for (const signal of ["field", "group", "both"]) {
+        for (const hide of [true, false]) {
+            const u = launch();
+            const d = u.primary.handlers.onactivate();
+            const original = glyph(d, "Primary");
+            const group = d.find("PrimaryBindingContainer");
+            group.SetHasClass("Active", signal !== "field");
+            field(d, "Primary").SetHasClass("ShowCursor", signal !== "group");
+            original.SetHasClass("Hide", hide);
+            u.tick(0.3);
+            assert.equal(focusCopy(d), "SPACE");
+            assert.equal(original.BHasClass("Hide"), hide);
+            group.RemoveClass("Active");
+            field(d, "Primary").RemoveClass("ShowCursor");
+            u.tick(0.05);
+            assert.equal(focusCopy(d), null);
+            assert.deepEqual(copies(d), [hide ? null : "SPACE", "J"]);
+            d.click("CancelBinding");
+            assert.deepEqual([...u.nativeSaves, ...u.commands], []);
+        }
+    }
+});
+
+test("focused Space yields to conflicts, modifiers, other keys and borrowed recorders", () => {
+    const u = launch();
+    const d = u.primary.handlers.onactivate();
+    for (const [p, flag] of [[main(d, "Primary"), "AlreadyBound"],
+        [field(d, "Primary"), "InvalidBinding"], [glyph(d, "Primary"), "HasModifierKey"]]) {
+        p.AddClass(flag);
+        u.tick(0.05);
+        assert.equal(focusCopy(d), null);
+        p.RemoveClass(flag);
+        u.tick(0.05);
+        assert.equal(focusCopy(d), "SPACE");
+    }
+    for (const key of ["K", "MouseButton4", "Backspace", ""]) {
+        d.setPrimary(key);
+        u.tick(0.05);
+        assert.equal(focusCopy(d), null);
+    }
+    d.setPrimary("Spacebar");
+    u.tick(0.05);
+    assert.equal(focusCopy(d), "SPACE");
+    d.select(3);
+    assert.ok(d.dialog.BHasClass("AMKRecording"));
+    assert.equal(focusCopy(d), null);
+    assert.deepEqual(copies(d), [null, null]);
+    d.click("CancelBinding");
+    const other = u.open("Dash", false, "Primary");
+    u.tick(0.3);
+    assert.equal(focusCopy(other), null);
+    assert.deepEqual([...u.nativeSaves, ...u.commands], []);
+});

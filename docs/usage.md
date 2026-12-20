@@ -1,16 +1,16 @@
 # Jump with four keys
 
-## J56 Windows check
+## J57 Windows check
 
-Use the saved Jump bindings from the [J55 session](history.md#j55-on-windows). Keep all four keys unchanged.
+Use the saved Jump bindings from the [J56 session](history.md#j56-on-windows). Keep all four keys unchanged.
 
 1. Open **Base Settings → Keybinds → Movement**. Wait up to 15 seconds for **Space, J, Y, H** in that order on **Jump / mantle**. If a key is missing or out of order, stop without editing.
-2. Click **Space**. Move the pointer over the **Bind Hotkey** title and wait two seconds. **J should be gray like Y and H.** Only Space should have a green outline and cursor.
-3. Click **Cancel** without typing or saving. Stop here and report whether J stayed gray.
+2. Click **Space**. Move the pointer over the **Bind Hotkey** title and wait two seconds. The **Space keycap behind the blinking cursor** should be faint green. J, Y and H should stay gray.
+3. Click **Cancel** without typing or saving. Stop here and report whether the Space keycap was green or gray.
 
 ## Open the editor
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J56 uses the same browser storage as J54 and J55 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J57 uses the same browser storage as J54 through J56 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
 
 Earlier console assignments without a saved slot order won’t appear automatically. **A blank field can still have a working console binding.** In the [Windows test](history.md#j51-on-windows), all six Jump keys worked after relaunch, even though the row showed only Space and J. Leave working keys as they are.
 

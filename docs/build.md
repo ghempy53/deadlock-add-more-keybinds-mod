@@ -1,6 +1,6 @@
 # Building the Jump prototype
 
-The J56 test build writes **`add-more-keybinds-jump-idle.vpk`** to the repository root. Run the commands below there. [Archived variants](../archive/README.md) write to `archive/`. Use `--tint` for J55, `--https-labels` for J54, `--local-labels` for J53, `--slot-probe` for J52 or see the [earlier build notes](archived-builds.md) for older packages.
+The J57 test build writes **`add-more-keybinds-jump-focus.vpk`** to the repository root. Run the commands below there. [Archived variants](../archive/README.md) write to `archive/`. Use `--idle` for J56, `--tint` for J55, `--https-labels` for J54, `--local-labels` for J53, `--slot-probe` for J52 or see the [earlier build notes](archived-builds.md) for older packages.
 
 ## Test a checkout
 
@@ -18,7 +18,7 @@ These checks run locally. The repository uses no CI/CD, so run all three before 
 
 ## Inspect the assembled scripts
 
-Inspect the J56 editor, Hideout script and storage code below. Substitute `live=55` for the native tint test, `live=54` for the first HTTPS label build, `live=53` for the packaged page test, `live=52` for the archived synthetic check or omit `live=True` to inspect J48.
+Inspect the J57 editor, Hideout script and storage code below. Substitute `live=56` for the idle keycap test, `live=55` for the native tint test, `live=54` for the first HTTPS label build, `live=53` for the packaged page test, `live=52` for the archived synthetic check or omit `live=True` to inspect J48.
 
 ```sh
 (cd tools && python3 -B -c 'import build, sys; sys.stdout.buffer.write(build.script_source(protected=True, live=True))')
@@ -28,11 +28,11 @@ cat src/slot_account.js src/slot_memory.js src/amk-v1.html
 
 ## Rebuild and review a change
 
-Install [Modlock v0.1.150](https://github.com/paralin/modlock/releases/tag/v0.1.150) on your PATH, set `MODLOCK` to its absolute path or place it at `.tools/modlock`. Run `python3 tools/build.py` to compile J56 and verify the decompiled resources.
+Install [Modlock v0.1.150](https://github.com/paralin/modlock/releases/tag/v0.1.150) on your PATH, set `MODLOCK` to its absolute path or place it at `.tools/modlock`. Run `python3 tools/build.py` to compile J57 and verify the decompiled resources.
 
-[The Python tests](../tests/test_build.py) check seven entries, their CRCs and the compiled script data. The three layouts and calibration file are unchanged from J55. Archive checks compare J46 and J48–J55 scripts with their assemblies. [The snapshot](../tests/build-digests.json) records the assembled inputs and every VPK.
+[The Python tests](../tests/test_build.py) check seven entries, their CRCs and the compiled script data. The three layouts and calibration file are unchanged from J56. Archive checks compare J46 and J48–J56 scripts with their assemblies. [The snapshot](../tests/build-digests.json) records the assembled inputs and every VPK.
 
-For J56 the builder selects the `// @idle` sections inside `// @tint` in [the editor](../src/extra_jump.js) and appends [idle_keys.css](../src/idle_keys.css) to [extra_jump.css](../src/extra_jump.css). The archived J55 build retains its original tint code and stylesheet. The [idle display tests](../tests/native_idle.test.js) check which keycap should be visible. The native popup logs one pair of [display states](history.md#j56-on-mac) if it remains open long enough to sample them. The [Windows check](usage.md#j56-windows-check) verifies the rendered color.
+For J57 the builder selects the `// @focus` sections inside `// @idle` in [the editor](../src/extra_jump.js). It appends [idle_keys.css](../src/idle_keys.css) and then [focus_key.css](../src/focus_key.css) to [extra_jump.css](../src/extra_jump.css). J56 includes only the idle rules. J55 retains its original tint code and stylesheet. The [idle display tests](../tests/native_idle.test.js) check which keycap should be visible. The [Windows check](usage.md#j57-windows-check) verifies the color behind the cursor.
 
 After an intentional change, rebuild first. Generate a candidate snapshot and review it before replacing the checked-in one.
 
@@ -45,7 +45,7 @@ Investigate unexpected changes, especially to archived packages. When the differ
 
 ## Slot memory experiment
 
-J55 and J56 retain the [J54 account and storage design](confirmed-slots.md). All three builds request the [hosted page](confirmed-slots.md#storage-and-privacy) only after resolving the account and use the same saved records. J53 packages the HTML. Run the slot and page tests with the full Node suite.
+J55 through J57 retain the [J54 account and storage design](confirmed-slots.md). All four builds request the [hosted page](confirmed-slots.md#storage-and-privacy) only after resolving the account and use the same saved records. J53 packages the HTML. Run the slot and page tests with the full Node suite.
 
 The [reviewed HTML](../src/amk-v1.html) has a hash-pinned inline script. Preserve the page bytes for J53 rollback. Review any future page change, including the content security policy, separately from the package build. Compare the served bytes with the reviewed source before a handoff. The builder performs no deployment.
 
@@ -63,7 +63,7 @@ In J50 the [observer](../src/live_map.js) loads only in `popup_keybind_map.xml`.
 
 [The builder](../tools/build.py) composes the editor and Hideout scripts from named [shared modules](../src/shared/) for profile parsing, input services, engine lookups and previews. `// @shared` includes expand at build time. Sections marked `// @guarded` select current code, with optional `// @original` alternatives for archived builds. Both branches end at `// @endguarded`.
 
-After the J48 assembly step, [live_version](../tools/live_version.py) applies the J56 prefixes and substitutes [fixed targets](../src/live_targets.js) for the broad interface inventory. The [reader](../src/native_reader.js) retains the guarded checks in the [Hideout](../src/native_hud.js), [Settings and Bind Hotkey](../src/native_editor.js). The map stays outside editor lookups. The Hideout runs its check on request. [Owner checks](../src/binding_owners.js) and [save guards](../src/guarded_save.js) still apply.
+After the J48 assembly step, [live_version](../tools/live_version.py) applies the J57 prefixes and substitutes [fixed targets](../src/live_targets.js) for the broad interface inventory. The [reader](../src/native_reader.js) retains the guarded checks in the [Hideout](../src/native_hud.js), [Settings and Bind Hotkey](../src/native_editor.js). The map stays outside editor lookups. The Hideout runs its check on request. [Owner checks](../src/binding_owners.js) and [save guards](../src/guarded_save.js) still apply.
 
 Run `node --test tests/binding_owners.test.js tests/guarded_save.test.js` for the J48 safeguards. Run `node --test tests/native*.test.js tests/binding_context.test.js` to compare with J46. The [J48 Windows result](history.md#windows-test-after-pr-48) covers the read-only paths. The [diagnostic audit](diagnostic-audit.md) rules out repeating this scan without new evidence.
 
@@ -77,7 +77,7 @@ Run `node --test tests/binding_owners.test.js tests/guarded_save.test.js` for th
 - A mouse press on an extra field offers focus to the text entry. If the native listener releases before activation, the mod leaves both original drafts in place. Clicking a stock field gives control back to the game. A pending native edit always prevents borrowing the pair.
 - Activation without a press, a listener that stays active, or reselecting the active extra field can request the full native recorder. This handles mouse buttons and wheel input. Before clearing either disposable draft the script disables native Confirm, Reset and the original trash buttons. It keeps both original fields clickable. A transparent hit target lets the player switch back while leaving the stock activation handler available for capture retries.
 - Both editors check the four displayed values together. The native dialog checks its live pair against slots 3 and 4 on changes and again on Confirm. It uses the existing disabled Confirm button for duplicates and preserves native validation. With a borrowed listener the check uses the four visible drafts and ignores the temporary recorder.
-- The [stock binding style](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/popups/citadel_popup_keybind.css) fades a key to 5% opacity behind the centered cursor. On [J55](history.md#j55-on-windows), an inactive J stayed green when Space had focus. J56 uses the existing `AMKPrimary` and `AMKSecondary` panels to show gray copies of plain keyboard labels in idle fields. The native fields still handle capture and conflicts. A conflict changes the key to red and preserves the same fade. The cursor and warning remain independently visible. Unsupported input has its own warning and leaves the previous draft intact.
+- The [stock binding style](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/popups/citadel_popup_keybind.css) fades a key to 5% opacity behind the centered cursor. On [J56](history.md#j56-on-windows), idle J returned to gray but selected Space also appeared gray. J57 uses the existing `AMKPrimary` and `AMKSecondary` panels for gray idle labels and a faint green copy of Space when selected without a modifier. The native fields still handle capture and conflicts. A conflict changes the key to red and preserves the same fade. The cursor and warning remain independently visible. Unsupported input has its own warning and leaves the previous draft intact.
 - Native Backspace stays bindable. In the **+** editor a focused, hidden text entry starts with one placeholder character even for empty slots. Removing the placeholder registers Backspace. The entry reports text changes, so other ways of deleting the placeholder could look identical. The extra-key command uses `backspace`. The experimental reader also recognizes scancode 42.
 - Only extra keys use `CitadelConCommand`. A mixed edit requires the untouched native controls, a valid pair and the game's enabled Confirm. The editor requests native confirmation first and waits for the Settings row to show the requested pair before changing extra keys. A dismissed popup alone cannot authorize the extra commands. The script attempts additions before removals and rechecks ownership before each command. When the recorder has been borrowed or the editor was opened through **+**, the first two fields allow previews. Confirm stays disabled if either preview differs from the saved original. Confirming extra keys discards any temporary native recording through Cancel.
 

@@ -1,10 +1,10 @@
 # Add More Keybinds development
 
-**[J56 is ready for the Windows color check](usage.md#j56-windows-check).** Open Jump through Space, check the inactive J keycap and cancel. Keep all bindings unchanged. [Install and rollback](download.md)
+**[J57 is ready for the Windows color check](usage.md#j57-windows-check).** Open Jump through Space. Look for a faint green Space keycap behind the cursor with J, Y and H gray. Cancel without editing. [Install and rollback](download.md)
 
 ## Resume here
 
-**[J55 restored all four keys but left J green](history.md#j55-on-windows).** No more checks on that package. [J56 uses the existing display panels](history.md#j56-on-mac) for idle text while the original controls handle input. Check whether J now matches the gray Y and H.
+**[J56 on Windows](history.md#j56-on-windows)** showed all four keys in order with Reset and fixed the idle J. J, Y and H turned green when selected. Space stayed gray. [J57](history.md#j57-on-mac) changes the focused Space keycap only.
 
 **[J54 restored Space → J → Y → H after restart](history.md#j54-on-windows).** All four keys worked individually and opened the correct field. The player also removed four verified older console bindings. I, L, O and U stopped triggering Jump in that session. Persistence of those removals remains unverified.
 
@@ -31,7 +31,7 @@ The [J50 Windows run](history.md#windows-test-after-pr-53) finished the map inve
 
 ## What remains unverified
 
-The [J53–J56 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
+The [J53–J57 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
 
 The [guarded save](../src/guarded_save.js) waits for a changed native pair before requesting extra edits. [Simulations](../tests/guarded_save.test.js) cover failures and partial changes. Changing an original key and an extra in one confirmation remains unverified on Windows. The successful restart test covered an edit to the extras alone.
 
