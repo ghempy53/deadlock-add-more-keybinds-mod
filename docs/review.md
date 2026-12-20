@@ -8,12 +8,14 @@ The review below describes the PR #46 baseline. The [J48 build](build.md#current
 
 Replaying the J46 package in a simulated Panorama runtime exposed an additional issue. A service could identify another command on I while the editor still accepted I for Jump. A refused native save could also leave a removal already issued. The new [editor cases](../tests/native_editor.test.js) and [save cases](../tests/guarded_save.test.js) cover these risks. No Windows result yet establishes automatic detection or persistence of newly assigned keys.
 
-A few qualifications matter when using this review. Of the 401 baseline Node cases, 14 loaded both assembled J46 scripts. Counting the 17 discovery editor cases with the 216 older diagnostic cases gives 233. For R10 the defect was creating a directory that already existed. Packing a second resource under a different directory worked. In the J45 Windows trace Settings saw no matching reply by its deadline. That observation alone cannot distinguish a late reply from a disconnected HUD. See the [diagnostic audit](diagnostic-audit.md) and [next Windows check](binding-research.md#one-windows-check).
+A few qualifications matter when using this review. Of the 401 baseline Node cases, 14 loaded both assembled J46 scripts. Counting the 17 discovery editor cases with the 216 older diagnostic cases gives 233. For R10 the defect was creating a directory that already existed. Packing a second resource under a different directory worked. In the J45 Windows trace Settings saw no matching reply by its deadline. That observation alone cannot distinguish a late reply from a disconnected HUD.
+
+**The [J48 Windows result](history.md#windows-test-after-pr-48) met the stopping condition for the J46 scan.** All three contexts returned no reader. No repeat is needed. [Earlier build notes](archived-builds.md) now hold the historical log guides from R13. The rest of this document preserves the original review and roadmap. Check [current status](README.md) before acting on a recommendation.
 
 ## Summary
 
 - **What it does.** One VPK gives **Jump / mantle** four key slots in Settings. Slots 1–2 are Deadlock's native bindings. Slots 3–4 are console binds that the mod writes with `bind "<key>" "+in_mantle"`.
-- **Current state.** The editor works in game. Since PR #6 the open problem has been detection: after a restart, Panorama cannot see existing console binds, so slots 3–4 look empty. PRs #7–#46 are Windows-tested diagnostics (J7–J46). The J46 result is pending.
+- **At review time.** Earlier Windows checks showed working extra keys and blank slots after a restart. The [diagnostic audit](diagnostic-audit.md) identifies which builds received a Windows test.
 - **Biggest risk.** The shipped scripts have no single source file. `tools/build.py` assembles them by slicing text out of archived experiment files, so the default build depends on code that looks retired.
 - **Biggest opportunity.** Make the shipped output reviewable and tested in CI, and gate further diagnostics on an explicit stop rule. Most of the work then becomes cheap and needs no in-game check.
 - **No high-severity correctness bug was found in the shipped path.** Console commands are limited to an allow-listed key set (`src/extra_jump.js:17-19`, `:503-507`). The build fails fast on hash and marker drift. Logs exclude raw command strings.
@@ -26,7 +28,7 @@ Verified here: `node --test tests/*.test.js` passed (401 tests, about 4 s). `lua
 
 | Build | Flag → output | Package entries | Sources |
 | --- | --- | --- | --- |
-| **J46 native (current)** | none → `add-more-keybinds-jump-native.vpk` (root) | the four standard entries + `layout/hud_hideout.vxml_c`, `scripts/amk_discovery.vjs_c`, `cfg/amk_j44_control.vcfg` | Settings script = `extra_jump.js` + head of `discovery_editor.js` + `native_editor.js` + reader (`native_surfaces.js`, `binding_context.js`, `native_reader.js`, plus sections sliced from `profile_check.js`, `discovery_reader.js` and `lookup_check.js`). HUD script = `native_hud.js` + the same reader. |
+| **J46 native at review** | none → `add-more-keybinds-jump-native.vpk` (root at #46) | the four standard entries + `layout/hud_hideout.vxml_c`, `scripts/amk_discovery.vjs_c`, `cfg/amk_j44_control.vcfg` | Settings script = `extra_jump.js` + head of `discovery_editor.js` + `native_editor.js` + reader (`native_surfaces.js`, `binding_context.js`, `native_reader.js`, plus sections sliced from `profile_check.js`, `discovery_reader.js` and `lookup_check.js`). HUD script = `native_hud.js` + the same reader. |
 | Standard editor | `--standard` → `archive/…-jump.vpk` | `popups/popup_settings.vxml_c`, `popups/citadel_popup_keybind.vxml_c`, `scripts/extra_jump.vjs_c`, `styles/extra_jump.vcss_c` | `extra_jump.js` unchanged, `extra_jump.css`, `jump-row.xml`, `row-editor.xml`, `editor.xml` |
 | J45 discovery | `--discovery-check` | same seven as J46 | `discovery_*.js` + `profile_check.js` sections |
 | J44 profile | `--profile-check` | 4 + Hideout + script + cfg marker | `profile_check.js` |
@@ -59,8 +61,8 @@ Condensed from [the diagnostic audit](diagnostic-audit.md) and [history](history
 | #40 | Can a detached output control read replies? | No readable output. |
 | #41–42 | HUD activations, localization formatters? | No key identity. All command lookups were empty. |
 | #43–44 | Engine lookup or profile/storage services? | No reader. |
-| #45 | Broad HUD scan + preview UI | No reader. No HUD reply reached Settings. |
-| #46 | Live Bind Hotkey controls + context checks | **Pending Windows result.** |
+| #45 | Broad HUD scan + preview UI | No reader. No matching HUD reply at the measurement deadline. |
+| #46 | Live Bind Hotkey controls + context checks | Carried forward to [#48](history.md#windows-test-after-pr-48). No standalone #46 Windows result recorded. |
 
 ## Findings
 
@@ -94,9 +96,11 @@ What is already strong:
 
 ## Roadmap
 
+Historical proposals from #47. The [follow-up](#follow-up-after-the-review) records work completed since then. Compare Valve revisions only on request.
+
 Each step is a small PR that can be reviewed on its own. Steps 1–4 do not change the shipped VPK, so they need no Windows check. The snapshots from step 2 prove that.
 
-0. **Maintainer:** run the [J46 Windows check](binding-research.md#one-windows-check) and record it in `docs/history.md`. If all three contexts report zero readers, `docs/binding-research.md:52` already says that repeating the scan adds little. Treat that as the stop rule for broad scans.
+0. **Completed in J48.** The [Windows check](binding-research.md#one-windows-check) returned zero readers in all three contexts.
 1. **CI** (R3, R12): run the Node suite and the Lua replay on every PR.
 2. **Snapshot the shipped output** (R1, first half; R6): commit the assembled Settings and HUD scripts and the patched layouts as fixtures, with a test that rebuilds and compares them. Add a `patch()` test.
 3. **Housekeeping** (R7, R9, R10): delete the orphans, make the splice strict, make `pack_resource` robust. The snapshots must be unchanged.

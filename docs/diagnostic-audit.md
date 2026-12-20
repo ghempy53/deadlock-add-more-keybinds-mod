@@ -1,6 +1,6 @@
-# Jump binding diagnostics through PR #45
+# Jump binding diagnostics through PR #48
 
-**No tested VPK recovered I and L before editing.** Space and J came from Settings. I and L also triggered Jump and the engine reported `+in_mantle` for each. After a manual Confirm, the mod displayed all four.
+**No tested VPK recovered I and L before editing.** Space and J came from Settings. I and L also triggered Jump and the engine reported `+in_mantle` for each. After a manual Confirm, the mod displayed all four. [J48 completed the live popup comparison](history.md#windows-test-after-pr-48).
 
 ## Evidence and scope
 
@@ -41,8 +41,10 @@ The [editor](../src/discovery_editor.js) read back empty extra keycaps with prev
 
 Settings also lacked a matching [HUD reply](../src/discovery_hud.js) at its single check about 1.1 seconds after requesting one. The log cannot identify the cause. **Offline simulation** with the [two-context harness](../tests/discovery.test.js) reproduced the same outcome with separate roots, an inactive HUD, delayed scheduling or an expired watcher. A working connection returned `no-reader` and still left the fields blank.
 
-## Remaining testable gap
+## Live popup comparison
 
-The [#39 script](../src/control_check.js) checked owner fields on all 43 literals but checked methods on just the B glyph, a sample action, its keyboard component and two named services. #45 skipped Settings subtrees, sampled one representative per other HUD type and added explicit method names only for services. Checking fixed descriptors on the individual live Settings controls covers a different case.
+The [#39 script](../src/control_check.js) checked owner fields on all 43 literals but checked methods on just the B glyph, a sample action, its keyboard component and two named services. #45 skipped Settings subtrees, sampled one representative per other HUD type and added explicit method names only for services. J46 added [live Settings and popup controls](binding-research.md#what-j46-measures). J48 carried those checks forward and added save safeguards.
+
+In [J48 on Windows](history.md#windows-test-after-pr-48) the self-tests and delivery checks passed. No sampled control yielded a reader. A longer wait or another broad scan would revisit the same question. A future experiment needs a different source whose value tracks **actual engine assignments** with the Settings pair held constant.
 
 A method name is only a lead. Check a known assignment and an invented input before trusting a result. Repeat the read and distinguish engine-only keys from the native pair. The result should follow a different pair and a cleared mapping on separate profiles. Keep missing, stale and conflicting evidence distinct from a verified empty assignment. Never use an uncertain result to clear a key.

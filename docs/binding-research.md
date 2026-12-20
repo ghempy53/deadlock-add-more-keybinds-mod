@@ -1,8 +1,8 @@
 # Can one VPK find existing console bindings?
 
-**Still open after the [Windows test of #45](history.md#windows-test-after-pr-45).** On a fresh launch, Jump / mantle should show the native Space and J followed by the player's existing I and L. The engine knows that I and L run `+in_mantle`. Settings has supplied only Space and J. Opening the editor, saving the same keys again or keeping a copy from an earlier session would miss the first-install case.
+**No tested source recovered the existing console keys on first open.** In the [J48 Windows test](history.md#windows-test-after-pr-48), Settings received the Hideout and live Bind Hotkey results. No tested control exposed a reader. Earlier tests confirmed that I and L triggered Jump despite Settings showing only Space and J.
 
-The [J48 test](#one-windows-check) keeps the J46 comparison of the Hideout, Settings and the live Bind Hotkey dialog. The J46 Windows result is still pending. The [diagnostic audit](diagnostic-audit.md) explains why the earlier HUD and Settings results left that question open. The goal remains one VPK with no setup, console commands or external tools.
+The goal remains one VPK with no setup, console input or external tools. Reconfirming keys or caching a previous session misses the first-install case. Before another detection experiment, check the [prior evidence](diagnostic-audit.md) and require a [new source of assignment data](#what-would-justify-automatic-import).
 
 ## Where the assignments are stored
 
@@ -21,18 +21,15 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 ## One Windows check
 
-1. With Deadlock closed, replace the previous Jump VPK with [**add-more-keybinds-jump-guarded.vpk**](../add-more-keybinds-jump-guarded.vpk?raw=true) under your usual name, such as `pak91_dir.vpk`.
-2. Enter the Hideout and wait ten seconds. Within five minutes open **Settings → Keybinds → Movement**. Wait four seconds and read **Jump / mantle**.
-3. Click **Space**, wait two seconds and check slots 3 and 4. **Cancel**, wait one second and check the row. Repeat with **J**. Leave the keys untouched. Skip **+** and **Confirm**.
-4. Send the before and after results with the `[Jump] J48` lines and any Panorama errors from F7. No commands are needed.
+**Completed in [J48](history.md#windows-test-after-pr-48).** The protocol allowed ten seconds in the Hideout and four seconds in **Settings → Keybinds → Movement** before reading Jump. It checked slots 3 and 4 two seconds after opening each original key, then the row one second after **Cancel**. The **+** editor and **Confirm** were outside this test.
 
-A result found only in the dialog can first appear **after Cancel**. The next dialog can then show those keys. If launch or the HUD fails, close the game and restore your previous VPK.
+The Hideout watcher lasts about five minutes once active. A popup-only result could first appear on the row **after Cancel**. That path has been simulated. Neither native entry returned keys in this run.
 
 ## What changed in J48
 
 The J46 measurements below carry forward with the `[Jump] J48` prefix. A `saved-none` result means that the reader found no matching extra Jump keys. Other commands can still occupy those keys. The [reader](../src/binding_owners.js) classifies assignments separately from the preview. Only occupied key names pass between layouts for conflict checks. The [editor](../src/owner_guard.js) keeps vetoes for this visit, checks again on Confirm and never infers that a missing result means a key is free.
 
-When both kinds of binding change, the [save path](../src/guarded_save.js) asks Deadlock to update its pair first. It waits up to one second for the row to show that pair. It then requests replacements before removals. A failed or unverified operation stops the batch. `save=native-unverified` means the new pair could not be confirmed. `save=interrupted` means a request or its verification failed. Neither message includes raw exception text. The read-only test above should produce neither message.
+When both kinds of binding change, the [save path](../src/guarded_save.js) asks Deadlock to update its pair first. It waits up to one second for the row to show that pair. It then requests replacements before removals. A failed check can stop the batch. If no live reader is available before or after a command, the mod may proceed on dispatch alone. `save=native-unverified` means the new pair could not be confirmed. `save=interrupted` means a request or its verification failed. Neither message includes raw exception text.
 
 These checks cannot provide a transaction across the engine and the mod. A closed popup may interrupt a pending save. The session shows at most two extras, even if a partial change leaves more console assignments active. Without a working reader a free-key edit still relies on a player choosing an unused key. Neither absence of a warning nor a successful dispatch proves a command was saved.
 
@@ -57,7 +54,11 @@ The live reader removes the two known native keys only after checking the full r
 | `popup open`, `cursor`, `glyphsMatch`, `queued`, `popup=received` | Check recognition, active native field, consistency with the original glyphs, storage and receipt after dismissal. |
 | `saved-keys-…`, `result=preview`, `shown` | Compare the reader, the accepted preview and the child keycaps. Confirm the final appearance visually. |
 
-If only the popup finds a verified pair, the next question is whether its service can be reached before the player clicks a key. If a signature appears without a valid read, investigate that specific method and its calibration. If controls pass and all three contexts return zero readers, repeating the same scan would add little. [Simulations](../tests/native_editor.test.js) establish these distinctions on fixtures. Live results are pending.
+The [simulations](../tests/native_editor.test.js) supply artificial readers and test how a valid or rejected result travels between panels. The [Windows result](history.md#windows-test-after-pr-48) met the stopping condition for this scan. The self-tests passed and all three contexts returned zero readers.
+
+### Keybind Map coverage
+
+The [context check](../src/binding_context.js) only inspects an existing [KeybindMapView](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_keybind_map.xml#L29) and its [keyboard panel](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/citadel_keybind_map_view.xml#L7-L12). Both were absent from the J48 samples. The [Share preview][preview] has its own ID and can represent a different profile. The [visible map in #12](history.md#windows-test-after-pr-12) missed I and L. [Client symbols][iterator] associate both popups with Settings binder enumeration. There is no evidence yet that a loaded map exposes an independent engine binding table.
 
 ## What J45 measures
 
@@ -326,7 +327,7 @@ Find a read-only interface or a native control whose value changes with the **en
 [components]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/citadel_ui_binding.xml#L11-L14
 [keyboard]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/citadel_ui_keyboard_binding.xml#L8-L18
 [share]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings_share.xml#L32-L42
-[iterator]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/bin/win64/client_strings.txt#L2887
+[iterator]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/bin/win64/client_strings.txt#L2886-L2887
 [preview]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings_share_preview.xml#L23-L26
 [reticle]: https://github.com/deadlock-api/deadlock-api/blob/ac4ed357cb99c5efacb77c0f114c5cfe7bd8a1bf/crates/crosshair/src/code.rs#L1-L15
 [qol]: https://github.com/civo7/QOLLOCK/blob/6f986ab97f7b06da59655a58c9893a9f9d96193e/panorama/scripts/manifests/ql_keyboard/manifest.js#L30-L55

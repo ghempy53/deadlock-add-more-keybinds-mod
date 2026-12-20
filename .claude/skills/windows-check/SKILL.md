@@ -20,26 +20,26 @@ Never invent these values. Read each one.
    cd tools && python3 -B -c "import build,sys; sys.stdout.buffer.write(build.script_source(protected=True)+build.discovery_hud(protected=True))" | grep -o '\[Jump\] J[0-9]*' | sort -u
    ```
    Change `protected=True` to match the variant that `DEST` builds.
-6. **Steps.** Base the steps on the "One Windows check" section of `docs/binding-research.md`, which must already describe this build. Note which context runs the test (Hideout, Settings, Bind Hotkey) and any waits.
+6. **Steps.** Skip completed checks. Only ask for a new observation that can settle a specific uncertainty. Base the steps on the "One Windows check" section of `docs/binding-research.md`, which must already describe this build. Note which context runs the test (Hideout, Settings, Bind Hotkey) and any waits.
 
 ## 2. Draft the PR section
 
 Put this near the top of the PR body. Keep the wording plain, with bold UI names and exact waits.
 
 ```markdown
-[Download <vpk>](https://github.com/<owner>/<repo>/raw/<commit>/<vpk>) · <size> bytes · SHA-256 `<hash>`
+[Review <vpk> at this commit](https://github.com/<owner>/<repo>/raw/<commit>/<vpk>) · <size> bytes · SHA-256 `<hash>`
 
 ## Windows check
 
-1. With Deadlock closed, replace the previous Jump VPK with the linked file under the same numbered name, such as `pak91_dir.vpk`. Keep only one Jump VPK enabled.
+1. After merging, download <vpk> from the root of main. With Deadlock closed, save your previous Jump file outside the game folders and install the new one under the same Jump slot in addons. Keep only one Jump VPK enabled.
 2. <Where to go and how long to wait, e.g. "Enter the Hideout and wait ten seconds.">
 3. <What to click, what to read, and what to skip. Say "Skip + and Confirm" when the test must not save.>
 4. Send <what to observe> with the `[Jump] Jxx` lines and any Panorama errors from F7. <"No commands, typing or saving needed." when true.>
 
-If launch or the HUD fails, close the game and restore the previous VPK from `archive/`.
+If launch or the HUD fails, close the game and restore the last working copy.
 ```
 
-Then add **What this checks**: two to four bullets on the question this build answers and what a positive or negative result would or would not establish. Finish with **Verification**: the test commands with pass counts, whether the build ran, and "Automatic detection in Deadlock remains unverified" until the maintainer reports.
+Then add **What this checks**: two to four bullets on the question this build answers and what a positive or negative result would or would not establish. Finish with **Verification**: the test commands with pass counts, whether the build ran, and the latest known Windows result. Keep untested behavior explicit.
 
 ## 3. Repository updates that go with a new test VPK
 
