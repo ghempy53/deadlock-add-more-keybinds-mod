@@ -1,16 +1,18 @@
 # Jump with four keys
 
+## J58 Windows check
+
+1. Open **Base Settings → Keybinds → Movement**. Wait up to 15 seconds for **Space, J, Y, H** in order on **Jump / mantle**. If any key is missing or out of order, stop without editing.
+2. Click **Space**. In **Bind Hotkey**, click **J**, **Y** and **H** in turn with the mouse. With no binding conflict, **Confirm** should stay green across all four slots.
+3. Click **Cancel** without typing or saving. Stop here and report whether Confirm turned gray on any slot.
+
 ## J57 Windows check
 
-Use the saved Jump bindings from the [J56 session](history.md#j56-on-windows). Keep all four keys unchanged.
-
-1. Open **Base Settings → Keybinds → Movement**. Wait up to 15 seconds for **Space, J, Y, H** in that order on **Jump / mantle**. If a key is missing or out of order, stop without editing.
-2. Click **Space**. Move the pointer over the **Bind Hotkey** title and wait two seconds. The **Space keycap behind the blinking cursor** should be faint green. J, Y and H should stay gray.
-3. Click **Cancel** without typing or saving. Stop here and report whether the Space keycap was green or gray.
+The [J57 color check passed on Windows](history.md#j57-on-windows). Opening Jump through Space showed a green Space keycap behind the cursor. J, Y and H were gray. The player clicked **Cancel** without editing.
 
 ## Open the editor
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J57 uses the same browser storage as J54 through J56 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J58 uses the same browser storage as J54 through J57 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
 
 Earlier console assignments without a saved slot order won’t appear automatically. **A blank field can still have a working console binding.** In the [Windows test](history.md#j51-on-windows), all six Jump keys worked after relaunch, even though the row showed only Space and J. Leave working keys as they are.
 
@@ -23,7 +25,7 @@ Earlier console assignments without a saved slot order won’t appear automatica
 
 Across **Settings → Keybinds**, assigned keys are gray at rest. Only the key under the pointer shows a dark inset with a gray label or icon. Moving onto **OR** or the row label restores the gray keycaps.
 
-Only Jump has four slots. Its row hides Reset while it shows fewer than four keys. Click an original key to access Deadlock’s Reset inside Bind Hotkey.
+Only Jump has four slots. You can click **Confirm** without making changes to close the dialog and keep your bindings. The row hides Reset while it shows fewer than four keys. Click an original key to access Deadlock’s Reset inside Bind Hotkey.
 
 ## Remembered keys
 

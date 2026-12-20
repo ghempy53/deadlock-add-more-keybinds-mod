@@ -25,7 +25,7 @@ function fixture(revision, endpoint, live) {
 }
 
 const rollback = fixture(53, local, 53);
-const current = fixture(57, hosted, "True");
+const current = fixture(58, hosted, "True");
 function both(name, run) {
     for (const build of [rollback, current]) test("J" + build.revision + " " + name, () => run(build));
 }
@@ -378,7 +378,7 @@ both("native-only controls survive disagreement between popup and Settings conte
     assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
 });
 
-for (const revision of [54, 55, 56]) test("J57 reads J" + revision + " labels and rolls back without replaying binds", () => {
+for (const revision of [54, 55, 56, 57]) test("J58 reads J" + revision + " labels and rolls back without replaying binds", () => {
     const previous = fixture(revision, hosted, revision);
     const disk = previous.populated();
     const u = current.launch(disk);
@@ -397,7 +397,7 @@ for (const revision of [54, 55, 56]) test("J57 reads J" + revision + " labels an
     assert.deepEqual(writes(disk), ["1:1:v:b", "1:2:b:v"]);
 });
 
-test("J57 sends only the fixed address before the fragment and logs only storage status", () => {
+test("J58 sends only the fixed address before the fragment and logs only storage status", () => {
     const u = current.launch(storage(), {account: 123456789});
     add(u);
     u.tick(1);
@@ -410,15 +410,15 @@ test("J57 sends only the fixed address before the fragment and logs only storage
     assert.equal(read[1], write[1]);
     assert.notEqual(read[2], write[2]);
     assert.equal(read[3], write[3]);
-    assert.deepEqual(u.messages.filter(line => line.includes("[Jump] J57 https=")),
+    assert.deepEqual(u.messages.filter(line => line.includes("[Jump] J58 https=")),
         [current.status("EMPTY"), current.status("SAVED")]);
     for (const value of [read[1], read[3], hosted, "123456789"])
         assert.equal(u.messages.some(line => line.includes(value)), false);
 });
 
-test("J57 waits for a stable account before requesting the page and makes no guest record", () => {
+test("J58 waits for a stable account before requesting the page and makes no guest record", () => {
     const u = current.launch(storage(), {account: "local", wait: 1.75});
-    const skip = "[Jump] J57 https=SKIPPED account=UNAVAILABLE";
+    const skip = "[Jump] J58 https=SKIPPED account=UNAVAILABLE";
     assert.equal(u.messages.includes(skip), false);
     u.tick(0.25);
     assert.ok(u.messages.includes(skip));
@@ -436,7 +436,7 @@ test("J57 waits for a stable account before requesting the page and makes no gue
     assert.deepEqual(writes(u.disk), []);
 });
 
-test("J57 rejects a delayed page handshake after account loss, closure or the 12-second deadline", () => {
+test("J58 rejects a delayed page handshake after account loss, closure or the 12-second deadline", () => {
     for (const mode of ["lost", "closed", "expired", "delayed"]) {
         const u = current.launch(storage(), {hold: "ready", wait: 0.5});
         assert.deepEqual(u.urls, [hosted]);
@@ -458,7 +458,7 @@ test("J57 rejects a delayed page handshake after account loss, closure or the 12
     }
 });
 
-test("J57 abandons an unanswered read after four seconds and ignores its late response", () => {
+test("J58 abandons an unanswered read after four seconds and ignores its late response", () => {
     const u = current.launch(current.populated(), {hold: "READ", wait: 0.5});
     u.tick(3.75);
     assert.equal(u.messages.includes(current.status("NO_REPLY")), false);
@@ -510,10 +510,31 @@ test("restored Jump through Space shows the idle J beside Y and H, then cancels 
     assert.deepEqual([d.find("AMKPrimary").FindChildTraverse("KeyboardLetter").text,
         d.find("AMKSecondary").FindChildTraverse("KeyboardLetter").text, d.face(3), d.face(4)],
         ["SPACE", "J", "Y", "H"]);
-    assert.deepEqual(u.messages.filter(line => line.includes("J57 popup=")), ["[Jump] J57 popup=focus,copy"]);
+    assert.deepEqual(u.messages.filter(line => line.includes("J58 popup=")), ["[Jump] J58 popup=focus,copy"]);
     d.click("CancelBinding");
     reopen(u);
     assert.deepEqual(labels(u), ["Y", "H"]);
+    assert.deepEqual(writes(u.disk), ["1:1:y:h"]);
+    assert.deepEqual([...u.commands, ...u.nativeSaves], []);
+});
+
+test("unchanged Confirm from each restored slot closes without saving or trusting the labels", () => {
+    const saved = current.launch();
+    add(saved, "y", "h");
+    saved.tick(1);
+    const u = current.launch(saved.disk);
+    const urls = u.urls.slice();
+    for (const slot of [1, 2, 3, 4]) {
+        const d = slot < 3 ? (slot === 1 ? u.primary : u.secondary).handlers.onactivate() : extra(u, slot);
+        assert.ok(d.confirm.enabled);
+        d.click("AMKConfirm");
+        u.tick(0.5);
+        assert.ok(slot < 3 ? d.dialog.closed : !d.dialog.BHasClass("AMKEditing"));
+        assert.deepEqual(labels(u), ["Y", "H"]);
+        assert.equal(attr(u, "amk_jump_keys"), "");
+        assert.equal(attr(u, current.trusted), "");
+    }
+    assert.deepEqual(u.urls, urls);
     assert.deepEqual(writes(u.disk), ["1:1:y:h"]);
     assert.deepEqual([...u.commands, ...u.nativeSaves], []);
 });

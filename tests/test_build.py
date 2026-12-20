@@ -166,9 +166,9 @@ class BuildTests(unittest.TestCase):
                 build.replace_count("marker" * count, "marker", "new", 2)
         for name in ("amk_discovery.js", "extra_jump.js"):
             script = self.files[name]
-            self.assertIn(b"[Jump] J57 ", script, name)
+            self.assertIn(b"[Jump] J58 ", script, name)
             self.assertNotIn(b"// @", script, name)
-            for version in (46, 48, 49, 50, 51, 52, 53, 54, 55, 56):
+            for version in (46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57):
                 self.assertNotIn(f"J{version} ".encode(), script, name)
                 self.assertNotIn(f"amk{version}_".encode(), script, name)
 
@@ -241,7 +241,7 @@ class BuildTests(unittest.TestCase):
         original = unpack((build.ARCHIVE / "add-more-keybinds-jump-https.vpk").read_bytes())
         tint = unpack((build.ARCHIVE / "add-more-keybinds-jump-tint.vpk").read_bytes())
         idle = unpack((build.ARCHIVE / "add-more-keybinds-jump-idle.vpk").read_bytes())
-        current = unpack(build.DEST.read_bytes())
+        current = unpack((build.ARCHIVE / "add-more-keybinds-jump-focus.vpk").read_bytes())
         style = "panorama/styles/extra_jump.vcss_c"
         self.assertEqual(set(original), set(tint))
         self.assertEqual(set(tint), set(idle))
@@ -257,7 +257,7 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(build.style_source(live=55), base)
         idle_css = base + (build.SOURCE / "idle_keys.css").read_bytes()
         self.assertEqual(build.style_source(live=56), idle_css)
-        self.assertEqual(self.files["extra_jump.css"], idle_css + (build.SOURCE / "focus_key.css").read_bytes())
+        self.assertEqual(build.style_source(live=57), idle_css + (build.SOURCE / "focus_key.css").read_bytes())
         self.assertNotIn(b".AMKIdleKey", script_data(tint[style]))
         self.assertIn(b".AMKIdleKey", script_data(idle[style]))
         self.assertNotIn(b".AMKFocusKey", script_data(idle[style]))
@@ -293,6 +293,30 @@ class BuildTests(unittest.TestCase):
             with patch.object(build, "module_source", side_effect=without_focus):
                 self.assertTrue(source(live=57) == expected, f"J57 changed {name} outside focus blocks")
             self.assertEqual(script_data(current[path]) != expected, name == "extra_jump")
+
+    def test_focus_rollback_and_confirm_style(self):
+        focus = unpack((build.ARCHIVE / "add-more-keybinds-jump-focus.vpk").read_bytes())
+        current = unpack(build.DEST.read_bytes())
+        style = "panorama/styles/extra_jump.vcss_c"
+        self.assertEqual(set(focus), set(current))
+        for path, data in focus.items():
+            if path != style and not path.endswith(".vjs_c"):
+                self.assertTrue(data == current[path], f"Changed J57 resource {path}")
+
+        self.assertEqual(self.files["extra_jump.css"],
+                         build.style_source(live=57) + (build.SOURCE / "confirm.css").read_bytes())
+        self.assertNotIn(b".AMKConfirmReady", script_data(focus[style]))
+        css = script_data(current[style])
+        self.assertGreater(css.index(b".AMKConfirmReady"), css.rindex(b".AMKFocusKey"))
+        self.assertIn(b".AMKJump.AMKConfirmReady #ConfirmBinding{visibility: collapse;}", css)
+        self.assertIn(b".AMKJump.AMKConfirmReady #AMKConfirm{visibility: visible;}", css)
+        self.assertIn(b"AMKConfirmReady", self.files["extra_jump.js"])
+        self.assertIn(b"!opening.preview", self.files["extra_jump.js"])
+
+        # The new Confirm behavior belongs exclusively to the editor.
+        hud = script_data(focus["panorama/scripts/amk_discovery.vjs_c"])
+        expected = hud.replace(b"J57", b"J58").replace(b"amk57_", b"amk58_")
+        self.assertTrue(self.files["amk_discovery.js"] == expected, "Unexpected J58 HUD change")
 
     def test_local_labels_rollback_and_unchanged_resources(self):
         archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-labels.vpk").read_bytes())

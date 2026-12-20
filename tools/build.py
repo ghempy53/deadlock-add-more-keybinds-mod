@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src"
 BUILD = ROOT / "build"
-DEST = ROOT / "add-more-keybinds-jump-focus.vpk"
+DEST = ROOT / "add-more-keybinds-jump-confirm.vpk"
 SLOT_PAGE = "panorama/amk-v1.html"
 PROBE_PAGE = "panorama/amk-j52.html"
 ARCHIVE = ROOT / "archive"
@@ -198,7 +198,8 @@ def shared(name, protected=False):
     return select_variant(module, protected).rstrip("\n") + "\n\n"
 
 
-def module_source(filename, protected=False, *, persistence=False, memory=False, tint=False, idle=False, focus=False):
+def module_source(filename, protected=False, *, persistence=False, memory=False,
+                  tint=False, idle=False, focus=False, confirm=False):
     text = select_variant((SOURCE / filename).read_text(encoding="utf-8"), protected)
     if "// @memory" in text or "// @endmemory" in text:
         text = select_variant(text, memory, "memory")
@@ -208,6 +209,8 @@ def module_source(filename, protected=False, *, persistence=False, memory=False,
         text = select_variant(text, idle, "idle", "// @direct")
     if "// @focus" in text or "// @endfocus" in text:
         text = select_variant(text, focus, "focus", "// @unfocused")
+    if "// @confirm" in text or "// @unconfirmed" in text or "// @endconfirm" in text:
+        text = select_variant(text, confirm, "confirm", "// @unconfirmed")
     if "// @persistence" in text or "// @endpersistence" in text:
         text = select_variant(text, persistence, "persistence")
     for name in re.findall(r"^// @shared ([a-z_]+)$", text, re.MULTILINE):
@@ -275,8 +278,8 @@ def discovery_hud(native=False, *, protected=False, live=False):
 def live_revision(live):
     """Keep live=True for the current experiment and pin archived checks by number."""
     if live is True:
-        return 57
-    if live in (49, 50, 51, 52, 53, 54, 55, 56, 57):
+        return 58
+    if live in (49, 50, 51, 52, 53, 54, 55, 56, 57, 58):
         return live
     raise ValueError(f"Unsupported live revision {live!r}")
 
@@ -288,6 +291,8 @@ def style_source(*, live=False):
         css += (SOURCE / "idle_keys.css").read_bytes()
     if revision >= 57:
         css += (SOURCE / "focus_key.css").read_bytes()
+    if revision >= 58:
+        css += (SOURCE / "confirm.css").read_bytes()
     return css
 
 
@@ -304,7 +309,7 @@ def current_version(script, *, live=False):
     return text
 
 
-def discovery_editor(code, native=False, *, protected=False, memory=False):
+def discovery_editor(code, native=False, *, protected=False, memory=False, confirm=False):
     if native:
         preview = replace_once(shared("preview", protected), "J45 ", "J46 ")
         preview = replace_count(preview, "amk45_", "amk46_", 3)
@@ -325,8 +330,10 @@ def discovery_editor(code, native=False, *, protected=False, memory=False):
         code = replace_once(code, "[Jump] Could not attach the extra slots",
                             "[Jump] J46 ui failure=attach Could not attach the extra slots")
     code = insert_after(code, '        dialog.AddClass("AMKJump");', hook)
-    code = replace_once(code, "confirm.enabled = valid && !capture",
-                        "confirm.enabled = !opening.preview && valid && !capture")
+    # J58 checks preview status directly in its Confirm handler.
+    if not confirm:
+        code = replace_once(code, "confirm.enabled = valid && !capture",
+                            "confirm.enabled = !opening.preview && valid && !capture")
     if not protected:
         code = insert_after(code, "        var current = bindings(row);",
                             "        if (opening.preview || current.preview) return false;")
@@ -339,13 +346,14 @@ def script_source(binding_check=False, *, replay_32=False, discovery=False, nati
     protected = protected or bool(live)
     revision = live_revision(live) if live else 0
     memory = revision >= 53
+    confirm = revision >= 58
     code = module_source("extra_jump.js", protected, memory=memory, tint=revision >= 55,
-                         idle=revision >= 56, focus=revision >= 57)
+                         idle=revision >= 56, focus=revision >= 57, confirm=confirm)
     if protected:
         save = module_source("guarded_save.js", persistence=live == 51, memory=memory)
         code = replace_once(code, "    // @save", save.rstrip())
         code = replace_once(code, "    // @guard", textwrap.indent(module_source("owner_guard.js").rstrip(), "    "))
-        code = discovery_editor(code, native=True, protected=True, memory=memory)
+        code = discovery_editor(code, native=True, protected=True, memory=memory, confirm=confirm)
         if memory:
             account = (SOURCE / "slot_account.js").read_text(encoding="utf-8")
             storage = (SOURCE / "slot_memory.js").read_text(encoding="utf-8")
@@ -696,6 +704,8 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
         raise ValueError("Unexpected idle keycap style variant")
     if (b".AMKFocusKey" in css) != (revision >= 57):
         raise ValueError("Unexpected focused keycap style variant")
+    if (b".AMKConfirmReady" in css) != (revision >= 58):
+        raise ValueError("Unexpected Confirm style variant")
 
 
 def main():
@@ -721,6 +731,7 @@ def main():
     variants.add_argument("--https-labels", action="store_true", help="Rebuild the archived J54 HTTPS label test")
     variants.add_argument("--tint", action="store_true", help="Rebuild the archived J55 direct tint test")
     variants.add_argument("--idle", action="store_true", help="Rebuild the archived J56 idle keycap test")
+    variants.add_argument("--focus", action="store_true", help="Rebuild the archived J57 focused Space test")
     args = parser.parse_args()
     # Only the current test belongs at the root. Rebuilding an older variant
     # must never overwrite it or populate the root with competing downloads.
@@ -730,10 +741,10 @@ def main():
                 "discovery_check": "-discovery", "native_check": "-native", "guarded_check": "-guarded",
                 "map_check": "-map", "map_controls": "-map-controls", "persistence_check": "-persistence",
                 "slot_probe": "-slot-memory", "local_labels": "-labels", "https_labels": "-https",
-                "tint": "-tint", "idle": "-idle"}
+                "tint": "-tint", "idle": "-idle", "focus": "-focus"}
     suffix = next((suffixes[k] for k, enabled in vars(args).items() if enabled), None)
     live = {"-map": 49, "-map-controls": 50, "-persistence": 51, "-slot-memory": 52,
-            "-labels": 53, "-https": 54, "-tint": 55, "-idle": 56}.get(suffix, suffix is None)
+            "-labels": 53, "-https": 54, "-tint": 55, "-idle": 56, "-focus": 57}.get(suffix, suffix is None)
     protected = bool(live) or args.guarded_check
     native = protected or args.native_check
     discovery = native or args.discovery_check
