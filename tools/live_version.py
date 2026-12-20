@@ -51,10 +51,11 @@ def live_version(script, version):
                log + ' (!/^(watch=ready|save=|failure=|owners=partial)/.test(line)) return;\n'
                '        $.Msg("[Jump] J49 ui " + line);\n'
                '    }')
-    if version == 54:
-        # The memory hooks first shipped in J53. Keep their state private too.
-        script = (script.replace("J53 ", "J54 ").replace("J53.", "J54.")
-                  .replace("amk53_", "amk54_").replace("AMK53Storage", "AMK54Storage"))
+    if version >= 54:
+        # Isolate panel state and diagnostics, but retain the shared browser record.
+        script = (script.replace("J53 ", f"J{version} ").replace("J53.", f"J{version}.")
+                  .replace("J54 https=", f"J{version} https=")
+                  .replace("amk53_", f"amk{version}_").replace("AMK53Storage", f"AMK{version}Storage"))
     # Keep panel attributes scoped to the selected experiment.
     return (script.replace("J48 ", f"J{version} ").replace("J49 ", f"J{version} ")
             .replace("amk48_", f"amk{version}_"))

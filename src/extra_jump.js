@@ -720,6 +720,10 @@
                     cap.SetHasClass("AlreadyBound", conflict);
                 }
                 cap.SetHasClass("AMKConflictKey", conflict);
+// @tint
+                // Let the stock red state take effect in this same draw.
+                if (recorder && !recording) tintNativeKey(recorder);
+// @endtint
             });
 
             var valid = !duplicate && !blockedOriginal;
@@ -791,6 +795,9 @@
             });
             panel.SetHasClass("AMKKeepSecondary", !!original[1]);
             panel.AddClass("AMKRecording");
+// @tint
+            recorders.forEach(clearNativeTint);
+// @endtint
             recording = true;
             draw();
             return true;
@@ -943,6 +950,33 @@
             return r.group.BHasClass("Active") || r.field.BHasClass("ShowCursor");
         }
 
+// @tint
+        // The native glyph loads its own customBinding color. Only override
+        // the main letter face. Leave the cursor, border and conflicts to
+        // the existing controls.
+        function clearNativeTint(r) {
+            if (r.tinted && r.tinted.IsValid()) r.tinted.ClearPropertyFromCode("background-color");
+            r.tinted = null;
+        }
+
+        function tintNativeKey(r) {
+            var main = r.glyph.FindChildTraverse("MainGlyph");
+            var face = main && main.FindChild("KeyboardKey");
+            if (!face || !face.style || typeof face.ClearPropertyFromCode !== "function" ||
+                    !face.FindChild("KeyboardLetter") ||
+                    r.glyph.BHasClass("HasModifierKey") || invalid(r) || occupied(r) ||
+                    r.glyph.BHasClass("AlreadyBound") || main.BHasClass("AlreadyBound") ||
+                    r.glyph.BHasClass("AMKConflictKey")) return clearNativeTint(r);
+            // Match brandGreen and keybindHousingBGColor at the project pin.
+            var color = active(r) ? "#5FE69E" : "#ACA395";
+            if (face === r.tinted && color === r.tintColor) return;
+            if (face !== r.tinted) clearNativeTint(r);
+            face.style.backgroundColor = color;
+            r.tinted = face;
+            r.tintColor = color;
+        }
+
+// @endtint
         function invalid(r) {
             return r.field.BHasClass("InvalidBinding") || r.group.BHasClass("InvalidBinding");
         }
@@ -997,7 +1031,11 @@
             });
             var last;
             function sample() {
+// @tint
+                if (recording || !activeDialog()) return recorders.forEach(clearNativeTint);
+// @untinted
                 if (recording || !activeDialog()) return;
+// @endtint
                 if (capture && recorders.some(active)) returnToStock();
                 var state = [read(primary), read(secondary), occupied(recorders[0]), occupied(recorders[1]),
                     recorders.some(active), recorders.some(invalid), button.enabled];
@@ -1006,6 +1044,11 @@
                     if (state[0] !== last[0] || state[1] !== last[1]) draft = draft.slice();
                     draw();
                 }
+// @tint
+                // Switching directly between native fields leaves some(active)
+                // true. A new snippet can also carry the same text.
+                recorders.forEach(tintNativeKey);
+// @endtint
                 last = state;
                 $.Schedule(1 / 30, sample);
             }

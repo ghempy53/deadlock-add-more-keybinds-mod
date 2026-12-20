@@ -1,12 +1,10 @@
-# J54 · Confirmed Jump labels over HTTPS
+# J54 and J55 · Confirmed Jump labels over HTTPS
 
 ## First Windows check
 
-1. After merge, [install one copy from main](download.md). Keep the previous VPK outside the game folders for rollback.
-2. From the Hideout open **Base Settings → Keybinds → Movement**. Leave Settings open for 15 seconds.
-3. In **F7** report just the line beginning `[Jump] J54 https=`, or say it was missing. **Stop without editing any keys.** If the game fails to launch, restore the previous VPK and stop.
+**[J54 passed on Windows](history.md#j54-on-windows).** The first read returned EMPTY. Confirming Y and H returned SAVED. The next launch returned FOUND and restored the correct order on the row and in both editors. J55 uses that same record. The [next Windows check](usage.md#j55-windows-check) needs no further saves.
 
-Expect `[Jump] J54 https=EMPTY account=READY` on the first visit. That would confirm the page could read browser storage and found no record for this account and action. It says nothing about free inputs. Older assignments have no recorded slot order and will not be imported. No console commands, synthetic test writes or restart are needed.
+The status line starts with `[Jump] J54 https=` or `[Jump] J55 https=` and includes account readiness. A successful read cannot establish which keys are free.
 
 | HTTPS status | Interpretation |
 | --- | --- |
@@ -21,7 +19,7 @@ Expect `[Jump] J54 https=EMPTY account=READY` on the first visit. That would con
 
 [J52 on Windows](history.md#j52-on-windows) established restart durability for two sample numbers over HTTPS. Its `s2r://` navigation was blank. [J53](history.md#j53-on-windows) tried the packaged page at `file:///panorama/amk-v1.html` and again received no usable reply. The [pinned news layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_news_post.xml#L9) uses CitadelHTMLPanel. Its presence alone cannot establish support for VPK file URLs.
 
-J54 requests the same [reviewed page](../src/amk-v1.html) directly over HTTPS. It skips the two failed local routes and leaves the [synthetic J52 page](../src/amk-j52.html) unchanged. Both the account lookup and the new page protocol need verification together in Deadlock.
+J54 and J55 request the same [reviewed page](../src/amk-v1.html) directly over HTTPS. Both skip the two failed local routes and leave the [synthetic J52 page](../src/amk-j52.html) unchanged. The first read exercised account lookup and the page protocol together in Deadlock. The first in-game write passed and the next launch read a valid, nonempty record. The storage result alone cannot establish the displayed order or gameplay behavior.
 
 ## Storage and privacy
 
@@ -42,7 +40,7 @@ The reviewed `gh-pages` commit is `c21044a198c2b4899c3701805ca11bcea94a2a72`. Bo
 
 ## Validation gates for development
 
-Advance one observation at a time after the initial read. Keep all previously working keys unchanged. Do not use a blank field as proof of availability. Use a separate test profile if safe inputs or native edits cannot be established on the current one.
+Advance one observation at a time after the initial read. Preserve working bindings unless the player requests a specific change. Do not use a blank field as proof of availability. Use a separate test profile if safe inputs or native edits cannot be established on the current one.
 
 | Gate | Evidence needed before moving on |
 | --- | --- |

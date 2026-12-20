@@ -1,6 +1,6 @@
 # Four keys for Jump
 
-[Latest Windows result](#j51-on-windows) · [Current scope and open questions](README.md)
+[Latest Windows result](#j54-on-windows) · [Current scope and open questions](README.md)
 
 Earlier “next check” notes describe the investigation at that point. The results below cover one setup. Screenshots document what the player saw and may include other mods.
 
@@ -395,12 +395,30 @@ The local file URL produced a blank navigation without a usable page reply. Ther
 
 ## J54 on Mac
 
-The [HTTPS test](confirmed-slots.md) uses the J53 page on GitHub Pages, separate from J52. Skip the two unsuccessful bundled routes. The first Windows check asks for a passive read with the current account. Keep all six existing Jump keys intact.
+The [HTTPS test](confirmed-slots.md) uses the J53 page on GitHub Pages, separate from J52. Skip the two unsuccessful bundled routes. The first Windows check was a passive read with the current account.
 
 In a disposable Chrome profile on Mac, the deployed page read an absent record and acknowledged a synthetic keyboard and mouse pair. A second browser launch recovered that order, replaced it with one wheel direction and cleared both slots. A third launch returned the explicit clear. Each launch showed one request to the fixed page URL. The browser test used an invented account code and supplied the fragment changes directly. It cannot establish delivery in Deadlock or separation of real Steam accounts.
+
+## J54 on Windows
+
+After [PR #58](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/58), Windows build 10973, revision 11359858, server 6916 reported the J54 watcher and four-field Jump editor ready. The download from main at `aa059ec0` matched the reviewed package. The installed bytes were not independently checked.
+
+**Cancel and key selection.** The first Settings read returned `https=EMPTY account=READY`. A draft with 9 and 0 in slots 3 and 4 left the row unchanged. Cancel and reopening through **+** showed Space, J and two empty slots. The console queries for 9 and 0 were empty and neither produced a visible action in the Hideout. The Keybind Map still showed Spectate player 9 and Spectate player 10. Neither was assigned to Jump. Y and H had no highlighted assignments on the Base Settings map, console commands or visible Hideout actions. Hero overrides remain unverified.
+
+**First save and restart.** The extra editor opened at slot 3. Deadlock interpreted two `+in_mantle` requests in order, Y (scancode 28) and H (scancode 11). J54 reported EMPTY then SAVED. Reopening Settings showed **Space OR J OR Y OR H** on one line. A full game restart with the same VPK returned `https=FOUND account=READY`. The row showed the same order before editing. Each of the four displayed keys and the four older console keys triggered Jump individually. Account separation remains untested.
+
+**Requested cleanup.** The player checked I, L, O and U individually in F7. Each returned exactly `+in_mantle`. After the player manually unbound just those four keys, none triggered Jump and all four displayed keys still did. The final log showed a successful `user_keys.vcfg` save at 175 bytes before cleanup and 95 bytes afterward, with no further Jump assignment or label save observed. File sizes cannot verify contents. The removals still need confirmation after another launch.
+
+**Restored editors.** Clicking each of Space, J, Y and H selected the corresponding field. Both editors showed all four labels in order and Confirm appeared disabled. The warning fit on one line at 2560 × 1440. With Y or H selected, the two original trash buttons appeared disabled and J was gray. With Space selected in the native dialog, only Space had the outline and cursor, but J stayed bright green. The player confirmed the color persisted across pointer movement, clicks and repeated openings.
+
+## J55 on Mac
+
+The [pinned glyph style](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/citadel_ui_keyboard_glyph.css#L443-L456) paints custom keys green inside the glyph layout. This is a likely explanation for the idle color despite the [Jump rule](../src/extra_jump.css#L125-L148). J55 sets the background on the main keyboard face in the native Jump dialog, preserves the original flags and releases the color for conflicts and borrowed recorders. The existing popup watcher follows focus and glyph replacements. The save path and storage page are unchanged.
+
+[Simulations](../tests/native_tint.test.js) cover the keycap overrides and immediate duplicate feedback. [Storage tests](../tests/slot_memory.test.js) cover compatibility in both directions and cancelling a reordered pair after restart. The [Windows check](usage.md#j55-windows-check) will establish how the game renders the inactive J.
 
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).
 
-The goal is for the row and both editors to show the same four keys on a clean launch without sending a bind or unbind command. Remembered labels alone cannot establish that Jump still owns a key.
+J54 restored four labels on this profile. Remembered labels alone cannot establish that Jump still owns a key. See the [remaining validation gates](confirmed-slots.md#validation-gates-for-development) before enabling more actions.
