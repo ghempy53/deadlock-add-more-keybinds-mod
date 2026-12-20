@@ -15,7 +15,7 @@ Only Jump has four slots. Its row hides Reset while it shows fewer than four key
 
 ## Detected keys in the test build
 
-If the [current build](download.md) detects existing assignments, they appear in the same gray keycaps. If only **Bind Hotkey** can read them, they can first appear on the row after you click **Cancel**. Reopen the editor to see them. This keeps the fields stable while you edit.
+The [J48 Windows test](history.md#windows-test-after-pr-48) showed no detected keys. In simulations, detected assignments appeared in the same gray keycaps. If only **Bind Hotkey** can read them, they can first appear on the row after you click **Cancel**. Reopen the editor to see them. This keeps the fields stable while you edit.
 
 Detected keys are a preview. You can select a field, try edits and cancel. Confirm is disabled for extra-slot edits while a detected key is present, because a saved copy could be out of date. The manual editing steps below apply to slots you fill yourself.
 
@@ -51,7 +51,7 @@ If a change stops partway through, reopen Settings and check which keys still wo
 
 ## Test without saving
 
-Click **J** in the Jump row. Without typing, click slots **3 → 1 → 4 → 2**. Only the selected slot should show the cursor. Press **Backspace** in slot 2. Only J should change. Click **Cancel** and verify that the row still shows Space and J.
+If you already have two original keys, open Jump through the second one. Without typing, click slots **3 → 1 → 4 → 2**. Only the selected slot should show the cursor. Click **Cancel** and check that both original keys are unchanged.
 
 ## Verify that the editor works
 

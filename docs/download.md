@@ -1,13 +1,15 @@
-# Download
+# Download and rollback
 
-[**Download add-more-keybinds-jump-guarded.vpk**](../add-more-keybinds-jump-guarded.vpk?raw=true)
+[**Download add-more-keybinds-jump-guarded.vpk from main**](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-guarded.vpk)
 
-This J48 test build uses the layouts from Deadlock client 6913. It checks for known conflicts again before saving. It checks whether the game exposes existing console assignments for **Jump / mantle** and can preview them in slots 3 and 4. Automatic detection still needs in-game verification. A blank slot can have a working key.
+The J48 test build uses Deadlock client 6913 layouts. It checks known conflicts again before saving. [On Windows](history.md#windows-test-after-pr-48), both extra fields were blank on first open. **Only choose unused keys.** A hidden console binding can still work and a new assignment may overwrite it.
 
-## Install the test build
+## Install one copy
 
-1. Close Deadlock and move the previous Jump VPK outside the loaded folder.
-2. Install only the file above using your usual method. For a manual install, keep the numbered filename you already use in `game\citadel\addons`.
-3. Start Deadlock and follow the [Hideout check](binding-research.md#one-windows-check) before editing any keys.
+Follow the [manual install](../README.md#install-on-windows) from main. Keep the previous file outside the game folders for rollback. If you already use [Deadlock Mod Manager](https://docs.deadlockmods.app/using-mod-manager/library#add-local-mods), remove the manual copy first, then use **Mods Library → Add Local Mod**, enable the VPK and choose **Launch modded**.
 
-A second mod replacing `hud_hideout.vxml_c`, `popup_settings.vxml_c` or `citadel_popup_keybind.vxml_c` may prevent the test from working. To roll back, close the game and replace the test file with the [standard editor](../archive/add-more-keybinds-jump.vpk?raw=true). [Older experiments](../archive/README.md) remain available for comparison.
+Another mod replacing `hud_hideout.vxml_c`, `popup_settings.vxml_c` or `citadel_popup_keybind.vxml_c` may interfere with the HUD or editor.
+
+## Roll back
+
+Close Deadlock and replace the J48 package with your last working copy. The [archived standard editor](../archive/add-more-keybinds-jump.vpk?raw=true) omits the Hideout diagnostics and the newer save safeguards. Switching packages leaves saved assignments in place. See [changing or clearing a key](usage.md#change-or-remove-a-key).

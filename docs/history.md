@@ -1,5 +1,11 @@
 # Four keys for Jump
 
+[Latest Windows result](#windows-test-after-pr-48) · [Current scope and open questions](README.md)
+
+Earlier “next check” notes describe the investigation at that point. The results below cover one setup. Screenshots document what the player saw and may include other mods.
+
+## Original gameplay test
+
 The player tested Jump alone in a private Deadlock match on Windows. They set Space and J in Settings. Console queries showed K was occupied, so they skipped it. Both `bind l` and `bind i` returned empty. The player then ran these commands.
 
 ```text
@@ -92,7 +98,7 @@ In an offline simulation, the PR #7 reader returned both keys when given that bi
 
 The experimental package launched, but Jump still showed only Space and J. Settings found no console panels. The unhandled `AddQueuedConsoleText` listener fired four times. Neither `JSConsoleOutput` nor `PostConsoleText` fired. The lookup ended with `no-reply` because the script never recognized its opening marker.
 
-The count alone cannot identify what the four callbacks carried. The reported methods ending in `LayoutFile` find UI panels. They do not read saved key bindings. The [next experiment](build.md#automatic-lookup-experiment) checks whether Settings receives readable text.
+The count alone cannot identify what the four callbacks carried. The reported methods ending in `LayoutFile` find UI panels. They do not read saved key bindings. The [next experiment](archived-builds.md#automatic-lookup-experiment) checks whether Settings receives readable text.
 
 ## Windows test after PR #15
 
@@ -158,7 +164,7 @@ A simulation that echoed script messages through `JSConsoleOutput` reproduced th
 
 ## Windows test after PR #25
 
-Space and J highlighted individually. Moving over OR and the Jump label restored the idle keycaps. The player chose the dark inset and gray lettering on the default Move right key as the visual reference for the next build.
+Space and J highlighted individually. Moving over OR and the Jump label restored the idle keycaps. The player chose the dark inset and gray lettering on Move right in their screenshot as the design target for the next build. Other mods could affect its appearance.
 
 F7 still listed I and L before any edit. With the formatter logs delayed until after the lookup, Settings received zero script callbacks and four queue notifications without text. Only Space and J appeared on first open.
 
@@ -204,7 +210,7 @@ On first opening Settings in the experimental build, the Jump row and both Mantl
 
 ## Windows test after PR #33
 
-The [J33 check](build.md#windows-comparison-in-j33) removed both Lua overrides. Before editing, the Jump row and popup showed Space and J. F7 listed I and L for `+in_mantle`. Four queue callbacks delivered no text. The keyboard prompts and action labels supplied no additional keys.
+The [J33 check](archived-builds.md#windows-comparison-in-j33) removed both Lua overrides. Before editing, the Jump row and popup showed Space and J. F7 listed I and L for `+in_mantle`. Four queue callbacks delivered no text. The keyboard prompts and action labels supplied no additional keys.
 
 In the stock Move right editor, entering J in the second field identified Jump / mantle as a conflict. Entering I or L in separate attempts produced no warning. The positive control worked, so the native conflict check missed both console assignments. A silent result cannot establish that a key is free.
 
@@ -216,7 +222,7 @@ The corrected F7 observation was that neither `bind i ` nor `bind j ` suggested 
 
 ## Windows test after PR #35
 
-The [files build](build.md#dashboard-and-settings-file-check) reported the same result on the delayed dashboard sample and in visible Settings. Both detected the stock icon and image. Neither detected the packaged script or known VCFG marker. The missing control also returned zero. The initial dashboard sample was absent from the supplied log.
+The [files build](archived-builds.md#dashboard-and-settings-file-check) reported the same result on the delayed dashboard sample and in visible Settings. Both detected the stock icon and image. Neither detected the packaged script or known VCFG marker. The missing control also returned zero. The initial dashboard sample was absent from the supplied log.
 
 Both contexts reported `globals=yes readers=0 hints=-`. No tested reader exposed the assignments. Since the existence check also missed files known to be in the VPK, its zeroes cannot establish that any player file was missing. The Jump row and both native prompts supplied Space and J with no extras. The [next test](#windows-test-after-pr-36) examined native controls without using file access.
 
@@ -283,6 +289,16 @@ The separate HUD inspection reached 512 panels. One generic image check and 19 r
 Jump / mantle still showed Space and J. Slots 3 and 4 were blank when the player entered through Space, J and **+**. The row and editor logs agreed with the player. Both the Hideout and Settings reported zero tested readers, stores and caches. The Hideout scan hit its 8,192-panel limit and filtered 311 generic results. It found no binding methods in the sampled panels.
 
 Settings saw no matching HUD reply at its single deadline. The [diagnostic audit](diagnostic-audit.md) explains how a missing reply can have several causes. The [J46 check](binding-research.md#what-j46-measures) separates delivery from lookup and examines the live native popup. The [previous build](../archive/add-more-keybinds-jump-discovery.vpk?raw=true) remains available for comparison.
+
+## Windows test after PR #48
+
+The player installed the guarded build from [PR #48](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/48) and entered the Hideout on client 6913, build 10973, revision 11337474. F7 showed the J48 prefix. The [package digest](../tests/build-digests.json) identifies the repository file. The Windows copy was identified by the report and log, without a separate hash check.
+
+The row showed Space and J. Opening **Bind Hotkey** through Space and then J selected the corresponding native field each time. Slots 3 and 4 stayed blank. **Cancel** left the row unchanged.
+
+Settings received the live HUD reply and both popup results. All five checks ran twice and passed their self-tests. The tested targets exposed zero lookup jobs, file readers, stores or caches and reported no inspection errors. The optional Keybind Map controls were absent from these samples. The [earlier visible map](#windows-test-after-pr-12) missed I and L. Whether a loaded map exposes a distinct programmatic source remains unknown. The 95-byte Steam save and local write messages establish neither the contents nor access from the mod.
+
+This completed the [read-only comparison](binding-research.md#one-windows-check) introduced in J46. No separate J46 Windows result is recorded. The current evidence rules out a missing reply as the reason for this run's blank fields. It leaves the cause of the earlier J45 timeout unresolved. No key was saved or removed. Stop repeating these scans unless a new source can [distinguish different assignments](binding-research.md#what-would-justify-automatic-import).
 
 ## What remains open
 

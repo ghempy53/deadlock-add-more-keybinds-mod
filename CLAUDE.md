@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Add More Keybinds is a Deadlock (Valve, Source 2) Panorama UI mod that ships as one VPK. It gives **Jump / mantle** four key slots in **Settings → Keybinds**. Slots 1–2 are Deadlock's native bindings. Slots 3–4 are console binds written as `bind "<key>" "+in_mantle"`. After a restart, previous Windows tests showed blank extra fields even when the console binds worked. J46 has no recorded Windows result yet. J48 carries the same diagnostic forward with additional checks before saving. See [the current test](docs/binding-research.md#one-windows-check), [the review follow-up](docs/review.md#follow-up-after-the-review) and [the evidence](docs/diagnostic-audit.md).
+Add More Keybinds is a Deadlock (Valve, Source 2) Panorama UI mod that ships as one VPK. It gives **Jump / mantle** four key slots in **Settings → Keybinds**. Slots 1–2 are Deadlock's native bindings. Slots 3–4 are console binds written as `bind "<key>" "+in_mantle"`. After a restart, previous Windows tests showed blank extra fields even when the console binds worked. The [J48 Windows test](docs/history.md#windows-test-after-pr-48) completed the J46 diagnostic without finding a reader. J46 has no separate live result. J48 save safeguards remain unverified in game. Start with [the current scope](docs/README.md), [the review follow-up](docs/review.md#follow-up-after-the-review) and [the evidence](docs/diagnostic-audit.md).
 
 ## Layout
 
@@ -52,10 +52,10 @@ Do not break these without calling it out in the PR.
 - Never let an uncertain, missing or stale read clear or overwrite a key. Confirm stays disabled for extra-slot edits while a detected preview is shown.
 - Slots 1–2 belong to Deadlock. Save them only through the game's `CitadelConfirmKeyBind`.
 - `REV`, every pinned digest and the cached `build/reference/` files change together, after reviewing the new client. Never relax a hash or marker check to make a build pass.
-- Never load scripts from the engine console or startup layouts. PR #8 crashed on launch.
+- Keep scripts out of the engine console and startup layouts. [PR #8](docs/history.md#windows-test-after-pr-8) crashed on launch. The hotfix removed several changes together, so the cause remains unisolated.
 - Keep exactly one VPK at the root. A new test build means:
   - move the old VPK into `archive/` with a row and rebuild flag in `archive/README.md`
-  - update `DEST`, `docs/download.md`, `docs/build.md` and the Windows check in `docs/binding-research.md`
+  - update `DEST`, `docs/download.md`, `docs/build.md` and the Windows check in `docs/binding-research.md` only when there is a new hypothesis to test
 - Each new experiment takes the next J-number in log prefixes (`[Jump] J48 …`) and private names (`amk48_…`). Never reuse an older prefix.
 - No player files, raw F7 logs or player identifiers in commits.
 
