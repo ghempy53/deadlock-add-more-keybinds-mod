@@ -1,6 +1,6 @@
 # Four keys for Jump
 
-[Latest Windows result](#windows-test-after-pr-52) · [Current scope and open questions](README.md)
+[Latest Windows result](#j50-windows-save-in-the-hideout) · [Current scope and open questions](README.md)
 
 Earlier “next check” notes describe the investigation at that point. The results below cover one setup. Screenshots document what the player saw and may include other mods.
 
@@ -327,7 +327,37 @@ All 12 hovers had matching targets and glyphs with two stable readings each. J s
 
 ## J50 on Mac
 
-The [next observer](keybind-map.md#live-experiment) checks visibility per key and separates tooltip timing from command evidence. It also tests the populated popup, map view and keyboard directly for read-only command lookups. These checks supply no editor data. J50 has no Windows result yet.
+The [next observer](keybind-map.md#live-experiment) checks visibility per key and separates tooltip timing from command evidence. It also tests the populated popup, map view and keyboard directly for read-only command lookups. These checks supply no editor data.
+
+## Windows test after PR #53
+
+**Setup.** The merged J50 download matched the local package. F7 identified J50 on build 10973, revision 11337474, server version 6913. The Windows file was not hashed. The Base Settings screenshot confirmed Space and J for Jump / mantle and D alone for Move right.
+
+**Observed.** The live map had 105 stable keys. One panel failed the visible path check, leaving 38 usable names and all three controls located. Space → I → D → L → J → D yielded six matching targets and glyphs, two stable observations per hover and six release samples. Space and J showed Jump. D showed Move right twice with unchanged evidence. I and L showed the empty caption, zero command rows and no bound flag before, during or after hover. The generic hidden label was a modifier combiner. All identities came from legends. Only J passed the tooltip freshness check. The last lines show the map hiding and the observation resetting. Final cleanup was not captured.
+
+**Limits.** Neither named method appeared on the live popup, view or keyboard, including on the matched J sample. None of the three declared XML fields returned the expected value. The numeric probes found no accepted nonzero IDs even for native controls. There is no calibrated numeric comparison or verified free key. Earlier gameplay and saved-profile evidence remains separate.
+
+**Offline replay.** A brief intervening tooltip before each hover except J reproduced the five timing warnings and the failed primary and Move right checks. Removing those intervening tooltips passed all three controls. Both simulations with no supplied host methods yielded the same missing-reader result. The actual pointer path is unknown.
+
+Stop the J50 protocol here. Retire the two tested method names on these hosts for this setup. Further work needs a source that can distinguish console assignments independently of these display labels.
+
+## J50 manual save simulation
+
+A temporary replay used the editor and HUD scripts from the merged VPK at `191973ae44` in the [live editor fixture](../tests/live_editor.test.js). The model started with Space and J, empty extra fields and no command reader. With two fresh letters entered through **+**, Space or J, it sent no commands before Confirm. Confirm sent one `+in_mantle` bind per letter, with no unbind or native save. Both labels returned after reopening Settings in the same session. Filling slots 3 and 4 separately through **+** also sent each request once.
+
+The four additional cases passed alongside 49 packaged replay cases and 13 [guarded save tests](../tests/guarded_save.test.js). Only the real game can establish whether the new bindings work after a restart. The [earlier Windows save](#windows-test-after-pr-23) used I and L, which already worked.
+
+## J50 Windows save in the Hideout
+
+Before the edit, console queries for O and U returned empty results and the player observed no action from either key. The first restart happened before assignment. After the player assigned O to slot 3 and U to slot 4 through the UI, the Base Settings screenshot showed Space, J, O and U in order on Jump / mantle. The player confirmed that both new keys made the hero jump in the Hideout. This establishes a fresh save for that session. The player subsequently reported losing O and U after a full restart. We still need to distinguish a missing engine assignment from an input conflict and a blank UI label.
+
+In the J50 save session, both earlier Steam saves reported 95 bytes. Just before the edit the editor saw only Space and J. It opened at slot 3 and Deadlock interpreted the two requests as scancodes 18 and 24 for `+in_mantle`. The next two Steam saves reported 135 bytes with local slot 0 and last-clouded writes. On reopening, the editor reported O and U in its session cache, while both native prompts still showed only Space and J. The player opened slots 3 and 4 again. The capture ends before shutdown.
+
+A synthetic tab-indented VCFG with LF endings, `config.bindings` and an empty `analogbindings` block grew from 95 to 135 bytes when two more one-letter Jump entries were added. That is consistent with the reported sizes. The file contents and the version selected at launch remain unknown. The [vanilla baseline](vanilla-hideout.md#what-still-needs-attention) also captured two saves during startup.
+
+## J51 on Mac
+
+Replaying the [packaged editor](../tests/persistence.test.js) exercises the **+** route and both original keys. The [new check](binding-research.md#one-windows-check) asks the engine for the live Jump list after extra commands, after Settings closes and in the Hideout. Each answer stays in F7. The game still owns saving and loading. No J51 Windows result yet.
 
 ## What remains open
 

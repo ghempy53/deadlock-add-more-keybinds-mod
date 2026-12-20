@@ -61,6 +61,8 @@ A Mac replay with one hidden auxiliary key reproduced the failure. Making that k
 
 ## J50 comparison
 
+[Windows result](history.md#windows-test-after-pr-53) — the host checks reported no reader at baseline and on all six hovers, with unchanged results on release. Only J passed tooltip timing. The numeric and static attribute controls did not establish a usable source. Keep those findings distinct from an engine lookup returning an empty value.
+
 J48 never reached the populated map. J49 tried named lookups on generated keys and tooltip descendants only. A synthetic reader on the live view received zero calls in the J49 replay. The [J50 observer](../src/live_map.js) checks the popup, view and keyboard directly. It assesses each sampled key's visibility, separates hidden captions from visible rows and checks tooltip freshness.
 
 Keep the controls independent. Known `bind` and `action` attributes test access to static fields. The two Jump keys and Move right test the visible map. Default arrow commands and an invented key test each optional command reader. Remapped arrows can prevent calibration. A matching legend alone cannot prove physical position. An empty tooltip cannot authorize an edit. Follow the [outcome guide](keybind-map.md#decisions-after-the-session) before ruling out a source.

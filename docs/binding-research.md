@@ -21,7 +21,29 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 ## One Windows check
 
-**J50 is a read-only experiment.** [J49 on Windows](history.md#windows-test-after-pr-52) left calibration unresolved. [J50](keybind-map.md#live-experiment) tests the open map, including numeric attributes and possible readers on the popup, view and keyboard. Stop if the game, Settings or the map behaves unexpectedly.
+**Preserve the current evidence first.** If the game is still open after losing keys, follow the [read-only comparison](persistence-files.md) before another exit. Do not reassign those keys.
+
+1. Once that evidence is safe, [install J51](download.md) from main after merge. Enter the Hideout and wait five seconds without opening Settings.
+2. Check F7 for `AMK51_HIDEOUT_BEGIN` through `AMK51_HIDEOUT_END`. Note only the player number and keys assigned to exactly `+in_mantle`. Omit unrelated commands. Close F7 and check Jump on the original key and each reported missing key.
+3. **Stop here.** Report the keys that jumped and the keys the engine listed. If the markers or a known positive control are missing, report that gap. Do not infer that any key is free.
+
+### Interpreting later saves
+
+Only after the first check, if another fresh save is needed, use two independently confirmed unused keys. Leave existing assignments intact. Within five minutes of entering the Hideout, confirm the two extras together, wait one second in Settings and then exit Settings. Test both keys individually. Compare the [saved files](persistence-files.md) before quitting, after exit and after a full relaunch. Stop on a conflict or unexpected change.
+
+| F7 marker pair | What it samples |
+| --- | --- |
+| `AMK51_SAVE` | The editor has dispatched at least one extra command. A partial batch can also produce this block. Check for `save=interrupted`. |
+| `AMK51_CLOSED` | The Hideout observed the same Settings panel become inactive or disappear. Multiple saves in one visit share one exit. Closing just Bind Hotkey does not qualify. |
+| `AMK51_HIDEOUT` | The HUD became active in the Hideout. A return from a match can trigger this too. Only a full relaunch tests persistence. |
+
+Each pair ends in `_BEGIN` and `_END`. The [query](../src/persistence.js) uses [the engine command][find-command] between two fixed markers. [J29](history.md#windows-test-after-pr-29) showed that a person can read the response in F7 even when Panorama receives no text. J51 never captures, interprets or imports a reply. An empty block, `incomplete` marker, expired watcher or missing block is inconclusive. Confirm a suspected omission with a direct read-only per-key lookup before attributing it to a failed load. The UI can remember a key in the current session even if the engine rejected it.
+
+## Completed J50 check
+
+**[J50 was completed on Windows](history.md#windows-test-after-pr-53).** Keep this protocol for reference. No repeat is needed.
+
+[J49 on Windows](history.md#windows-test-after-pr-52) left calibration unresolved. [J50](keybind-map.md#live-experiment) tests the open map, including numeric attributes and possible readers on the popup, view and keyboard. Stop if the game, Settings or the map behaves unexpectedly.
 
 1. After merging, [install one copy](download.md) of `add-more-keybinds-jump-map-controls.vpk` from main in the existing Jump slot with Deadlock closed. Keep the previous copy outside the game folders.
 2. In **Base Settings → Keybinds → Movement**, confirm Jump still lists Space and J, and Move right lists D. If they differ, stop. Open **View Keybind Map** and rest on the title for four seconds.

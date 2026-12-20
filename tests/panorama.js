@@ -381,7 +381,8 @@ function hideout(hudScript, root, globals, messages) {
     let clock = 0;
     vm.runInNewContext(hudScript, {...globals, $: {
         GetContextPanel: () => context, Msg: line => messages.push(line),
-        Schedule: (s, fn) => queue.push({at: s + clock, fn})
+        Schedule: (s, fn) => queue.push({at: s + clock, fn}),
+        ...globals.$
     }});
     return {hud, tick(seconds) {
         const end = clock + seconds;

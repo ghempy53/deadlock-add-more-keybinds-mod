@@ -1,10 +1,12 @@
 # Add More Keybinds development
 
-**J50 is a private map experiment for client 6913.** Only Jump / mantle has four slots. Other keybind rows share the hover styling. [Install and rollback](download.md) · [Editor controls](usage.md)
+**J51 tests whether newly assigned Jump keys survive a restart.** Only Jump / mantle has four slots. Other keybind rows share the hover styling. [Install and rollback](download.md) · [Editor controls](usage.md)
 
 ## Resume here
 
-In [both J49 runs](history.md#windows-test-after-pr-52), calibration failed before the first hover. The map showed no command for I or L despite earlier evidence for Jump. **Leave both keys protected.** The [J50 check](binding-research.md#one-windows-check) tests whether the populated map itself can answer command queries or exposes numeric action IDs. [Read the controls separately](keybind-map.md#reading-f7). J50 has no Windows result yet. Keep the J48 broad scan retired.
+**[O and U worked in the Hideout after Confirm](history.md#j50-windows-save-in-the-hideout). The player reported losing them on restart.** Preserve the current state before further edits. Check gameplay, live console assignments and [saved copies](persistence-files.md) independently. The [J51 check](binding-research.md#one-windows-check) places the same read-only query at three points. Keep Space, J, I and L untouched.
+
+The [J50 Windows run](history.md#windows-test-after-pr-53) finished the map investigation. Skip further hover tests. A blank slot can hide a working console bind. The README warns players, and the editor can flag known conflicts. A general in-game warning remains a proposal.
 
 | Question | Where to start |
 | --- | --- |
@@ -17,6 +19,6 @@ In [both J49 runs](history.md#windows-test-after-pr-52), calibration failed befo
 
 ## What remains unverified
 
-J50 retains the J48 save path. It checks known owners again and waits for a changed native pair before requesting extra edits. [Simulations](../tests/guarded_save.test.js) cover failures and partial changes. On Windows, persistence of a **newly assigned** key and the mixed save still need independent evidence. Reusing a key that worked before the test cannot show that the edit took effect. Keep gameplay, labels on reopen and labels after restart separate.
+J51 retains the guarded save path from J50. It checks known owners again and waits for a changed native pair before requesting extra edits. [Simulations](../tests/guarded_save.test.js) cover failures and partial changes. On Windows, persistence of a **newly assigned** key and the mixed save still need independent evidence. Reusing a key that worked before the test cannot show that the edit took effect. Keep gameplay, labels on reopen and labels after restart separate.
 
 When a new result arrives, add the version, starting state, action, outcome and remaining uncertainty to [history](history.md). Refresh the summary above and the affected player instructions. Keep player files and raw logs private. For a package change, check the root download, rollback and [snapshot](build.md#rebuild-and-review-a-change) together.

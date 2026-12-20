@@ -44,6 +44,9 @@
         function live(keys) {
             return jumpReader.owners(keys, ownerTargets(row), true);
         }
+// @persistence
+        var dispatched = false;
+// @endpersistence
         function issue(key, add) {
             if (!valid() || !matches(pair) || !unchanged()) return false;
             checkSavedOwners([key], owners, row);
@@ -64,6 +67,9 @@
             // command. Prefer a live reread. Without a reader the session can
             // only track requests that were issued without throwing.
             $.DispatchEvent("CitadelConCommand", add ? 'bind "' + key + '" "+in_mantle"' : 'unbind "' + key + '"');
+// @persistence
+            dispatched = true;
+// @endpersistence
             var after = live([key])[key];
             if (!Object.keys(prior).length && !after) return true;
             return add ? after === "jump" : after === "absent" && before === "jump";
@@ -86,6 +92,20 @@
             } catch (_) {
                 return false;
             } finally {
+// @persistence
+                // A partial batch also needs an observation. Never retry a write.
+                if (dispatched) {
+                    jumpCheckpoint("SAVE");
+                    try {
+                        if (visibleAtStart && settings.IsValid() && root.IsValid() &&
+                            root.GetAttributeString("amk51_live", "") === "1") {
+                            var batch = String(Number(root.GetAttributeString("amk51_batch", "0")) + 1);
+                            settings.SetAttributeString("amk51_batch", batch);
+                            root.SetAttributeString("amk51_batch", batch);
+                        }
+                    } catch (_) { $.Msg("[Jump] J51 incomplete=CLOSED"); }
+                }
+// @endpersistence
                 if (!complete) uiLog("save=interrupted");
                 var values = complete ? desired : compact(progress);
                 if (valid() && matches(pair) && (complete || values.join("|") !== initial.join("|"))) {
