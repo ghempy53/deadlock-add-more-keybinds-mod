@@ -1,27 +1,35 @@
-# J53 · Confirmed Jump labels
+# J54 · Confirmed Jump labels over HTTPS
 
 ## First Windows check
 
-After merge, [install one copy from main](download.md). From the Hideout open **Base Settings → Keybinds → Movement** and leave it open for ten seconds. In **F7** report just the line beginning `[Jump] J53 local=`, or say it was missing. **Stop without editing any keys.** If the game fails to launch, restore the previous VPK and stop.
+1. After merge, [install one copy from main](download.md). Keep the previous VPK outside the game folders for rollback.
+2. From the Hideout open **Base Settings → Keybinds → Movement**. Leave Settings open for 15 seconds.
+3. In **F7** report just the line beginning `[Jump] J54 https=`, or say it was missing. **Stop without editing any keys.** If the game fails to launch, restore the previous VPK and stop.
 
-The positive result on a fresh profile is `[Jump] J53 local=EMPTY account=READY`. This would establish that Settings could read a new local record namespace. It says nothing about free inputs. An unavailable account is a separate problem from a blank page. No prior extra assignments have been imported. No console commands, synthetic test writes, or restart are needed for this check.
+Expect `[Jump] J54 https=EMPTY account=READY` on the first visit. That would confirm the page could read browser storage and found no record for this account and action. It says nothing about free inputs. Older assignments have no recorded slot order and will not be imported. No console commands, synthetic test writes or restart are needed.
 
-| Local status | Interpretation |
+| HTTPS status | Interpretation |
 | --- | --- |
-| EMPTY, FOUND, CLEARED | The page read an absent record, a valid pair or an explicit clear. Check unexpected records before editing. |
-| READY with account=UNAVAILABLE | Page script and storage API present, no usable account. No record read or write. |
+| EMPTY, FOUND, CLEARED | The page read an absent record, a valid pair or an explicit clear. Investigate unexpected records before editing. |
+| SKIPPED with account=UNAVAILABLE | No usable local identity. Settings skipped the page request. |
 | BLANK, TIMEOUT, PAGE_ONLY | Blank navigation, no response, or no usable handshake. None proves the store is empty. |
 | INVALID, DENIED, STALE, MISMATCH | Incompatible input, inaccessible storage, conflicting revision, or failed readback. Preserve the session and investigate before editing. |
-| PANEL_FAILED, LOST, RELOADED, SEND_FAILED, NO_REPLY, BAD_REPLY | Browser or transport failure. No permission to infer ownership or resend gameplay commands. |
+| PANEL_FAILED, LOST, RELOADED, SEND_FAILED, NO_REPLY, BAD_REPLY | Browser or transport failure. Never infer ownership or replay gameplay commands from this result. |
 | SAVED | Exact readback of a completed Confirm. Unexpected during the initial read-only test. |
 
-## Why local first
+## Why HTTPS
 
-[J52 on Windows](history.md#j52-on-windows) established restart durability for two sample numbers on HTTPS. Its `s2r://` test stopped at a blank navigation. J53 tries the hostless file URL `file:///panorama/amk-v1.html` for the [packaged page](../src/amk-v1.html). There is no loose file, disk installation step or network fallback. The [pinned news layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_news_post.xml#L9) uses CitadelHTMLPanel. Its presence does not establish that a browser can resolve a VPK entry through a file URL.
+[J52 on Windows](history.md#j52-on-windows) established restart durability for two sample numbers over HTTPS. Its `s2r://` navigation was blank. [J53](history.md#j53-on-windows) tried the packaged page at `file:///panorama/amk-v1.html` and again received no usable reply. The [pinned news layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_news_post.xml#L9) uses CitadelHTMLPanel. Its presence alone cannot establish support for VPK file URLs.
 
-On Mac, an offline Chrome profile loaded the extracted HTML, saved an ordered keyboard/mouse pair, read it after closing and relaunching Chrome, replaced it with a wheel assignment, cleared it and read back the clear on a third launch. [Browser behavior for file URLs can vary](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage). Only Windows can establish the in-game result.
+J54 requests the same [reviewed page](../src/amk-v1.html) directly over HTTPS. It skips the two failed local routes and leaves the [synthetic J52 page](../src/amk-j52.html) unchanged. Both the account lookup and the new page protocol need verification together in Deadlock.
 
-If the local route fails, the maintainer approved a separate static page at the repository's `amk-v1.html` GitHub Pages path. J53 does not load that endpoint. Keep the synthetic [J52 page](../src/amk-j52.html) unchanged. Check deployed bytes before switching transport. A hosted version would expose normal page-request metadata to GitHub. The [fragment](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment) stays in the browser. Any code served on the same origin could access that origin's storage. Treat the host and the current deployment as trusted dependencies.
+## Storage and privacy
+
+Settings uses [one static page](https://ghempy53.github.io/deadlock-add-more-keybinds-mod/amk-v1.html) only when the local account is available. GitHub receives normal request metadata, including the IP address. The game sends its requests, including the derived account code and any confirmed keys, through [URL fragments](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment) that stay in the browser. The page replies through the document title. The script makes no additional network requests and receives no raw Steam ID. The editor can still work in the current session if the page fails.
+
+[Browser storage](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage) belongs to the origin. Other scripts served from `ghempy53.github.io` can access that storage in the same browser profile. Treat the host and the deployed code as trusted dependencies. Label records can outlive the VPK and do not sync to other computers.
+
+The reviewed `gh-pages` commit is `c21044a198c2b4899c3701805ca11bcea94a2a72`. Both the J54 and J52 URLs returned HTTP 200 without redirects and matched the reviewed source bytes. The J54 page SHA-256 is `2d509dc024453ee5c33e0e82680756e5a3c9e720efb464e6d807b5f0b5f2dfda`. This check describes the tested deployment. The VPK cannot pin future responses.
 
 ## State and safety
 

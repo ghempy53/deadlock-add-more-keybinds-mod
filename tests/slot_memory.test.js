@@ -1,17 +1,36 @@
 // Run the assembled Settings and Bind Hotkey contexts against the real
 // page script. Only fake browser storage survives a simulated process exit.
-// Delivery, local account exposure and file: access are Windows assumptions.
+// Delivery, local account exposure and in-game navigation remain Windows assumptions.
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const {execFileSync} = require("node:child_process");
 const {ui, Panel} = require("./panorama");
-const {page, storage, local} = require("./slot_page");
+const {page, storage, local, url: hosted} = require("./slot_page");
 
-const editor = execFileSync("python3", ["-B", "-c",
-    "import build,sys;sys.stdout.buffer.write(build.script_source(live=True))"
-], {cwd: __dirname + "/../tools", encoding: "utf8"});
+function fixture(revision, endpoint, live) {
+    const editor = execFileSync("python3", ["-B", "-c",
+        "import build,sys;sys.stdout.buffer.write(build.script_source(live=" + live + "))"
+    ], {cwd: __dirname + "/../tools", encoding: "utf8"});
+    const launch = (disk, options) => start(editor, endpoint, disk, options);
+    function populated() {
+        const u = launch();
+        add(u);
+        u.tick(1);
+        assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
+        return u.disk;
+    }
+    const source = endpoint === hosted ? "https" : "local";
+    const status = result => "[Jump] J" + revision + " " + source + "=" + result + " account=READY";
+    return {revision, endpoint, launch, populated, status, trusted: "amk" + revision + "_trusted"};
+}
 
-function launch(disk = storage(), options = {}) {
+const rollback = fixture(53, local, 53);
+const current = fixture(54, hosted, "True");
+function both(name, run) {
+    for (const build of [rollback, current]) test("J" + build.revision + " " + name, () => run(build));
+}
+
+function start(editor, endpoint, disk = storage(), options = {}) {
     const frames = [], urls = [], held = [];
     let anchor;
     const browser = {
@@ -19,12 +38,12 @@ function launch(disk = storage(), options = {}) {
         CreatePanel(type, parent, id) {
             const frame = new Panel(id, parent);
             if (type !== "CitadelHTMLPanel") return frame;
-            const document = page(disk, {initial: local, denied: options.denied});
+            const document = page(disk, {initial: endpoint, denied: options.denied});
             frames.push(frame);
             frame.SetURL = url => {
                 urls.push(url);
                 if (options.blank) return frame.HTMLURLChanged(frame, "about:blank");
-                const title = url === local ? document.document.title : document.send(url);
+                const title = url === endpoint ? document.document.title : document.send(url);
                 const reply = value => frame.HTMLTitle(frame, value || title);
                 if (options.hold && title.includes(":" + options.hold + ":")) held.push({reply, title});
                 else reply();
@@ -70,23 +89,15 @@ function add(u, first = "v", second = "b") {
     if (second) { d.select(4); d.type(second); }
     d.click("AMKConfirm");
 }
-function populated() {
-    const u = launch();
-    add(u);
-    u.tick(1);
-    assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
-    return u.disk;
-}
-
-test("J53 starts locally with a passive read, no migration, and no writes before Confirm", () => {
+both("starts with a passive read, no migration, and no writes before Confirm", ({launch, status, endpoint}) => {
     const u = launch();
     assert.equal(u.frames.length, 1);
     assert.equal(u.frames[0].acceptsFocus, false);
     assert.equal(u.frames[0].hittest, false);
-    assert.equal(u.urls[0], local);
-    assert.match(u.urls[1].slice(local.length), /^#AMK1:[0-9a-f]{16}:\d{8}:[0-9a-f]{32}:mantle:R$/);
+    assert.equal(u.urls[0], endpoint);
+    assert.match(u.urls[1].slice(endpoint.length), /^#AMK1:[0-9a-f]{16}:\d{8}:[0-9a-f]{32}:mantle:R$/);
     assert.deepEqual(labels(u), ["", ""]);
-    assert.ok(u.messages.includes("[Jump] J53 local=EMPTY account=READY"));
+    assert.ok(u.messages.includes(status("EMPTY")));
     const d = u.clickPlus();
     assert.equal(d.find("AMKSlotNotice").hittest, false);
     d.type("v");
@@ -100,18 +111,18 @@ test("J53 starts locally with a passive read, no migration, and no writes before
     u.tick(1);
     assert.deepEqual(u.commands, ['bind "v" "+in_mantle"', 'bind "b" "+in_mantle"']);
     assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
-    assert.ok(u.urls.every(url => url === local || url.startsWith(local + "#AMK1:")));
-    assert.ok(u.messages.includes("[Jump] J53 local=SAVED account=READY"));
+    assert.ok(u.urls.every(url => url === endpoint || url.startsWith(endpoint + "#AMK1:")));
+    assert.ok(u.messages.includes(status("SAVED")));
     reopen(u);
     assert.deepEqual(labels(u), ["V", "B"]);
     assert.equal(u.frames.length, 1);
 });
 
-test("J53 restores ordered labels to both native buttons and both extra caps without claiming ownership", () => {
+both("restores ordered labels to both native buttons and both extra caps without claiming ownership", ({launch, populated, trusted}) => {
     const u = launch(populated());
     assert.deepEqual(labels(u), ["V", "B"]);
     assert.equal(attr(u, "amk_jump_keys"), "");
-    assert.equal(attr(u, "amk53_trusted"), "");
+    assert.equal(attr(u, trusted), "");
     for (const button of [u.primary, u.secondary]) {
         const d = button.handlers.onactivate();
         assert.deepEqual([d.face(3), d.face(4)], ["V", "B"]);
@@ -128,7 +139,7 @@ test("J53 restores ordered labels to both native buttons and both extra caps wit
     assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
 });
 
-test("J53 reorders untrusted labels, replaces, compacts, preserves provenance, and clears", () => {
+both("reorders untrusted labels, replaces, compacts, preserves provenance, and clears", ({launch, populated, trusted}) => {
     const u = launch(populated());
     const d = extra(u, 3);
     d.type("b");
@@ -137,18 +148,18 @@ test("J53 reorders untrusted labels, replaces, compacts, preserves provenance, a
     d.click("AMKConfirm");
     u.tick(1);
     assert.deepEqual(u.commands, []);
-    assert.equal(attr(u, "amk53_trusted"), "");
+    assert.equal(attr(u, trusted), "");
     const replace = u.secondary.handlers.onactivate();
     replace.press(3, "N");
     replace.click("AMKConfirm");
     u.tick(1);
-    assert.equal(attr(u, "amk53_trusted"), "n");
+    assert.equal(attr(u, trusted), "n");
     const clear = extra(u, 3);
     clear.click("AMKClear3");
     clear.click("AMKConfirm");
     u.tick(1);
     assert.deepEqual(labels(u), ["V", ""]);
-    assert.equal(attr(u, "amk53_trusted"), "");
+    assert.equal(attr(u, trusted), "");
     const again = launch(u.disk);
     const reset = again.clickPlus();
     assert.equal(reset.face(3), "V");
@@ -160,7 +171,7 @@ test("J53 reorders untrusted labels, replaces, compacts, preserves provenance, a
     assert.deepEqual(labels(launch(u.disk)), ["", ""]);
 });
 
-test("J53 restores mouse and wheel glyphs and replaces slot four alone", () => {
+both("restores mouse and wheel glyphs and replaces slot four alone", ({launch}) => {
     const u = launch();
     const d = u.primary.handlers.onactivate();
     d.press(3, "MouseButton4");
@@ -180,7 +191,7 @@ test("J53 restores mouse and wheel glyphs and replaces slot four alone", () => {
     assert.deepEqual(writes(u.disk), ["1:1:mouse4:mwheeldown", "1:2:mouse4:mwheelup"]);
 });
 
-test("J53 account changes isolate records and dismiss old drafts without saving", () => {
+both("account changes isolate records and dismiss old drafts without saving", ({launch, populated, trusted}) => {
     for (const native of [false, true]) {
         const u = launch(populated());
         const d = native ? u.open() : extra(u, 3);
@@ -200,11 +211,11 @@ test("J53 account changes isolate records and dismiss old drafts without saving"
         u.anchor.accountid = 0;
         u.tick(3);
         assert.deepEqual(labels(u), ["", ""]);
-        assert.equal(attr(u, "amk53_trusted"), "");
+        assert.equal(attr(u, trusted), "");
     }
 });
 
-test("J53 a late read cannot disturb a draft, a new Confirm, or a closed view", () => {
+both("a late read cannot disturb a draft, a new Confirm, or a closed view", ({launch, populated, status}) => {
     for (const mode of ["cancel", "confirm", "closed"]) {
         const u = launch(populated(), {hold: "READ"});
         const d = u.clickPlus();
@@ -226,13 +237,13 @@ test("J53 a late read cannot disturb a draft, a new Confirm, or a closed view", 
         } else if (mode === "confirm") {
             assert.deepEqual(labels(u), ["X", ""]);
             assert.deepEqual(u.commands, ['bind "x" "+in_mantle"']);
-            assert.ok(u.messages.includes("[Jump] J53 local=STALE account=READY"));
+            assert.ok(u.messages.includes(status("STALE")));
         } else assert.deepEqual(labels(u), ["", ""]);
         assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
     }
 });
 
-test("J53 immediate opening and closing cannot drop a completed Confirm", () => {
+both("immediate opening and closing cannot drop a completed Confirm", ({launch}) => {
     for (const wait of [0, 3]) {
         const u = launch(storage(), {wait});
         if (wait) reopen(u);
@@ -243,7 +254,7 @@ test("J53 immediate opening and closing cannot drop a completed Confirm", () => 
     }
 });
 
-test("J53 serializes rapid edits and recovers the prior write after a missed ACK", () => {
+both("serializes rapid edits and recovers the prior write after a missed ACK", ({launch}) => {
     for (const lost of [false, true]) {
         const u = launch(storage(), {hold: "ACK"});
         add(u);
@@ -266,7 +277,7 @@ test("J53 serializes rapid edits and recovers the prior write after a missed ACK
     }
 });
 
-test("J53 fails closed on bad records, unavailable accounts, missing pages and invalid readback", () => {
+both("fails closed on bad records, unavailable accounts, missing pages and invalid readback", ({launch, status, endpoint}) => {
     for (const mode of ["account", "blank", "denied", "invalid", "schema", "badReply"]) {
         const disk = storage();
         const opts = {account: mode === "account" ? "local" : 42, blank: mode === "blank",
@@ -275,17 +286,17 @@ test("J53 fails closed on bad records, unavailable accounts, missing pages and i
             disk.getItem = () => mode === "invalid" ? "1:1:v:v" : "2:1:v:b";
         const u = launch(disk, opts);
         if (mode === "badReply") u.held[0].reply(u.held[0].title.replace("0:-:-", "0:v:b"));
-        u.tick(8);
+        u.tick(12);
         assert.deepEqual(labels(u), ["", ""]);
         add(u);
         u.tick(2);
         assert.deepEqual(labels(u), ["V", "B"]);
         assert.equal(u.commands.length, 2);
-        assert.equal(u.frames.length, 1);
+        assert.equal(u.frames.length, mode === "account" && endpoint === hosted ? 0 : 1);
         assert.deepEqual(writes(disk), []);
         if (mode === "account") assert.equal(disk.calls.length, 0);
         if (mode === "blank") {
-            assert.ok(u.messages.includes("[Jump] J53 local=BLANK account=READY"));
+            assert.ok(u.messages.includes(status("BLANK")));
             opts.blank = false;
             reopen(u);
             assert.deepEqual(writes(disk), ["1:1:v:b"]);
@@ -293,7 +304,7 @@ test("J53 fails closed on bad records, unavailable accounts, missing pages and i
     }
 });
 
-test("J53 does not publish an interrupted batch or a known foreign owner", () => {
+both("does not publish an interrupted batch or a known foreign owner", ({launch, populated}) => {
     const calls = [];
     const u = launch(storage(), {$: {DispatchEvent(event, command) {
         if (event !== "CitadelConCommand") return;
@@ -315,7 +326,7 @@ test("J53 does not publish an interrupted batch or a known foreign owner", () =>
     assert.deepEqual(writes(v.disk), ["1:1:v:b"]);
 });
 
-test("J53 mixed saves require native acknowledgement before publishing extras", () => {
+both("mixed saves require native acknowledgement before publishing extras", ({launch, populated}) => {
     for (const accepted of [false, true]) {
         const u = launch(populated());
         const d = u.open();
@@ -332,7 +343,7 @@ test("J53 mixed saves require native acknowledgement before publishing extras", 
     }
 });
 
-test("J53 a late read cannot interrupt mixed Confirm while the native pair settles", () => {
+both("a late read cannot interrupt mixed Confirm while the native pair settles", ({launch, populated}) => {
     const u = launch(populated(), {hold: "READ"});
     const d = u.open();
     d.setSecondary("N");
@@ -353,7 +364,7 @@ test("J53 a late read cannot interrupt mixed Confirm while the native pair settl
     assert.deepEqual(writes(u.disk), ["1:1:v:b", "1:2:x:t"]);
 });
 
-test("J53 native-only controls survive disagreement between popup and Settings contexts", () => {
+both("native-only controls survive disagreement between popup and Settings contexts", ({launch, populated}) => {
     const Game = {GetLocalPlayerInfo: () => ({account_id: 42})};
     const u = launch(populated(), {account: "local", Game});
     assert.deepEqual(labels(u), ["V", "B"]);
@@ -364,5 +375,82 @@ test("J53 native-only controls survive disagreement between popup and Settings c
     d.click("ConfirmBinding");
     assert.equal(u.nativeSaves.length, 1);
     assert.deepEqual(u.commands, []);
+    assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
+});
+
+test("J54 sends only the fixed address before the fragment and logs only storage status", () => {
+    const u = current.launch(storage(), {account: 123456789});
+    add(u);
+    u.tick(1);
+    assert.equal(u.urls.length, 3);
+    for (const address of u.urls)
+        assert.equal(address.split("#")[0], "https://ghempy53.github.io/deadlock-add-more-keybinds-mod/amk-v1.html");
+    const read = /^#AMK1:([a-f0-9]{16}):(\d{8}):([a-f0-9]{32}):mantle:R$/.exec(u.urls[1].slice(hosted.length));
+    const write = /^#AMK1:([a-f0-9]{16}):(\d{8}):([a-f0-9]{32}):mantle:W:0:v:b$/.exec(u.urls[2].slice(hosted.length));
+    assert.ok(read && write);
+    assert.equal(read[1], write[1]);
+    assert.notEqual(read[2], write[2]);
+    assert.equal(read[3], write[3]);
+    assert.deepEqual(u.messages.filter(line => line.includes("[Jump] J54 https=")),
+        [current.status("EMPTY"), current.status("SAVED")]);
+    for (const value of [read[1], read[3], hosted, "123456789"])
+        assert.equal(u.messages.some(line => line.includes(value)), false);
+});
+
+test("J54 waits for a stable account before requesting the page and makes no guest record", () => {
+    const u = current.launch(storage(), {account: "local", wait: 1.75});
+    const skip = "[Jump] J54 https=SKIPPED account=UNAVAILABLE";
+    assert.equal(u.messages.includes(skip), false);
+    u.tick(0.25);
+    assert.ok(u.messages.includes(skip));
+    u.tick(20);
+    assert.equal(u.messages.filter(line => line === skip).length, 1);
+    assert.deepEqual(u.urls, []);
+    u.anchor.accountid = 42;
+    u.tick(0.25);
+    u.anchor.accountid = 43;
+    u.tick(0.25);
+    assert.deepEqual(u.urls, []);
+    u.tick(0.25);
+    assert.equal(u.urls[0], hosted);
+    assert.ok(u.messages.includes(current.status("EMPTY")));
+    assert.deepEqual(writes(u.disk), []);
+});
+
+test("J54 rejects a delayed page handshake after account loss, closure or the 12-second deadline", () => {
+    for (const mode of ["lost", "closed", "expired", "delayed"]) {
+        const u = current.launch(storage(), {hold: "ready", wait: 0.5});
+        assert.deepEqual(u.urls, [hosted]);
+        assert.equal(u.held.length, 1);
+        if (mode === "lost") u.anchor.accountid = 0;
+        if (mode === "closed") u.settings.RemoveClass("SettingsPopupVisible");
+        u.tick(11.75);
+        assert.equal(u.messages.includes(current.status("TIMEOUT")), false);
+        if (mode === "expired") {
+            u.tick(0.25);
+            assert.ok(u.messages.includes(current.status("TIMEOUT")));
+        }
+        u.held[0].reply();
+        u.held[0].reply();
+        u.tick(1);
+        assert.equal(u.urls.length, mode === "delayed" ? 2 : 1);
+        assert.equal(u.disk.calls.length, mode === "delayed" ? 1 : 0);
+        assert.deepEqual(u.commands, []);
+    }
+});
+
+test("J54 abandons an unanswered read after four seconds and ignores its late response", () => {
+    const u = current.launch(current.populated(), {hold: "READ", wait: 0.5});
+    u.tick(3.75);
+    assert.equal(u.messages.includes(current.status("NO_REPLY")), false);
+    u.tick(0.25);
+    assert.ok(u.messages.includes(current.status("NO_REPLY")));
+    u.held[0].reply();
+    u.tick(1);
+    assert.deepEqual(labels(u), ["", ""]);
+    assert.deepEqual(u.commands, []);
+    u.options.hold = "";
+    reopen(u);
+    assert.deepEqual(labels(u), ["V", "B"]);
     assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
 });

@@ -4,7 +4,7 @@ The [last Windows run](history.md#j51-on-windows) confirmed that two extra Jump 
 
 **Leave every binding alone.** The numbers represent slots 3 and 4. They are unrelated to any keys. J52 does not bring the labels back yet.
 
-**Archived and complete.** See the [Windows result](history.md#j52-on-windows) and [current local check](confirmed-slots.md#first-windows-check). No repeat needed.
+**Archived and complete.** See the [Windows result](history.md#j52-on-windows) and [current HTTPS check](confirmed-slots.md#first-windows-check). No repeat needed.
 
 ## One Windows check
 

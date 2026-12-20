@@ -1,8 +1,10 @@
 # Add More Keybinds development
 
-**[J53 tests real slot memory locally](confirmed-slots.md).** The next Windows check is read-only. Find out whether Settings can load a hostless file URL inside the VPK and resolve the active account. Leave the existing keys unchanged. [Install and rollback](download.md) · [Editor controls](usage.md)
+**[J54 uses HTTPS for confirmed Jump labels](confirmed-slots.md).** The next [Windows check](confirmed-slots.md#first-windows-check) is read-only. Check whether the hosted page can read storage for the current account. Leave all working keys intact. [Install and rollback](download.md) · [Editor controls](usage.md)
 
 ## Resume here
+
+**[J53 reached Settings on Windows](history.md#j53-on-windows).** The editor attached and reported `local=BLANK account=READY`. The local page did not respond. Settings found a usable account identifier on this run. Account separation and stability still need Windows evidence. Skip further local page tests unless new evidence changes the approach.
 
 **[J52 passed the restart test](history.md#j52-on-windows).** The same HTTPS page returned `FOUND 3=85566,4=48558` after the first launch reported `NEW` with that pair. The sample never entered the editor. No repeat needed. Keep every binding unchanged.
 
@@ -10,7 +12,7 @@
 
 [On J50](history.md#j50-after-restart), the Jump row showed Space and J after relaunch. The usual **+** appeared on hover. On J51 the Settings watcher started and the four-field editor attached. The idle Base Settings row still showed only Space and J. The Hideout query gives no slot numbers, so it cannot tell which two console keys the player chose in the editor.
 
-The [J50 Windows run](history.md#windows-test-after-pr-53) finished the map investigation. Skip further hover tests. A blank slot can hide a working console bind. The README warns players, and the editor can flag known conflicts. J53 adds a short warning in both Jump editors. Its layout still needs Windows review.
+The [J50 Windows run](history.md#windows-test-after-pr-53) finished the map investigation. Skip further hover tests. A blank slot can hide a working console bind. The README warns players, and the editor can flag known conflicts. J53 added a short warning in both Jump editors. Its layout still needs Windows review.
 
 | Question | Where to start |
 | --- | --- |
@@ -18,12 +20,12 @@ The [J50 Windows run](history.md#windows-test-after-pr-53) finished the map inve
 | Which F7 warnings also occur without mods? | [Vanilla Hideout baseline](vanilla-hideout.md) compares startup messages and key file saves on build 10973. |
 | Where does the UI change? | [How it works](build.md#how-it-works). Original keys open the native popup. The extra **+** and extra keycaps open an editor inside Settings. Both paths keep their existing controls. |
 | Can a new save overwrite a key? | [Conflict handling](build.md#conflict-checks) and [guarded save](../src/guarded_save.js). A known conflicting owner can block edits. Without a reader, another command can remain hidden. |
-| Which files ship? | [Build and verify](build.md), [reviewed digests](../tests/build-digests.json) and [package checks](../tests/test_build.py). Check the assembled scripts and the bundled storage page. |
+| Which files ship? | [Build and verify](build.md), [reviewed digests](../tests/build-digests.json) and [package checks](../tests/test_build.py). Check the assembled scripts and compare the [deployed page](confirmed-slots.md#storage-and-privacy) with its reviewed source. |
 | How do older logs map to builds? | [Archived VPKs](../archive/README.md), [earlier build notes](archived-builds.md) and [the J46 review with follow-up](review.md#follow-up-after-the-review). A log prefix alone cannot identify a file. |
 
 ## What remains unverified
 
-The [J53 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
+The [J53 and J54 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
 
 The [guarded save](../src/guarded_save.js) waits for a changed native pair before requesting extra edits. [Simulations](../tests/guarded_save.test.js) cover failures and partial changes. Changing an original key and an extra in one confirmation remains unverified on Windows. The successful restart test covered an edit to the extras alone.
 

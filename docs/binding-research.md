@@ -21,7 +21,7 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 ## One Windows check
 
-Run the [J53 local page check](confirmed-slots.md#first-windows-check) without editing any keys. [J52 passed on HTTPS](history.md#j52-on-windows) with synthetic numbers. No more discovery scans are planned.
+Run the [J54 HTTPS check](confirmed-slots.md#first-windows-check) without editing any keys. [J52 passed on HTTPS](history.md#j52-on-windows) with synthetic numbers. [J53 found a usable account](history.md#j53-on-windows) but the local page returned no data. No more discovery scans are planned.
 
 **J51 is complete.** On the [Windows run](history.md#j51-on-windows), the Hideout query reported the four console keys and all six Jump keys worked. The Settings row still omitted O and U. The archived trace below is useful only if gameplay persistence fails in the future.
 

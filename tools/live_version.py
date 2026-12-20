@@ -33,10 +33,6 @@ def live_version(script, version):
                'function log(line) { if (line === "loaded") $.Msg("[Jump] J49 hud loaded"); }')
         change('        if (!last) start("initial", [], active, function (result) { log("initial=" + result); });\n', '')
     else:
-        if version == 53:
-            memory = "\n".join((SOURCE / name).read_text(encoding="utf-8")
-                               for name in ("slot_account.js", "slot_memory.js"))
-            change('    "use strict";', '    "use strict";\n' + indent(memory, "    "))
         if version == 52:
             # Run only in the attached Settings row. Bind Hotkey shares this script.
             probe = (SOURCE / "slot_probe.js").read_text(encoding="utf-8")
@@ -55,6 +51,10 @@ def live_version(script, version):
                log + ' (!/^(watch=ready|save=|failure=|owners=partial)/.test(line)) return;\n'
                '        $.Msg("[Jump] J49 ui " + line);\n'
                '    }')
+    if version == 54:
+        # The memory hooks first shipped in J53. Keep their state private too.
+        script = (script.replace("J53 ", "J54 ").replace("J53.", "J54.")
+                  .replace("amk53_", "amk54_").replace("AMK53Storage", "AMK54Storage"))
     # Keep panel attributes scoped to the selected experiment.
     return (script.replace("J48 ", f"J{version} ").replace("J49 ", f"J{version} ")
             .replace("amk48_", f"amk{version}_"))

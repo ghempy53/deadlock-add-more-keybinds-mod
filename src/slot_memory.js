@@ -37,15 +37,25 @@ function memoryConfirm(values) {
 }
 
 function memoryWatch(row, layer, sync, editing) {
+// @hosted
+    // The only network destination. Per-account requests stay in the
+    // fragment after the hosted page has issued a fresh challenge.
+    var url = "https://ghempy53.github.io/deadlock-add-more-keybinds-mod/amk-v1.html";
+// @original
     // Use the VPK entry path without a network host. This package never
     // navigates to a hosted page. A blank navigation is not an empty record.
     var url = "file:///panorama/amk-v1.html";
+// @endhosted
     var frame, prefix, request, ticks, failure, read, deferred;
     var sequence = 10000000, attempted = false, wasVisible = false, refresh = false;
     var candidate, samples = 0, waitEdit, waitTicks;
 
     function report(status) {
+// @hosted
+        $.Msg("[Jump] J54 https=" + status + " account=" + (memoryGet("account") ? "READY" : "UNAVAILABLE"));
+// @original
         $.Msg("[Jump] J53 local=" + status + " account=" + (memoryGet("account") ? "READY" : "UNAVAILABLE"));
+// @endhosted
     }
     function dispose() {
         var old = frame;
@@ -113,7 +123,12 @@ function memoryWatch(row, layer, sync, editing) {
     function connect() {
         attempted = true;
         failure = "TIMEOUT";
+// @hosted
+        if (!memoryGet("account") || !current()) return report("SKIPPED");
+        ticks = 48;
+// @original
         ticks = 24;
+// @endhosted
         try {
             var browser = frame = $.CreatePanel("CitadelHTMLPanel", panel, "AMK53Storage", {
                 acceptsfocus: "false", hittest: "false", hittestchildren: "false"
