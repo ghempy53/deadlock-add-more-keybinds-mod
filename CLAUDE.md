@@ -14,7 +14,7 @@ Add More Keybinds is a Deadlock (Valve, Source 2) Panorama UI mod that ships as 
 - `tests/`: `node:test` suites over a fake Panorama runtime (`tests/panorama.js`).
   - `tests/test_build.py` checks layout patches, the assembled scripts and the VPK contents without Modlock.
   - `tests/build-digests.json` pins the reviewed SHA-256 of every assembled input and every VPK.
-- `.github/workflows/checks.yml`: CI runs the three test commands below on every PR and on pushes to `main`. It does not run Modlock.
+- **No CI/CD.** The maintainer decided this repository will never use it. Don't add or propose workflows, GitHub Actions, bots or release automation. Run the test commands below locally instead.
 - `add-more-keybinds-jump-guarded.vpk`: the current test build, the only VPK at the root. `archive/` holds earlier VPKs and their rebuild flags.
 - `docs/`:
   - player docs: `download.md`, `usage.md`
@@ -54,7 +54,7 @@ cd tools && python3 -B -c "import build,sys; sys.stdout.buffer.write(build.scrip
   - `// @shared <name>` includes `src/shared/<name>.js`.
   - Malformed or unclosed markers raise.
 - `current_version()` rewrites `J46 ` to `J48 ` and `amk46_` to `amk48_` in the shipped scripts. Sources such as `native_editor.js` still say J46, so check prefixes in the assembled output, not in `src/`.
-- Any change to shipped output changes `tests/build-digests.json`, and CI fails until the snapshot is updated. Follow [the snapshot steps](docs/build.md#rebuild-and-review-a-change):
+- Any change to shipped output changes `tests/build-digests.json`, and `tests/test_build.py` fails until the snapshot is updated. Follow [the snapshot steps](docs/build.md#rebuild-and-review-a-change):
   - write a candidate to `build/` with `--snapshot`
   - `diff` it against the checked-in file
   - replace the file only if the diff matches the intended change
@@ -94,7 +94,7 @@ Do not break these without calling it out in the PR.
 
 ## Pull requests
 
-- Use a non-draft PR into `main`. The title says what the build checks or changes. The **Checks** workflow must pass.
+- Use a non-draft PR into `main`. The title says what the build checks or changes. Before opening the PR, run the three test commands locally and report the results in its **Verification** section.
 - If the root VPK changed, the body opens with:
   - the download link pinned to the commit (`/raw/<sha>/<vpk>`), the size and the SHA-256
   - **Windows check** steps
