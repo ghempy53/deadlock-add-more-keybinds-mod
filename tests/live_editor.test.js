@@ -34,14 +34,14 @@ function session(settings = {}, hideoutGlobals = {}) {
 function unchanged(u) {
     assert.deepEqual([...u.commands, ...u.nativeSaves], []);
     assert.equal(u.root.GetAttributeString("amk_jump_keys", ""), "");
-    assert.equal(u.row.GetAttributeString("amk49_preview", ""), "");
+    assert.equal(u.row.GetAttributeString("amk50_preview", ""), "");
     for (const n of [3, 4]) {
         assert.equal(u.row.FindChildTraverse("AMKKey" + n).GetParent().BHasClass("AMKBound"), false);
     }
-    assert.doesNotMatch(u.messages.join("\n"), /private_action|in_mantle|\[Jump\] J4[0-8] /);
+    assert.doesNotMatch(u.messages.join("\n"), /private_action|in_mantle|\[Jump\] J4[0-9] /);
 }
 
-test("J49 keeps map readers out of both Settings and HUD, including before and between passes", () => {
+test("J50 keeps map readers out of both Settings and HUD, including before and between passes", () => {
     for (const timing of ["before", "between", "after", "hidden"]) {
         const sensor = reader();
         const {u, h, manager, advance} = session({Input: sensor});
@@ -63,7 +63,7 @@ test("J49 keeps map readers out of both Settings and HUD, including before and b
         h.tick(3);
         u.settings.AddClass("SettingsPopupVisible");
         advance(0.35);
-        const passes = () => sensor.calls.filter(k => k === "amk49_missing").length;
+        const passes = () => sensor.calls.filter(k => k === "amk50_missing").length;
         assert.equal(passes(), 1);
         if (timing === "between") mount();
         advance(3);
@@ -82,16 +82,16 @@ test("J49 keeps map readers out of both Settings and HUD, including before and b
         }
         assert.deepEqual(fake.calls, [], timing);
         assert.deepEqual([...u.clearedDrafts, ...u.requests], [], "discovery cannot touch native capture");
-        assert.equal(u.row.GetAttributeString("amk49_visit", ""), "1");
-        assert.equal(u.row.GetAttributeString("amk49_occupied", ""), "1:");
-        assert.match(u.messages.join("\n"), /\[Jump\] J49 ui watch=ready/);
-        assert.match(u.messages.join("\n"), /\[Jump\] J49 hud loaded/);
+        assert.equal(u.row.GetAttributeString("amk50_visit", ""), "1");
+        assert.equal(u.row.GetAttributeString("amk50_occupied", ""), "1:");
+        assert.match(u.messages.join("\n"), /\[Jump\] J50 ui watch=ready/);
+        assert.match(u.messages.join("\n"), /\[Jump\] J50 hud loaded/);
         assert.doesNotMatch(u.messages.join("\n"), /pass=|signatures=|targets=|keyReader=/);
         unchanged(u);
     }
 });
 
-test("J49 preserves native capture, duplicate validation, Settings conflicts and Cancel", () => {
+test("J50 preserves native capture, duplicate validation, Settings conflicts and Cancel", () => {
     const {u, advance} = session();
     const row = new Panel("MoveRightBinder", u.body);
     row.AddClass("BindingRow");
@@ -119,7 +119,7 @@ test("J49 preserves native capture, duplicate validation, Settings conflicts and
     }
 });
 
-test("J49 keeps Settings, HUD and Bind Hotkey owner vetoes across the three editor paths", () => {
+test("J50 keeps Settings, HUD and Bind Hotkey owner vetoes across the three editor paths", () => {
     for (const source of ["settings", "hud", "popup"]) {
         const Input = reader({scancode12: "private_action arg"});
         const {u, advance} = session(source === "settings" ? {Input} : {
@@ -132,7 +132,7 @@ test("J49 keeps Settings, HUD and Bind Hotkey owner vetoes across the three edit
         for (const gate of [u.primary, u.secondary, null]) {
             const d = gate ? gate.handlers.onactivate() : u.clickPlus();
             advance(1);
-            assert.equal(u.row.GetAttributeString("amk49_occupied", ""), "1:i", source);
+            assert.equal(u.row.GetAttributeString("amk50_occupied", ""), "1:i", source);
             if (gate) d.select(3);
             d.type("i");
             assert.equal(d.face(3), "I");
@@ -145,7 +145,7 @@ test("J49 keeps Settings, HUD and Bind Hotkey owner vetoes across the three edit
     }
 });
 
-test("J49 Confirm rechecks a newly occupied key before any write", () => {
+test("J50 Confirm rechecks a newly occupied key before any write", () => {
     const keys = {};
     const {u, advance} = session({Input: reader(keys)});
     u.settings.AddClass("SettingsPopupVisible");
@@ -159,15 +159,15 @@ test("J49 Confirm rechecks a newly occupied key before any write", () => {
     unchanged(u);
 });
 
-test("J49 keeps a calibrated non-map preview read-only and confined to its visit", () => {
+test("J50 keeps a calibrated non-map preview read-only and confined to its visit", () => {
     const Input = reader({b: "+in_mantle", v: "+in_mantle"});
     const {u, h, advance} = session({}, {GameUI: {Input}});
     h.tick(3);
     assert.deepEqual(Input.calls, [], "no unsolicited HUD probe");
     u.settings.AddClass("SettingsPopupVisible");
     advance(3.5);
-    assert.equal(u.row.GetAttributeString("amk49_preview", ""), "space|j|b|v");
-    assert.equal(u.root.GetAttributeString("amk49_reply", ""), "");
+    assert.equal(u.row.GetAttributeString("amk50_preview", ""), "space|j|b|v");
+    assert.equal(u.root.GetAttributeString("amk50_reply", ""), "");
     const d = u.primary.handlers.onactivate();
     assert.deepEqual([d.face(3), d.face(4)], ["B", "V"]);
     d.click("AMKClear3");

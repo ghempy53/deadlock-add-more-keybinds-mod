@@ -140,8 +140,8 @@ class BuildTests(unittest.TestCase):
                 build.replace_count("marker" * count, "marker", "new", 2)
         for name in ("amk_discovery.js", "extra_jump.js", "amk_live_map.js"):
             script = self.files[name]
-            self.assertIn(b"[Jump] J49 ", script, name)
-            for token in (b"J46 ", b"amk46_", b"J48 ", b"amk48_", b"// @"):
+            self.assertIn(b"[Jump] J50 ", script, name)
+            for token in (b"J46 ", b"amk46_", b"J48 ", b"amk48_", b"J49 ", b"amk49_", b"// @"):
                 self.assertNotIn(token, script, name)
 
     def test_resource_in_existing_directory(self):
@@ -205,6 +205,24 @@ class BuildTests(unittest.TestCase):
             packaged = script_data(resources[f"panorama/scripts/{name}.vjs_c"])
             subprocess.run(["node", "--check"], input=packaged, check=True)
             self.assertTrue(packaged == self.files[name + ".js"], f"Rebuild stale {name}.vjs_c")
+
+    def test_archived_map_and_unchanged_editor(self):
+        previous = unpack((build.ARCHIVE / "add-more-keybinds-jump-map.vpk").read_bytes())
+        current = unpack(build.DEST.read_bytes())
+        self.assertEqual(set(previous), set(current))
+        for path, payload in previous.items():
+            if not path.endswith(".vjs_c"):
+                self.assertTrue(payload == current[path], f"Changed J49 resource {path}")
+        for name, source in (("extra_jump", build.script_source), ("amk_discovery", build.discovery_hud)):
+            packaged = script_data(previous[f"panorama/scripts/{name}.vjs_c"])
+            self.assertIn(b"[Jump] J49 ", packaged)
+            self.assertTrue(packaged == source(live=49), f"Archived J49 {name} assembly changed")
+            updated = packaged.replace(b"J49 ", b"J50 ").replace(b"amk49_", b"amk50_")
+            self.assertTrue(updated == self.files[name + ".js"], f"Unexpected changes to {name}")
+        observer = script_data(previous["panorama/scripts/amk_live_map.vjs_c"])
+        self.assertTrue(observer == build.map_script(49), "Archived J49 observer changed")
+        with self.assertRaises(ValueError):
+            build.map_script(47)
 
     def test_guarded_archive_and_unchanged_ui(self):
         previous = unpack((build.ARCHIVE / "add-more-keybinds-jump-guarded.vpk").read_bytes())

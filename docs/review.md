@@ -1,12 +1,12 @@
 # Repository review and plan
 
-For the later J49 package and remaining Windows question, see [the development guide](README.md). The review below records the earlier decisions.
+**After PR #52.** [J49 on Windows](history.md#windows-test-after-pr-52) reached the live map twice. Neither run established command ownership. [J50](diagnostic-audit.md#j50-comparison) checks the populated map hosts and individual controls. See the [development guide](README.md) for the current package. The review below preserves the earlier decisions.
 
-Reviewed at `76c7a42` (PR #46 merged). Status updated at `89b6241` (PR #49 merged). This review changes no code. Findings keep their original evidence, with line references at `76c7a42`. The [finding status](#finding-status-at-89b6241) table gives current references. Check [current status](README.md) before acting on a recommendation.
+Reviewed at `76c7a42` (PR #46 merged). Status updated at `89b6241` (PR #49 merged). This review changes no code. Findings keep their original evidence, with line references at `76c7a42`. The [finding status](#finding-status-at-89b6241) table records that follow-up. Check [current status](README.md) before acting on a recommendation.
 
 ## Follow-up after the review
 
-Two PRs landed after the review.
+Two PRs informed the status update at `89b6241`.
 
 - **[PR #48](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/48), J48 guarded build.** It added:
   - ownership checks before saving
@@ -52,7 +52,7 @@ Verified at review: `node --test tests/*.test.js` passed (401 tests, about 4 s).
 
 | Build | Flag → output | Package entries | Sources |
 | --- | --- | --- | --- |
-| **J48 guarded (current)** | none → `add-more-keybinds-jump-guarded.vpk` (root) | same seven as J46 | Settings script = guarded variant of `extra_jump.js` + `guarded_save.js` + `owner_guard.js` + `shared/preview.js` + `native_editor.js` + reader (`native_surfaces.js`, `binding_context.js`, `native_reader.js`, `binding_owners.js`, `shared/profile_*.js`, `shared/input_services.js`, `shared/sdk_*.js`). HUD script = `native_hud.js` + the same reader. Prefixes are renamed from J46 to J48. |
+| **J48 guarded (root at #49)** | now `--guarded-check` → `archive/…-guarded.vpk` | same seven as J46 | Settings script = guarded variant of `extra_jump.js` + `guarded_save.js` + `owner_guard.js` + `shared/preview.js` + `native_editor.js` + reader (`native_surfaces.js`, `binding_context.js`, `native_reader.js`, `binding_owners.js`, `shared/profile_*.js`, `shared/input_services.js`, `shared/sdk_*.js`). HUD script = `native_hud.js` + the same reader. Prefixes are renamed from J46 to J48. |
 | J46 native (root at review) | `--native-check` → `archive/…-native.vpk` | the four standard entries + `layout/hud_hideout.vxml_c`, `scripts/amk_discovery.vjs_c`, `cfg/amk_j44_control.vcfg` | Settings script = `extra_jump.js` + head of `discovery_editor.js` + `native_editor.js` + reader (`native_surfaces.js`, `binding_context.js`, `native_reader.js`, plus sections sliced from `profile_check.js`, `discovery_reader.js` and `lookup_check.js`). HUD script = `native_hud.js` + the same reader. |
 | Standard editor | `--standard` → `archive/…-jump.vpk` | `popups/popup_settings.vxml_c`, `popups/citadel_popup_keybind.vxml_c`, `scripts/extra_jump.vjs_c`, `styles/extra_jump.vcss_c` | `extra_jump.js` unchanged, `extra_jump.css`, `jump-row.xml`, `row-editor.xml`, `editor.xml` |
 | J45 discovery | `--discovery-check` | same seven as J46 | `discovery_*.js` + `profile_check.js` sections |
@@ -124,7 +124,7 @@ Severity: **High** = shipped behavior is wrong or unsafe. **Med** = real risk or
 | R2 | Partly addressed (#48, #49) | Before any `bind`/`unbind`, the save rechecks known owners from files, live readers, popup results and HUD replies. A known foreign owner blocks the edit. The README now opens with "Choose unused keys". **Remaining:** J48 found no reader on Windows, so a hidden console bind can still be overwritten, and removing a key with no known owner still runs `unbind`. There is still no notice inside the dialog. | `src/guarded_save.js:47-69`, `src/owner_guard.js:47-63`, `README.md:5` |
 | R3 | Won't do (maintainer policy) | The repository uses no CI/CD. The workflow added in #48 was removed in #51. Contributors run `tests/test_build.py`, the Node suite and the Lua replay locally and report the results in each PR. | `CLAUDE.md`, `docs/build.md:17` |
 | R4 | Open, deferred | No digest comparison against GameTracking `HEAD`. The roadmap note records "Compare Valve revisions only on request". Downloads name client 6913. | `docs/download.md:5` |
-| R5 | Open | The root download is now J48. It still overrides `hud_hideout` and probes for up to about 5 minutes. The broad scan is retired in the docs ([guide](README.md)), but J48 still ships it, and HUD replies now also feed the owner guard. On the tested client the probe found no reader. Rollback to the standard editor is documented. | `README.md:7-13`, `src/native_hud.js:26`, `:81`, `docs/download.md` |
+| R5 | Open | At #49 the root download was J48. It overrides `hud_hideout` and probes for up to about 5 minutes. The broad scan is retired in the docs ([guide](README.md)), but J48 still ships it, and HUD replies now also feed the owner guard. On the tested client the probe found no reader. Rollback to the standard editor is documented. | `README.md:7-13`, `src/native_hud.js:26`, `:81`, `docs/download.md` |
 | R6 | Addressed (#48) | `patch()` is tested for both layouts, including missing and ambiguous anchors. The Hideout and the current package are checked without Modlock. | `tests/test_build.py:103-183` |
 | R7 | Addressed (#48) | Moved to `archive/j32/` and documented there, not deleted. | `archive/README.md:22` |
 | R8 | Addressed in simulation (#48) | The native pair is confirmed first. Extras are requested only after the row shows the expected pair (up to 21 polls of 50 ms), bind before unbind, stopping on the first failed step. If the native pair never appears, extras are skipped and `save=native-unverified` is logged. A partial native-only save is still possible. Not observed on Windows. | `src/guarded_save.js:71-124` |
@@ -164,7 +164,7 @@ Proposals from #47, with status at `89b6241`. Compare Valve revisions only on re
 
 ## Open questions for the maintainer
 
-1. Should players get the standard editor by default, with the diagnostic build opt-in (R5)? *Still open. J48 is the default.*
+1. Should players get the standard editor by default, with the diagnostic build opt-in (R5)? *Still open. See the [current default](build.md).*
 2. ~~What J46 outcome ends the search for a reader?~~ *Answered: J48 met the stop rule. A new experiment needs a specific source and a positive control ([criteria](binding-research.md#what-would-justify-automatic-import)).* Still open: is a manual-only editor an acceptable final product?
 3. Should every archived variant stay rebuildable, or are the committed binaries enough for older ones (R14)? *Still open. #48 reports that all 12 packages rebuild byte for byte. That is unverified here, because Modlock is not installed.*
 4. Is client 6913 still current? *Unchecked: revision comparison is deferred (R4).*

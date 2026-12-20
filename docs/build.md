@@ -1,6 +1,6 @@
 # Building the Jump prototype
 
-The private J49 test build writes **`add-more-keybinds-jump-map.vpk`** to the repository root. Run the following commands there. The [archived variants](../archive/README.md) have separate rebuild flags and all write to `archive/`. See the [earlier build notes and log guide](archived-builds.md) for those packages. Use `--guarded-check` for J48, `--native-check` for J46 or `--standard` for the earlier editor without Hideout diagnostics.
+The private J50 test build writes **`add-more-keybinds-jump-map-controls.vpk`** to the repository root. Run the following commands there. The [archived variants](../archive/README.md) have separate rebuild flags and all write to `archive/`. See the [earlier build notes and log guide](archived-builds.md) for those packages. Use `--map-check` for J49, `--guarded-check` for J48, `--native-check` for J46 or `--standard` for the earlier editor without Hideout diagnostics.
 
 ## Test a checkout
 
@@ -18,7 +18,7 @@ These checks run locally. The repository uses no CI/CD, so run all three before 
 
 ## Inspect the assembled scripts
 
-From the root, inspect the J49 Settings and Bind Hotkey script, the Hideout script and the standalone map observer. Omit `live=True` from the two Python calls to inspect archived J48.
+From the root, inspect the J50 Settings and Bind Hotkey script, the Hideout script and the standalone map observer. Omit `live=True` from the two Python calls to inspect archived J48.
 
 ```sh
 (cd tools && python3 -B -c 'import build, sys; sys.stdout.buffer.write(build.script_source(protected=True, live=True))')
@@ -28,9 +28,9 @@ cat src/live_map.js
 
 ## Rebuild and review a change
 
-Install [Modlock v0.1.150](https://github.com/paralin/modlock/releases/tag/v0.1.150) on your PATH, set `MODLOCK` to its absolute path or place it at `.tools/modlock`. Run `python3 tools/build.py` to compile J49 and verify the decompiled resources. The map popup must match its pinned structure after removing the single observer include.
+Install [Modlock v0.1.150](https://github.com/paralin/modlock/releases/tag/v0.1.150) on your PATH, set `MODLOCK` to its absolute path or place it at `.tools/modlock`. Run `python3 tools/build.py` to compile J50 and verify the decompiled resources. The map popup must match its pinned structure after removing the single observer include.
 
-[The Python tests](../tests/test_build.py) verify all nine entries, their CRCs and the exact compiled script data. The four layouts, three scripts, stylesheet and calibration file are the only allowed resources. Every J48 resource except the two scripts must remain byte-identical. The tests also compare the archived J46 and J48 scripts with their assemblies. [The snapshot](../tests/build-digests.json) records SHA-256 digests of the assembled inputs and every current and archived VPK.
+[The Python tests](../tests/test_build.py) verify all nine entries, their CRCs and the exact compiled script data. The four layouts, three scripts, stylesheet and calibration file are the only allowed resources. The four layouts, stylesheet and calibration file must match J49 byte for byte. Only version markers and the private attribute prefix may change in the editor and Hideout scripts. Use `live=49` to inspect the previous assembly and [archived observer](../src/j49/live_map.js). The tests also compare the archived J46 and J48 scripts with their assemblies. [The snapshot](../tests/build-digests.json) records SHA-256 digests of the assembled inputs and every current and archived VPK.
 
 After an intentional change, rebuild first. Generate a candidate snapshot and review it before replacing the checked-in one.
 
@@ -43,13 +43,13 @@ Investigate unexpected changes, especially to archived packages. When the differ
 
 ## Live Keybind Map experiment
 
-The [observer](../src/live_map.js) loads only in `popup_keybind_map.xml`. The shared map view, Settings Share and tooltip layouts stay stock. The script observes generated keys and tooltip children during the [Windows check](binding-research.md#one-windows-check). Its results cannot populate a preview or authorize an edit. See the [experiment and interpretation](keybind-map.md#live-experiment). Run `node --test tests/live_map.test.js tests/live_editor.test.js` for the J49 simulations.
+The [observer](../src/live_map.js) loads only in `popup_keybind_map.xml`. The shared map view, Settings Share and tooltip layouts stay stock. The script observes generated keys and tooltip children and checks three live map panels for named readers during the [Windows check](binding-research.md#one-windows-check). Its results cannot populate a preview or authorize an edit. See the [experiment and interpretation](keybind-map.md#live-experiment). Run `node --test tests/live_map.test.js tests/live_editor.test.js` for the J50 simulations.
 
 ## Guarded editor
 
 [The builder](../tools/build.py) composes the editor and Hideout scripts from named [shared modules](../src/shared/) for profile parsing, input services, engine lookups and previews. `// @shared` includes expand at build time. Sections marked `// @guarded` select current code, with optional `// @original` alternatives for archived builds. Both branches end at `// @endguarded`.
 
-After the J48 assembly step, [live_version](../tools/live_version.py) applies the J49 prefixes and substitutes [fixed targets](../src/live_targets.js) for the broad interface inventory. The [reader](../src/native_reader.js) retains the guarded checks in the [Hideout](../src/native_hud.js), [Settings and Bind Hotkey](../src/native_editor.js). Settings can report whether a map view was present at sampling time. Both the view and its keyboard are excluded from editor lookups. The Hideout runs its check on request. [Owner checks](../src/binding_owners.js) and [save guards](../src/guarded_save.js) still apply.
+After the J48 assembly step, [live_version](../tools/live_version.py) applies the J50 prefixes and substitutes [fixed targets](../src/live_targets.js) for the broad interface inventory. The [reader](../src/native_reader.js) retains the guarded checks in the [Hideout](../src/native_hud.js), [Settings and Bind Hotkey](../src/native_editor.js). Settings can report whether a map view was present at sampling time. Both the view and its keyboard are excluded from editor lookups. The Hideout runs its check on request. [Owner checks](../src/binding_owners.js) and [save guards](../src/guarded_save.js) still apply.
 
 Run `node --test tests/binding_owners.test.js tests/guarded_save.test.js` for the J48 safeguards. Run `node --test tests/native*.test.js tests/binding_context.test.js` to compare with J46. The [J48 Windows result](history.md#windows-test-after-pr-48) covers the read-only paths. The [diagnostic audit](diagnostic-audit.md) rules out repeating this scan without new evidence.
 
