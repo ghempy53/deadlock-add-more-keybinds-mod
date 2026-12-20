@@ -4,9 +4,11 @@ The [last Windows run](history.md#j51-on-windows) confirmed that two extra Jump 
 
 **Leave every binding alone.** The numbers represent slots 3 and 4. They are unrelated to any keys. J52 does not bring the labels back yet.
 
+**Archived and complete.** See the [Windows result](history.md#j52-on-windows) and [current local check](confirmed-slots.md#first-windows-check). No repeat needed.
+
 ## One Windows check
 
-1. [Install J52](download.md) after merge. From the Hideout promptly open **Settings → Keybinds → Movement**, leave Settings open for 20 seconds, then open **F7**. Copy only the lines starting with `[Jump] J52 storage`.
+1. Install [archived J52](../archive/add-more-keybinds-jump-slot-memory.vpk?raw=true). From the Hideout promptly open **Settings → Keybinds → Movement**, leave Settings open for 20 seconds, then open **F7**. Copy only the lines starting with `[Jump] J52 storage`.
 2. Look for **NEW** followed by two numbers. If there is no NEW line, **stop** and send the lines you have. If there are none, report that. No console commands or key edits are needed.
 3. Exit Deadlock completely, relaunch it once and repeat step 1. Send both sets of lines. **Pass** means the same source reports **FOUND** with both numbers in the same positions. Stop there even if the result differs.
 

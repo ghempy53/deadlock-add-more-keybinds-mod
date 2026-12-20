@@ -20,7 +20,8 @@ J49 contains the [first map observer](../src/j49/live_map.js). Its full-keyboard
 | [Live Keybind Map](add-more-keybinds-jump-map.vpk?raw=true) | [J49 Windows result](../docs/history.md#windows-test-after-pr-52) | `--map-check` |
 | [Keybind Map controls](add-more-keybinds-jump-map-controls.vpk?raw=true) | [J50 Windows result](../docs/history.md#windows-test-after-pr-53) | `--map-controls` |
 | [Jump save and restart trace](add-more-keybinds-jump-persistence.vpk?raw=true) | [J51 Windows result](../docs/history.md#j51-on-windows) | `--persistence-check` |
+| [Synthetic slot memory](add-more-keybinds-jump-slot-memory.vpk?raw=true) | [J52 Windows result](../docs/history.md#j52-on-windows) · [PR #56](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/56) | `--slot-probe` |
 
-Run `python3 tools/build.py --persistence-check` for J51, `--standard` for the standard editor or another flag from the table. These commands write to this folder. The [default build](../docs/build.md) writes `add-more-keybinds-jump-slot-memory.vpk` to the repository root for the [J52 storage test](../docs/slot-memory.md). The [package checks](../tests/build-digests.json) track each archive by its SHA-256 digest.
+Run `python3 tools/build.py --slot-probe` for J52, `--standard` for the standard editor or another flag from the table. These commands write to this folder. The [default build](../docs/build.md) writes `add-more-keybinds-jump-labels.vpk` to the repository root for the [J53 local page test](../docs/confirmed-slots.md). The [package checks](../tests/build-digests.json) track each archive by its SHA-256 digest.
 
 The two [J32 XML snippets](j32/) are retained for research. No package uses them.

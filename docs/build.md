@@ -1,6 +1,6 @@
 # Building the Jump prototype
 
-The private J52 test writes **`add-more-keybinds-jump-slot-memory.vpk`** to the repository root. Run the commands below there. [Archived variants](../archive/README.md) write to `archive/`. Use `--persistence-check` for J51 or see the [earlier build notes](archived-builds.md) for older packages.
+The private J53 test writes **`add-more-keybinds-jump-labels.vpk`** to the repository root. Run the commands below there. [Archived variants](../archive/README.md) write to `archive/`. Use `--slot-probe` for J52 or see the [earlier build notes](archived-builds.md) for older packages.
 
 ## Test a checkout
 
@@ -18,19 +18,19 @@ These checks run locally. The repository uses no CI/CD, so run all three before 
 
 ## Inspect the assembled scripts
 
-Inspect the shared J52 editor, Hideout script and storage test below. Substitute `live=51` to inspect the archived F7 trace or omit `live=True` to inspect J48.
+Inspect the shared J53 editor, Hideout script and storage test below. Substitute `live=52` to inspect the archived synthetic check or omit `live=True` to inspect J48.
 
 ```sh
 (cd tools && python3 -B -c 'import build, sys; sys.stdout.buffer.write(build.script_source(protected=True, live=True))')
 (cd tools && python3 -B -c 'import build, sys; sys.stdout.buffer.write(build.discovery_hud(protected=True, live=True))')
-cat src/slot_probe.js src/amk-j52.html
+cat src/slot_account.js src/slot_memory.js src/amk-v1.html
 ```
 
 ## Rebuild and review a change
 
-Install [Modlock v0.1.150](https://github.com/paralin/modlock/releases/tag/v0.1.150) on your PATH, set `MODLOCK` to its absolute path or place it at `.tools/modlock`. Run `python3 tools/build.py` to compile J52 and verify the decompiled resources.
+Install [Modlock v0.1.150](https://github.com/paralin/modlock/releases/tag/v0.1.150) on your PATH, set `MODLOCK` to its absolute path or place it at `.tools/modlock`. Run `python3 tools/build.py` to compile J53 and verify the decompiled resources.
 
-[The Python tests](../tests/test_build.py) check eight entries, their CRCs, the compiled script data and the raw `panorama/amk-j52.html` bytes. The three layouts, stylesheet and calibration file must match J48 and J51 byte for byte. Archive checks compare J46 and J48–J51 scripts with their assemblies. [The snapshot](../tests/build-digests.json) records the assembled inputs and every VPK.
+[The Python tests](../tests/test_build.py) check eight entries, their CRCs, the compiled script data and the raw `panorama/amk-v1.html` bytes. The only Settings layout change since J52 is a hidden local account control. Bind Hotkey, Hideout layout, stylesheet and calibration file are unchanged. Archive checks compare J46 and J48–J52 scripts with their assemblies. [The snapshot](../tests/build-digests.json) records the assembled inputs and every VPK.
 
 After an intentional change, rebuild first. Generate a candidate snapshot and review it before replacing the checked-in one.
 
@@ -43,9 +43,9 @@ Investigate unexpected changes, especially to archived packages. When the differ
 
 ## Slot memory experiment
 
-When Settings first becomes visible, the [J52 probe](../src/slot_probe.js) tests an ordered pair of sample numbers. It tries native storage, then the [bundled page](../src/amk-j52.html), then the same page at the single approved HTTPS address. A valid read or successful write and readback stops the sequence. The test never reads or changes the editor’s slot cache or issues gameplay commands. The build packages the page locally and performs no deployment.
+The [J53 account and storage design](confirmed-slots.md) uses the Settings watcher, both editors and the guarded save path. Only the current build selects the memory blocks. Run the slot and page tests with the full Node suite. The local [page](../src/amk-v1.html) has a hash-pinned inline script. Review any change and update its content security policy before rebuilding. The builder performs no deployment.
 
-Run `node --test tests/slot*.test.js` for the simulations. Follow the [Windows check](slot-memory.md) to test the same storage path across a full restart.
+The [J52 probe](../src/slot_probe.js) remains reproducible with the [original page](../src/amk-j52.html). It has no role in the current editor.
 
 ## Archived J51 persistence check
 
@@ -59,7 +59,7 @@ In J50 the [observer](../src/live_map.js) loads only in `popup_keybind_map.xml`.
 
 [The builder](../tools/build.py) composes the editor and Hideout scripts from named [shared modules](../src/shared/) for profile parsing, input services, engine lookups and previews. `// @shared` includes expand at build time. Sections marked `// @guarded` select current code, with optional `// @original` alternatives for archived builds. Both branches end at `// @endguarded`.
 
-After the J48 assembly step, [live_version](../tools/live_version.py) applies the J52 prefixes and substitutes [fixed targets](../src/live_targets.js) for the broad interface inventory. The [reader](../src/native_reader.js) retains the guarded checks in the [Hideout](../src/native_hud.js), [Settings and Bind Hotkey](../src/native_editor.js). The map stays outside editor lookups. The Hideout runs its check on request. [Owner checks](../src/binding_owners.js) and [save guards](../src/guarded_save.js) still apply.
+After the J48 assembly step, [live_version](../tools/live_version.py) applies the J53 prefixes and substitutes [fixed targets](../src/live_targets.js) for the broad interface inventory. The [reader](../src/native_reader.js) retains the guarded checks in the [Hideout](../src/native_hud.js), [Settings and Bind Hotkey](../src/native_editor.js). The map stays outside editor lookups. The Hideout runs its check on request. [Owner checks](../src/binding_owners.js) and [save guards](../src/guarded_save.js) still apply.
 
 Run `node --test tests/binding_owners.test.js tests/guarded_save.test.js` for the J48 safeguards. Run `node --test tests/native*.test.js tests/binding_context.test.js` to compare with J46. The [J48 Windows result](history.md#windows-test-after-pr-48) covers the read-only paths. The [diagnostic audit](diagnostic-audit.md) rules out repeating this scan without new evidence.
 

@@ -21,7 +21,7 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 ## One Windows check
 
-The current [J52 test](slot-memory.md) checks only whether two synthetic values survive a restart. Leave the bindings alone.
+Run the [J53 local page check](confirmed-slots.md#first-windows-check) without editing any keys. [J52 passed on HTTPS](history.md#j52-on-windows) with synthetic numbers. No more discovery scans are planned.
 
 **J51 is complete.** On the [Windows run](history.md#j51-on-windows), the Hideout query reported the four console keys and all six Jump keys worked. The Settings row still omitted O and U. The archived trace below is useful only if gameplay persistence fails in the future.
 

@@ -6,10 +6,10 @@ Open **Settings → Keybinds → Movement** to assign up to **four keys to Jump 
 
 ## Install on Windows
 
-**J52 is a storage test.** Leave your keys unchanged. [Check two sample numbers in F7 across one restart](docs/slot-memory.md). J52 tries local storage first. If needed, it automatically loads a small GitHub Pages test page when Settings opens. The test uses no key assignments or player IDs. It does not restore missing labels yet.
+**J53 is a Windows test build.** [Check local storage once](docs/confirmed-slots.md#first-windows-check) without changing any bindings. The mod tries to remember future confirmed labels in the game browser on this computer. It loads a page from the VPK with no hosted fallback. Older keys stay active even if their labels are missing. Clearing a restored label may leave the key active when ownership is unknown.
 
 1. Close Deadlock and move any previous Jump VPK outside the game folders.
-2. Download [`add-more-keybinds-jump-slot-memory.vpk` from main](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-slot-memory.vpk).
+2. Download [`add-more-keybinds-jump-labels.vpk` from main](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-labels.vpk).
 3. Copy it into `game\citadel\addons` under the previous Jump filename or a free numbered name such as `pak91_dir.vpk`. Keep only one copy.
 
 To uninstall, close the game and move that VPK out of the folder. Saved bindings remain active.

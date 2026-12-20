@@ -220,8 +220,21 @@ function watchSavedKeys(row, layer, sync) {
         }
         if (v.dirty) render(v);
     }
+// @memory
+    // Reuse the Settings watcher. Bind Hotkey can queue a save from another context.
+    var memoryTick = memoryWatch(row, layer, sync, editing);
+// @endmemory
     function check() {
         if (!alive()) return;
+// @memory
+        if (memoryTick) {
+            try { memoryTick(); }
+            catch (_) {
+                memoryTick = null;
+                $.Msg("[Jump] J53 memory=ERROR");
+            }
+        }
+// @endmemory
         var pair = nativePair();
         if (blocked && blocked !== pair) blocked = "";
         if (visit && (pair !== visit.pair || row.GetAttributeString("amk46_visit", "") !== visit.id)) {

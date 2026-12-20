@@ -1,14 +1,16 @@
 # Add More Keybinds development
 
-**[J52 tests slot memory](slot-memory.md).** When Settings first becomes visible, the mod checks whether two sample numbers can survive a full game restart in order. The test leaves real bindings and labels untouched. Skip all key edits. [Install and rollback](download.md) · [Editor controls](usage.md)
+**[J53 tests real slot memory locally](confirmed-slots.md).** The next Windows check is read-only. Find out whether Settings can load a hostless file URL inside the VPK and resolve the active account. Leave the existing keys unchanged. [Install and rollback](download.md) · [Editor controls](usage.md)
 
 ## Resume here
+
+**[J52 passed the restart test](history.md#j52-on-windows).** The same HTTPS page returned `FOUND 3=85566,4=48558` after the first launch reported `NEW` with that pair. The sample never entered the editor. No repeat needed. Keep every binding unchanged.
 
 **[All six keys worked on J51](history.md#j51-on-windows).** After the automatic Hideout query listed I, L, O and U, the player confirmed that Space, J, I, L, O and U each triggered Jump. The existing bindings passed the restart test. Leave all six intact.
 
 [On J50](history.md#j50-after-restart), the Jump row showed Space and J after relaunch. The usual **+** appeared on hover. On J51 the Settings watcher started and the four-field editor attached. The idle Base Settings row still showed only Space and J. The Hideout query gives no slot numbers, so it cannot tell which two console keys the player chose in the editor.
 
-The [J50 Windows run](history.md#windows-test-after-pr-53) finished the map investigation. Skip further hover tests. A blank slot can hide a working console bind. The README warns players, and the editor can flag known conflicts. A general in-game warning remains a proposal.
+The [J50 Windows run](history.md#windows-test-after-pr-53) finished the map investigation. Skip further hover tests. A blank slot can hide a working console bind. The README warns players, and the editor can flag known conflicts. J53 adds a short warning in both Jump editors. Its layout still needs Windows review.
 
 | Question | Where to start |
 | --- | --- |
@@ -21,7 +23,7 @@ The [J50 Windows run](history.md#windows-test-after-pr-53) finished the map inve
 
 ## What remains unverified
 
-The [editor simulations](../tests/slot_editor.test.js) cover both entry paths with the storage test present. A successful [Windows check](slot-memory.md) would establish storage for the sample pair only. Real labels still need player separation and safeguards against stale assignments.
+The [J53 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
 
 The [guarded save](../src/guarded_save.js) waits for a changed native pair before requesting extra edits. [Simulations](../tests/guarded_save.test.js) cover failures and partial changes. Changing an original key and an extra in one confirmation remains unverified on Windows. The successful restart test covered an edit to the extras alone.
 
