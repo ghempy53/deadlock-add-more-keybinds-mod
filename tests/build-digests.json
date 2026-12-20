@@ -1,16 +1,16 @@
 {
   "assembly": {
     "amk-v1.html": "2d509dc024453ee5c33e0e82680756e5a3c9e720efb464e6d807b5f0b5f2dfda",
-    "amk_discovery.js": "233e46eaa78c055a49571dbfc33c17f8c2a57c950ec87c1b7a702a0c8a933cd7",
+    "amk_discovery.js": "ac63e48b0e4f494cd458ebcfa294bb49f5fcef3bbb1609f36486ec0b48ae93dc",
     "amk_j44_control.vcfg": "fc8c949572e3d612b7c0c3ebdf076e8ccff86afe75fc0c88dc2527961a3d91c6",
     "citadel_popup_keybind.xml": "a52c4424bf04cfd187ebc0004c948064e9c474e0208994a8f2e70d3382bf0c67",
     "extra_jump.css": "0a27fcd060512a5241bb2a2c9d13b78e5e85a482cec994baa8d4bf0ea1135183",
-    "extra_jump.js": "25df81758d4d5b36b750978c2a56d7e5b2b0de332d4777c03a46a5bbfb744deb",
+    "extra_jump.js": "6e3694ff35e2f9e4c533b0719bf6067ecdc85e12046118a625abb53c3216d18e",
     "hud_hideout.xml": "9e1517c12fc4851c6b6d47f0f9a7d3b96c395a94cf31249fb4682290ec53024b",
     "popup_settings.xml": "87f00aac648a2e4137129d898fa6b81f4ebdde43821922f5194aa7ca606e01d1"
   },
   "packages": {
-    "add-more-keybinds-jump-labels.vpk": "711bc522472e0c2f76e938bb104adf6bd33ae26d9e6a7b09e0124b68010de3d7",
+    "add-more-keybinds-jump-https.vpk": "ad3efebf54614432601fb80f36c838b3272753e0196eb92d42b5d326f2b50ee4",
     "archive/add-more-keybinds-jump-check.vpk": "7ce20deaf6e801a8678b9cf5f751f7ded1f676803e635c40ec8d3c29d68fd5a1",
     "archive/add-more-keybinds-jump-controls.vpk": "463e82d1c320913750cd80bbe6b61848b5e341ac374a3b94fe78e66019cc3e8d",
     "archive/add-more-keybinds-jump-discovery.vpk": "3ec96adfb89f874a1409cdb6dffc5ff7b583cc4c0e683c152cfde9a8f107759e",
@@ -18,6 +18,7 @@
     "archive/add-more-keybinds-jump-files.vpk": "f460fb0ca859c4dfeb1e103332560bab3c8a370710781d6dd9875c845e79b3cb",
     "archive/add-more-keybinds-jump-guarded.vpk": "8d1a08a2fed1f4743c38518c6bbd8312aa93dbc66f76f96fb0b6f651e18b8177",
     "archive/add-more-keybinds-jump-hud.vpk": "991d07952a2c9e1657f2fbcf7290ac9630b42a3fb166cf390aa058d7acb0e373",
+    "archive/add-more-keybinds-jump-labels.vpk": "711bc522472e0c2f76e938bb104adf6bd33ae26d9e6a7b09e0124b68010de3d7",
     "archive/add-more-keybinds-jump-lookup.vpk": "157619636fbec0f552b6b9e3ade9f604d966b2cd0f983fd19d5e8ad99cd63954",
     "archive/add-more-keybinds-jump-map-controls.vpk": "1af8ff890037b66e69fbb7a163e175715e86291e2d8e95f126719e2d431286ac",
     "archive/add-more-keybinds-jump-map.vpk": "bfebd579455397a35d78fd0ab9ab1bab02905aedff52d04ba3661fda9232c146",

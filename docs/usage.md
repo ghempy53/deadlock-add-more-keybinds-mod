@@ -1,8 +1,8 @@
 # Jump with four keys
 
-**Testing J53?** Start with the [read-only Windows check](confirmed-slots.md#first-windows-check). No editing is needed. Earlier assignments have no stored slot order and will not be imported. Do not reassign them to make the labels appear.
+**Testing J54?** Start with the [read-only Windows check](confirmed-slots.md#first-windows-check). No editing is needed. Earlier assignments have no stored slot order and will not be imported. Do not reassign them to make the labels appear.
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J53 also tries to remember newly confirmed extra labels on this device if the local browser and account are available. **A blank field can still have a working console binding.** In the [Windows test](history.md#j51-on-windows), all six Jump keys worked after relaunch, even though the row showed only Space and J. Leave working keys as they are.
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J54 tries to remember newly confirmed extra labels in the game browser on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy). **A blank field can still have a working console binding.** In the [Windows test](history.md#j51-on-windows), all six Jump keys worked after relaunch, even though the row showed only Space and J. Leave working keys as they are.
 
 | Keys shown | What to expect |
 | --- | --- |
@@ -41,7 +41,7 @@ When another action conflicts, its name appears below the red key if available. 
 
 If the editor receives a key it can't use, **Unsupported key** appears under that field. **Confirm** stays disabled until you replace or clear every rejected selection. The **+** editor only sees typed characters. Keys that produce no text may give no feedback there.
 
-In this editor, **Reset** clears the visible extra fields and any warnings for review. **Cancel** discards the change. **Confirm** requests removal of the displayed extras and leaves the first two keys alone. The editor skips removal for keys it can identify as belonging to another action.
+In this editor, **Reset** clears the visible extra fields and any warnings for review. **Cancel** discards the change. **Confirm** requests removal of the displayed extras and leaves the first two keys alone. The editor skips removal for known conflicts and for restored labels without independent ownership evidence.
 
 Click either original key to open Deadlock’s binding dialog. You can switch back and forth between the original and extra fields. To record a mouse button (3–5) or wheel direction in an extra field, click that field again while the cursor is blinking, before changing the original keys.
 
@@ -51,7 +51,7 @@ If the game keeps its native listener active, the mod borrows it for capture. Yo
 
 ## Change or remove a key
 
-Open Jump, select an extra field and press a replacement key, or click its trash icon. **Confirm** requests the replacement before removing the old Jump binding. When you edit an original key at the same time, the mod waits for the original pair to update first. If one extra remains, it moves into field 3. Disabling the VPK leaves saved console bindings in place.
+Open Jump, select an extra field and press a replacement key, or click its trash icon. **Confirm** requests the replacement first. The previous key can stay active if its ownership is uncertain. When you edit an original key at the same time, the mod waits for the original pair to update first. If one extra remains, it moves into field 3. Disabling the VPK leaves saved console bindings in place.
 
 If a change stops partway through, reopen Settings and check which keys still work before trying again. A key without a label may still work after restarting. Avoid replacing a key whose console command has changed since the label appeared.
 

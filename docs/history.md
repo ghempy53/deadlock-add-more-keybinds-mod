@@ -385,7 +385,19 @@ On build 10973, revision 11359682, the first Settings visit attached the Jump ed
 
 ## J53 on Mac
 
-The [local test](confirmed-slots.md) combines the existing guarded Confirm path with account-scoped storage. Independent review reproduced late reads during mixed saves, interrupted acknowledgements, account transitions and fast dismissal. The corrected build passed the [regressions](../tests/slot_memory.test.js) with the packaged script and page. Offline Chrome restored ordered inputs and a subsequent clear across process exits using the extracted file. Deadlock on Windows has yet to establish VPK page access, account exposure, gameplay and label behavior. GitHub Pages remains on the J52 test.
+The local test combined the existing guarded Confirm path with account-scoped storage. Independent review reproduced late reads during mixed saves, interrupted acknowledgements, account transitions and fast dismissal. The corrected build passed the [regressions](../tests/slot_memory.test.js) with the packaged script and page. Offline Chrome restored ordered keyboard and mouse inputs after a restart, then saved a wheel assignment and read back a subsequent clear on a third launch. This used the extracted HTML. [Browser behavior for file URLs can vary](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage).
+
+## J53 on Windows
+
+After [PR #57](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/57), the Windows client reported build 10973, revision 11359858 and server 6916. The J53 Settings watcher started, the four-field Jump editor attached and the first storage attempt reported `local=BLANK account=READY`. The merged download at `d87e28ca` matched the reviewed package. The installed Windows bytes were not independently checked.
+
+The local file URL produced a blank navigation without a usable page reply. There is no evidence of an empty record, a write or a restore. Settings resolved an account identifier on that visit. Its stability across restarts and isolation between accounts remain unverified.
+
+## J54 on Mac
+
+The [HTTPS test](confirmed-slots.md) uses the J53 page on GitHub Pages, separate from J52. Skip the two unsuccessful bundled routes. The first Windows check asks for a passive read with the current account. Keep all six existing Jump keys intact.
+
+In a disposable Chrome profile on Mac, the deployed page read an absent record and acknowledged a synthetic keyboard and mouse pair. A second browser launch recovered that order, replaced it with one wheel direction and cleared both slots. A third launch returned the explicit clear. Each launch showed one request to the fixed page URL. The browser test used an invented account code and supplied the fragment changes directly. It cannot establish delivery in Deadlock or separation of real Steam accounts.
 
 ## What remains open
 

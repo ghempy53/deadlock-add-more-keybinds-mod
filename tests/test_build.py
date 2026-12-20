@@ -138,9 +138,9 @@ class BuildTests(unittest.TestCase):
                 build.replace_count("marker" * count, "marker", "new", 2)
         for name in ("amk_discovery.js", "extra_jump.js"):
             script = self.files[name]
-            self.assertIn(b"[Jump] J53 ", script, name)
+            self.assertIn(b"[Jump] J54 ", script, name)
             self.assertNotIn(b"// @", script, name)
-            for version in (46, 48, 49, 50, 51, 52):
+            for version in (46, 48, 49, 50, 51, 52, 53):
                 self.assertNotIn(f"J{version} ".encode(), script, name)
                 self.assertNotIn(f"amk{version}_".encode(), script, name)
 
@@ -202,22 +202,49 @@ class BuildTests(unittest.TestCase):
             "panorama/scripts/extra_jump.vjs_c",
             "panorama/scripts/amk_discovery.vjs_c",
             "cfg/amk_j44_control.vcfg",
-            "panorama/amk-v1.html",
         })
-        self.assertEqual(resources["panorama/amk-v1.html"], self.files["amk-v1.html"])
         self.assertEqual(resources["cfg/amk_j44_control.vcfg"], self.files["amk_j44_control.vcfg"])
         for name in ("extra_jump", "amk_discovery"):
             packaged = script_data(resources[f"panorama/scripts/{name}.vjs_c"])
             subprocess.run(["node", "--check"], input=packaged, check=True)
             self.assertTrue(packaged == self.files[name + ".js"], f"Rebuild stale {name}.vjs_c")
 
-    def test_local_memory_is_confined_to_settings(self):
+    def test_local_labels_rollback_and_unchanged_resources(self):
+        archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-labels.vpk").read_bytes())
+        current = unpack(build.DEST.read_bytes())
+        self.assertEqual(set(archived), set(current) | {"panorama/amk-v1.html"})
+        self.assertEqual(archived["panorama/amk-v1.html"], self.files["amk-v1.html"])
+        for path, data in current.items():
+            if not path.endswith(".vjs_c"):
+                self.assertTrue(data == archived[path], f"Changed J53 resource {path}")
+        for name, source in (("extra_jump", build.script_source), ("amk_discovery", build.discovery_hud)):
+            path = f"panorama/scripts/{name}.vjs_c"
+            packaged = script_data(archived[path])
+            self.assertTrue(packaged == source(live=53), f"Archived J53 {name} changed")
+            self.assertNotIn(b"https://", packaged)
+            if name == "extra_jump":
+                self.assertEqual(packaged.count(b"file:///panorama/amk-v1.html"), 1)
+            old = packaged.replace(b"J53 ", b"J54 ").replace(b"amk53_", b"amk54_")
+            # Only the storage transport and experiment identifiers change.
+            boundary = b"    var panel = $.GetContextPanel();"
+            before = old.split(boundary, 1)
+            after = script_data(current[path]).split(boundary, 1)
+            if name == "extra_jump":
+                self.assertEqual(len(before), 2)
+            self.assertTrue(before[-1] == after[-1], f"J54 {name} behavior changed outside storage")
+
+    def test_https_memory_is_confined_to_settings(self):
         editor = self.files["extra_jump.js"]
         hud = self.files["amk_discovery.js"]
         self.assertEqual(editor.count(b"memoryWatch(row, layer, sync, editing);"), 1)
-        self.assertEqual(editor.count(b"file:///panorama/amk-v1.html"), 1)
-        for token in (b"jumpSlotProbe", b"amk-j52.html", b"https://", b"http://", b"javascript:"):
-            self.assertNotIn(token, editor)
+        endpoint = b'"https://ghempy53.github.io/deadlock-add-more-keybinds-mod/amk-v1.html"'
+        self.assertEqual(editor.count(endpoint), 1)
+        self.assertIn(endpoint, self.files["amk-v1.html"])
+        self.assertEqual(editor.count(b".SetURL("), 2)
+        for token in (b"jumpSlotProbe", b"amk-j52.html", b"file:///panorama/amk-v1.html",
+                      b"https://", b"http://", b"javascript:"):
+            self.assertNotIn(token, editor.replace(endpoint, b""))
+            self.assertNotIn(token, hud)
         for token in (b"memoryAccount", b"memoryWatch", b"amk-v1.html", b"CitadelHTMLPanel"):
             self.assertNotIn(token, hud)
         for name in ("slot_memory.js", "slot_account.js", "amk-v1.html"):
@@ -239,7 +266,7 @@ class BuildTests(unittest.TestCase):
     def test_archived_slot_probe_is_confined_to_settings(self):
         archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-slot-memory.vpk").read_bytes())
         current = unpack(build.DEST.read_bytes())
-        self.assertEqual(set(archived) - {"panorama/amk-j52.html"}, set(current) - {"panorama/amk-v1.html"})
+        self.assertEqual(set(archived) - {"panorama/amk-j52.html"}, set(current))
         for path, payload in archived.items():
             if not path.endswith((".vjs_c", "popup_settings.vxml_c", ".html")):
                 self.assertTrue(payload == current[path], f"Changed J52 resource {path}")
