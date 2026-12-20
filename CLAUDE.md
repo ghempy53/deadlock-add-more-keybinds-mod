@@ -12,8 +12,16 @@ Add More Keybinds is a Deadlock (Valve, Source 2) Panorama UI mod that ships as 
 - `src/*.lua`: the J30–J32 Lua handshake. Only `tests/vcfg_reader.lua` uses it; no build includes it.
 - `tools/build.py`: the only build entry point. `tools/audit_binding_sources.py` audits an unpacked GameTracking snapshot offline.
 - `tests/`: `node:test` suites over a fake Panorama runtime (`tests/panorama.js`).
+  - `tests/test_build.py` checks layout patches, the assembled scripts and the VPK contents without Modlock.
+  - `tests/build-digests.json` pins the reviewed SHA-256 of every assembled input and every VPK.
+- `.github/workflows/checks.yml`: CI runs the three test commands below on every PR and on pushes to `main`. It does not run Modlock.
 - `add-more-keybinds-jump-guarded.vpk`: the current test build, the only VPK at the root. `archive/` holds earlier VPKs and their rebuild flags.
-- `docs/`: player docs (`download.md`, `usage.md`) and the research record (`binding-research.md`, `history.md`, `diagnostic-audit.md`, `build.md`).
+- `docs/`:
+  - player docs: `download.md`, `usage.md`
+  - development guide: `README.md`, the place to resume
+  - research record: `binding-research.md`, `history.md`, `diagnostic-audit.md`, `archived-builds.md`
+  - `build.md`
+  - the review with per-finding status: `review.md`
 
 ## Commands
 
@@ -27,7 +35,7 @@ python3 tools/build.py             # current test VPK at the root; needs Modlock
 python3 tools/build.py --standard  # or another flag from archive/README.md; writes to archive/
 ```
 
-Prerequisites: Python ≥3.11, Node ≥20 and Modlock v0.1.150, found via `PATH`, `$MODLOCK` or `.tools/modlock`. `build.py` refuses any other Modlock version. Run a focused suite with `node --test tests/native*.test.js tests/binding_context.test.js`.
+Prerequisites: Python ≥3.11, Node ≥20 and Modlock v0.1.150, found via `PATH`, `$MODLOCK` or `.tools/modlock`. `build.py` refuses any other Modlock version. Run a focused suite with `node --test tests/native*.test.js tests/binding_context.test.js tests/binding_owners.test.js tests/guarded_save.test.js`.
 
 Without Modlock you can still run the tests and inspect what ships:
 
@@ -41,7 +49,17 @@ cd tools && python3 -B -c "import build,sys; sys.stdout.buffer.write(build.scrip
 
 - `build.py` is not a bundler. It fetches Valve's layouts at the pinned GameTracking `REV`, checks their SHA-256 (`LAYOUTS`, `pinned_resource`), and inserts templates at exact string markers. `insert_after` and `replace_once` raise unless a marker occurs exactly once. It then compiles with Modlock, decompiles, and checks the package against an independent path allow-list (`verify`).
 - The shipped scripts are assembled. `script_source(protected=True)` is `extra_jump.js` plus spliced reader and editor modules. The native editor and guarded save suites import the assembled script. Other suites cover smaller modules or historical variants. **Review the assembled output, not only the `src/` diff.**
-- Review the [snapshot changes](docs/build.md#rebuild-and-review-a-change) after rebuilding. Historical packages should reproduce byte for byte. Run the full suite after touching any file in `src/` or `tools/`.
+- One source file can hold two variants:
+  - `// @guarded` … `// @original` … `// @endguarded` blocks are selected by `protected=True`.
+  - `// @shared <name>` includes `src/shared/<name>.js`.
+  - Malformed or unclosed markers raise.
+- `current_version()` rewrites `J46 ` to `J48 ` and `amk46_` to `amk48_` in the shipped scripts. Sources such as `native_editor.js` still say J46, so check prefixes in the assembled output, not in `src/`.
+- Any change to shipped output changes `tests/build-digests.json`, and CI fails until the snapshot is updated. Follow [the snapshot steps](docs/build.md#rebuild-and-review-a-change):
+  - write a candidate to `build/` with `--snapshot`
+  - `diff` it against the checked-in file
+  - replace the file only if the diff matches the intended change
+
+  Commit source, VPK and snapshot together. Archived packages must not change. Run the full suite after touching any file in `src/` or `tools/`.
 
 ## Invariants
 
@@ -56,7 +74,7 @@ Do not break these without calling it out in the PR.
 - Keep exactly one VPK at the root. A new test build means:
   - move the old VPK into `archive/` with a row and rebuild flag in `archive/README.md`
   - update `DEST`, `docs/download.md`, `docs/build.md` and the Windows check in `docs/binding-research.md` only when there is a new hypothesis to test
-- Each new experiment takes the next J-number in log prefixes (`[Jump] J48 …`) and private names (`amk48_…`). Never reuse an older prefix.
+- Each new experiment takes the next J-number, J49 at the time of writing, in log prefixes (`[Jump] J49 …`) and private names (`amk49_…`). Never reuse an older prefix.
 - No player files, raw F7 logs or player identifiers in commits.
 
 ## Code style
@@ -76,7 +94,7 @@ Do not break these without calling it out in the PR.
 
 ## Pull requests
 
-- Use a non-draft PR into `main`. The title says what the build checks or changes.
+- Use a non-draft PR into `main`. The title says what the build checks or changes. The **Checks** workflow must pass.
 - If the root VPK changed, the body opens with:
   - the download link pinned to the commit (`/raw/<sha>/<vpk>`), the size and the SHA-256
   - **Windows check** steps
