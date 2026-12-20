@@ -1,6 +1,6 @@
 # Four keys for Jump
 
-[Latest Windows result](#j56-on-windows) · [Current scope and open questions](README.md)
+[Latest Windows result](#j57-on-windows) · [Current scope and open questions](README.md)
 
 Earlier “next check” notes describe the investigation at that point. The results below cover one setup. Screenshots document what the player saw and may include other mods.
 
@@ -407,7 +407,7 @@ After [PR #58](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/5
 
 **First save and restart.** The extra editor opened at slot 3. Deadlock interpreted two `+in_mantle` requests in order, Y (scancode 28) and H (scancode 11). J54 reported EMPTY then SAVED. Reopening Settings showed **Space OR J OR Y OR H** on one line. A full game restart with the same VPK returned `https=FOUND account=READY`. The row showed the same order before editing. Each of the four displayed keys and the four older console keys triggered Jump individually. Account separation remains untested.
 
-**Requested cleanup.** The player checked I, L, O and U individually in F7. Each returned exactly `+in_mantle`. After the player manually unbound just those four keys, none triggered Jump and all four displayed keys still did. The final log showed a successful `user_keys.vcfg` save at 175 bytes before cleanup and 95 bytes afterward, with no further Jump assignment or label save observed. File sizes cannot verify contents. The removals still need confirmation after another launch.
+**Requested cleanup.** The player checked I, L, O and U individually in F7. Each returned exactly `+in_mantle`. After the player manually unbound just those four keys, none triggered Jump and all four displayed keys still did. The final log showed a successful `user_keys.vcfg` save at 175 bytes before cleanup and 95 bytes afterward, with no further Jump assignment or label save observed. File sizes cannot verify contents. See [J57 on Windows](#j57-on-windows) for the later Hideout check.
 
 **Restored editors.** Clicking each of Space, J, Y and H selected the corresponding field. Both editors showed all four labels in order and Confirm appeared disabled. The warning fit on one line at 2560 × 1440. With Y or H selected, the two original trash buttons appeared disabled and J was gray. With Space selected in the native dialog, only Space had the outline and cursor, but J stayed bright green. The player confirmed the color persisted across pointer movement, clicks and repeated openings.
 
@@ -440,6 +440,20 @@ After [PR #60](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/6
 J56 returned control of the keycap to the native renderer on focus. That exposed the difference between the default gray Space key and a green custom binding. J57 keeps the existing display copy visible for plain Space during capture. The [focused style](../src/focus_key.css) gives it the same green fill and 5% opacity as the other selected keys. Deadlock still handles the cursor and input. Conflicts and icon keys keep the native display.
 
 The [focus tests](../tests/native_idle.test.js) cover opening through Space, switching to J and back, and releasing the copy for conflicts and the extra editor. The [restart test](../tests/slot_memory.test.js) verifies the saved order and cancellation without a write. The diagnostic `[Jump] J57 popup=focus,copy` indicates which displays were requested without logging key names. The [J57 Windows check](usage.md#j57-windows-check) will establish the actual color.
+
+## J57 on Windows
+
+After [PR #61](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/61) merged, the player reported installing the new VPK and launching Deadlock. The single root VPK at `24fc703` and the download from main matched the reviewed 532,326-byte J57 build. The installed bytes were not independently checked. The [focused Space check](usage.md#j57-windows-check) passed. The player opened Jump through Space and saw a green Space keycap with J, Y and H gray, then clicked Cancel without changing any bindings. This confirms the Space color fix.
+
+The player reported that opening through Space or J left Confirm gray on the first two fields. Selecting either extra field made it green. They requested green Confirm across all four fields unless there is a conflict.
+
+After relaunch, I, L, O and U produced no visible hero action in the Hideout. The [earlier cleanup](#j54-on-windows) held for Jump in this session. This cannot establish whether those keys are used in other contexts.
+
+## J58 on Mac
+
+The native dialog contains two Confirm controls. J58 shows the existing green button from the extra editor while the visible keys are unchanged, including when the game disables its save button during capture. Confirm on an unchanged draft closes the dialog without submitting the original pair, sending commands or updating stored labels. Valid edits still use the existing native or guarded save path.
+
+The [Confirm simulations](../tests/confirm.test.js) cover both native entry points, switching to either extra slot, correction after a conflict, a rejection between samples and an older popup receiving a click. The [storage test](../tests/slot_memory.test.js) checks all four restored slots without additional writes. The [Windows check](usage.md#j58-windows-check) still needs to confirm the visible color.
 
 ## What remains open
 

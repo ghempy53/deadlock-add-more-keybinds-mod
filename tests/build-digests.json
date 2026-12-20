@@ -1,21 +1,22 @@
 {
   "assembly": {
     "amk-v1.html": "2d509dc024453ee5c33e0e82680756e5a3c9e720efb464e6d807b5f0b5f2dfda",
-    "amk_discovery.js": "1db9e0692690c6eee80abe35165e731f14c8cd4f8f0d5b1d621477f2dc3f1592",
+    "amk_discovery.js": "2378d8b19f143732c4b3d6243ae31e8301de5e8ce54e03cc37ba30ae8aeb90ad",
     "amk_j44_control.vcfg": "fc8c949572e3d612b7c0c3ebdf076e8ccff86afe75fc0c88dc2527961a3d91c6",
     "citadel_popup_keybind.xml": "a52c4424bf04cfd187ebc0004c948064e9c474e0208994a8f2e70d3382bf0c67",
-    "extra_jump.css": "5304b2ec7a8e41df27618cd32f2dc8d8df17f47f47cd6cb992219772d18e7f70",
-    "extra_jump.js": "0cf09ae818ab529e8a428b51b6c94ecccceb5e56b88a12150196a43df024d71e",
+    "extra_jump.css": "8eb77ee550949af6c43047335c55631a27236fdacfa9ee591a9027d01828732c",
+    "extra_jump.js": "80038b2967bd49527728171c464e63d932cc494a97a499779044c679f63daa05",
     "hud_hideout.xml": "9e1517c12fc4851c6b6d47f0f9a7d3b96c395a94cf31249fb4682290ec53024b",
     "popup_settings.xml": "87f00aac648a2e4137129d898fa6b81f4ebdde43821922f5194aa7ca606e01d1"
   },
   "packages": {
-    "add-more-keybinds-jump-focus.vpk": "c1a080c7d3573a0f80a7c884ef5cdd9e8c2e98ceba26c0803071368530aa519a",
+    "add-more-keybinds-jump-confirm.vpk": "b353f478a68c14e611af2914fa301107855f971a98617914f661e269511468aa",
     "archive/add-more-keybinds-jump-check.vpk": "7ce20deaf6e801a8678b9cf5f751f7ded1f676803e635c40ec8d3c29d68fd5a1",
     "archive/add-more-keybinds-jump-controls.vpk": "463e82d1c320913750cd80bbe6b61848b5e341ac374a3b94fe78e66019cc3e8d",
     "archive/add-more-keybinds-jump-discovery.vpk": "3ec96adfb89f874a1409cdb6dffc5ff7b583cc4c0e683c152cfde9a8f107759e",
     "archive/add-more-keybinds-jump-engine.vpk": "b15f11f1cfddf86da2a15ec33141c05e41772f88a45b5f50bcd433fc1321493a",
     "archive/add-more-keybinds-jump-files.vpk": "f460fb0ca859c4dfeb1e103332560bab3c8a370710781d6dd9875c845e79b3cb",
+    "archive/add-more-keybinds-jump-focus.vpk": "c1a080c7d3573a0f80a7c884ef5cdd9e8c2e98ceba26c0803071368530aa519a",
     "archive/add-more-keybinds-jump-guarded.vpk": "8d1a08a2fed1f4743c38518c6bbd8312aa93dbc66f76f96fb0b6f651e18b8177",
     "archive/add-more-keybinds-jump-https.vpk": "ad3efebf54614432601fb80f36c838b3272753e0196eb92d42b5d326f2b50ee4",
     "archive/add-more-keybinds-jump-hud.vpk": "991d07952a2c9e1657f2fbcf7290ac9630b42a3fb166cf390aa058d7acb0e373",

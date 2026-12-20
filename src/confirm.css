@@ -1,0 +1,5 @@
+
+/* For an unchanged Jump draft use the existing green CTA, even while
+   Deadlock disables its own save button to listen for a key. */
+.AMKJump.AMKConfirmReady #ConfirmBinding { visibility: collapse; }
+.AMKJump.AMKConfirmReady #AMKConfirm { visibility: visible; }

@@ -619,6 +619,13 @@
             return find("AMKBinding" + slot).FindChildrenWithClassTraverse("AMKConflict")[0];
         });
         var pendingClear = null;
+// @confirm
+        var refreshNative = false;
+        function canConfirm() {
+            if (!activeDialog() || opening.session === "!" || opening.session !== memorySession()) return false;
+            return !row || (row.IsValid() && row.GetAttributeString("amk48_edit", "") === opening.edit);
+        }
+// @endconfirm
 
         // The hidden native glyphs are temporary recorders, never a fifth key.
         var copies = layer ? [find("AMKDisplay1"), find("AMKDisplay2")] :
@@ -750,6 +757,23 @@
                 show(cap, key);
             });
             if (resetExtras) resetExtras.enabled = draft.some(Boolean) || blocked.slice(2).some(Boolean);
+// @confirm
+            // An activation can see a transient rejection between samples.
+            // Recheck once even if the next sample matches the previous one.
+            if (force) refreshNative = true;
+            // A focused field is still a valid selection. Ignore the two
+            // disposable recorder glyphs when comparing the visible draft.
+            var nativeEdit = !recording && nativeChanged();
+            var rejected = !recording && (recorders.some(invalid) || recorders.some(occupied));
+            var unchanged = !nativeEdit && !pairChanged() && !extraChanged();
+            // Two unreadable native values ("?") need not be the same binding.
+            // In that case leave an original-only submission to Deadlock.
+            var closeOnly = unchanged && (recording || pair.indexOf("?") < 0);
+            confirm.enabled = valid && !rejected && (closeOnly ||
+                (!opening.preview && !pairChanged() && extraChanged() &&
+                 (!nativeEdit || find("ConfirmBinding").enabled)));
+            dialog.SetHasClass("AMKConfirmReady", !recording && closeOnly);
+// @unconfirmed
             // A live stock draft can only be submitted through the game's
             // own enabled Confirm. Never submit either disposable recorder.
             // The + editor and a borrowed listener can preview an original
@@ -757,6 +781,7 @@
             var ready = recording || (!recorders.some(active) && !recorders.some(invalid) &&
                 !recorders.some(occupied) && (!nativeChanged() || find("ConfirmBinding").enabled));
             confirm.enabled = valid && !capture && !pairChanged() && extraChanged() && ready;
+// @endconfirm
             // Borrow the stock button's position while the extras need validation.
             var guard = !valid || extraChanged();
 // @memory
@@ -771,8 +796,17 @@
                 });
             }
 // @endmemory
+// @confirm
+            // Neither a native conflict nor an invalid input can fall
+            // through to the stock Bind Anyway action.
+            guard = guard || rejected;
+// @endconfirm
             dialog.SetHasClass("AMKDuplicate", !recording && guard);
+// @confirm
+            return guard || closeOnly;
+// @unconfirmed
             return guard;
+// @endconfirm
         }
 
         // Only the first two indices exist in the game. Disable the stock save
@@ -917,7 +951,11 @@
             setText("");
             entry.visible = true;
             if (entry.SetAcceptsFocus) entry.SetAcceptsFocus(true);
+// @confirm
+            // Focus alone leaves the last validation result intact.
+// @unconfirmed
             confirm.enabled = false;
+// @endconfirm
             function focus(attempt) {
                 if (capture !== current || !panel.IsValid() || !activeDialog()) return;
                 // Never let one press reach both the native recorder and a
@@ -1091,11 +1129,15 @@
         function watchOriginals() {
             var button = find("ConfirmBinding");
             button.SetPanelEvent("onactivate", function () {
+// @confirm
+                if (recording || !canConfirm() || !button.enabled || !button.visible || draw(true)) return;
+// @unconfirmed
 // @memory
                 if (opening.session === "!" || opening.session !== memorySession()) return;
 // @endmemory
                 if (recording || !activeDialog() || !button.enabled || !button.visible ||
                         draw() || recorders.some(invalid)) return;
+// @endconfirm
                 $.DispatchEvent("CitadelConfirmKeyBind", button);
             });
             function returnToStock() {
@@ -1117,7 +1159,12 @@
                 if (capture && recorders.some(active)) returnToStock();
                 var state = [read(primary), read(secondary), occupied(recorders[0]), occupied(recorders[1]),
                     recorders.some(active), recorders.some(invalid), button.enabled];
+// @confirm
+                if (last && (refreshNative || state.some(function (value, i) { return value !== last[i]; }))) {
+                    refreshNative = false;
+// @unconfirmed
                 if (last && state.some(function (value, i) { return value !== last[i]; })) {
+// @endconfirm
                     // Invalidate a pending removal check on a native edit too.
                     if (state[0] !== last[0] || state[1] !== last[1]) draft = draft.slice();
                     draw();
@@ -1185,7 +1232,11 @@
             var lastActive = -1;
             var stale = ["", ""];
             var request = capture = { index: i };
+// @confirm
+            // Focus alone leaves the last validation result intact.
+// @unconfirmed
             confirm.enabled = false;
+// @endconfirm
             $.Msg("[Jump] Listening for slot " + slot + " in Bind Hotkey.");
 
             // Clicking Space or J may already have started capture. Asking for
@@ -1343,7 +1394,19 @@
             });
         });
         confirm.SetPanelEvent("onactivate", function () {
+// @confirm
+            if (!canConfirm()) return;
+            // A change to the real pair must finish native capture before
+            // a mixed save. Merely selecting an unchanged key can close.
+            if (!recording && nativeChanged() && recorders.some(active)) return;
+            // A borrowed recorder may have received a new key or rejection
+            // just before its next sample. Never commit the previous draft.
+            if (capture && !capture.input && (pendingClear || recorders.some(function (r) {
+                return read(r.glyph) || invalid(r) || occupied(r);
+            }))) return;
+// @unconfirmed
             if (capture || !activeDialog()) return;
+// @endconfirm
 // @guarded
             draw(true);
 // @original
@@ -1353,6 +1416,15 @@
             var commitNative = !recording && nativeChanged();
             confirm.enabled = false;
 // @guarded
+// @confirm
+            stop();
+            if (!extraChanged()) {
+                // No cache update, native confirmation or browser write.
+                if (layer) return dismiss();
+                $.DispatchEvent("UIPopupButtonClicked", "");
+                return;
+            }
+// @endconfirm
             var expected = commitNative ? [read(primary), read(secondary)] : null;
             if (!save(row, opening, draft, owners, original, expected, find("ConfirmBinding"))) return;
             opening.keys = draft.slice();
