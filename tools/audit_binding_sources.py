@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import html
 import re
+import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
@@ -14,6 +15,15 @@ REVISION = "f01138fa6ce761352d3e3cc76661d6b9731602ad"
 DIGEST = "646ace7c63c3c355a26ad5be08ba4de94d68ebb5239c1b0e725b48e1f5239dd8"
 STARTUP_DIGEST = "f058aaf40720bf1ad10dff44f979ad21de1b5920cf8976651c08dc0d944981d5"
 STARTUP_PATH_DIGEST = "a72c9ad0e4b428c16d5dc54eaff5a66e8db783ea3690b38f96dcf8b6ed4f066b"
+MAP_DIGEST = "8a5de6ad2c06ae0a2bec50e7d242e2d94c02ab0ea7d0cc4014a91a43d86c41b0"
+MAP_GROUPS = {
+    "UI": [f"game/*/pak01_dir/panorama/**/*.{suffix}" for suffix in ("xml", "js", "css")],
+    "Support": [
+        "game/citadel/bin/win64/client_strings.txt",
+        "game/citadel/resource/localization/citadel_main/citadel_main_english.txt",
+        "DumpSource2/convars.txt",
+    ],
+}
 GROUPS = {
     "Client events": ["DumpSource2/schemas/client/Event*.h"],
     "Protocols": ["Protobufs/**/*.proto"],
@@ -53,14 +63,15 @@ def startup_paths(root):
     return paths
 
 
-def read_snapshot(root, startup=False):
+def read_snapshot(root, startup=False, *, keymap=False):
     if startup:
         groups = {"Startup": startup_paths(root)}
         expected, count = STARTUP_DIGEST, 63
     else:
+        inventory = MAP_GROUPS if keymap else GROUPS
         groups = {name: sorted(p for pattern in patterns for p in root.glob(pattern))
-                  for name, patterns in GROUPS.items()}
-        expected, count = DIGEST, 625
+                  for name, patterns in inventory.items()}
+        expected, count = (MAP_DIGEST, 966) if keymap else (DIGEST, 625)
     digest = hashlib.sha256()
     texts = {}
     for path in sorted((p for paths in groups.values() for p in paths), key=Path.as_posix):
@@ -97,13 +108,50 @@ def audit_startup(files):
     matches(defaults, r'^\s*"(?:i|k|l|space|A_BUTTON)"\s+')
 
 
+def audit_map(files):
+    ui, support = files["UI"], files["Support"]
+    print("Panorama", dict(sorted(Counter(p.suffix for p in ui).items())))
+    base = Path("game/citadel/pak01_dir/panorama/layout")
+    settings = ET.fromstring(ui[base / "popups/popup_settings.xml"])
+    hotkeys = settings.find(".//*[@id='citadel_settings_hotkeys']")
+    for tag in ("PopupSettingsSettingsSubsection", "CitadelSettingsKeyBinder", "CitadelSettingsPingKeyBinder"):
+        print("  Settings hotkeys", tag, len(list(hotkeys.iter(tag))))
+    # The XML declares hosts. Native code may attach children or data later.
+    for layout, tag in (("citadel_keybind_map_view", "KeybindMapKeyboard"),
+                        ("tooltips/citadel_tooltip_keybind_map", "KeybindMapTooltipGroups")):
+        host = ET.fromstring(ui[base / (layout + ".xml")]).find(f".//*[@id='{tag}']")
+        print("  Static children of", tag, len(host))
+    print("Owners, views and selected-command fields")
+    layouts = {p: text for p, text in ui.items() if p.suffix == ".xml"}
+    matches(layouts, r'CitadelShowKeybindMapPopup|<CitadelKeybindMapView|id="(?:ReplaceRadios|SelectedCommand(?:Scope|Name|Bind[0-9]+))"|'
+                     r'id="(?:PopupManager|TooltipManager)"')
+    print("Native event and traversal names (not callable signatures)")
+    matches(support, r"^CitadelKeybindMap(?:ShowKeyTooltip|HideKeyTooltip|KeyActivated)$|"
+                     r"SettingsMenu_ForEachKeybindMapKeyBinder.*EventShow(?:KeybindMap|SettingsShare)Popup")
+    print("Key state, tooltip styling and scope")
+    styles = {p: text for p, text in ui.items() if p.suffix == ".css"}
+    matches(styles, r"\.NoBinds\b|\.HasCaption #KeybindMapTooltipCaption|\.KeybindMapKey\.Bound$|"
+                    r"#ChordModifiers\.Shown|\.ChordModifier\.Used|\.KeybindMapTooltipCommand$|\.KeybindMapTooltipScopes$")
+    matches(support, r'^citadel_keybind_map_keyboard_layout |^input_button_code_is_scan_code_scd |'
+                     r'^citadel_settings_hide_keybind_delete_confirm |"citadel_keybind_map_(?:hint|no_command_bound)"')
+    print("Map event or tooltip command references in layouts and scripts")
+    matches({p: text for p, text in ui.items() if p.suffix != ".css"},
+            r"CitadelKeybindMap(?:ShowKeyTooltip|HideKeyTooltip|KeyActivated)|KeybindMapTooltipCommand")
+    print("Engine markers in UI text (static coverage only)")
+    matches(ui, r"in_mantle|scancode[0-9]+|user_keys(?:_0_slot0)?\.vcfg")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path, help=f"GameTracking-Deadlock source tree at {REVISION}")
-    parser.add_argument("--startup", action="store_true",
-                        help="inspect only the 63 stock configuration and script files")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--startup", action="store_true", help="inspect only the 63 stock configuration and script files")
+    mode.add_argument("--map", action="store_true", help="trace the Keybind Map in 966 pinned UI and support files")
     args = parser.parse_args()
-    files = read_snapshot(args.snapshot, args.startup)
+    files = read_snapshot(args.snapshot, args.startup, keymap=args.map)
+    if args.map:
+        audit_map(files)
+        return
     if args.startup:
         audit_startup(files["Startup"])
         return

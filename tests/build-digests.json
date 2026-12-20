@@ -1,20 +1,23 @@
 {
   "assembly": {
-    "amk_discovery.js": "bb7d6c98f2657ec7b483876b7f237f51b1ef3cfacc03ae0561a42e75961cbd2b",
+    "amk_discovery.js": "ad67edb40a85d39d0f71f23b3e5376e3f61048301c5a317c550e22b170c973b3",
     "amk_j44_control.vcfg": "fc8c949572e3d612b7c0c3ebdf076e8ccff86afe75fc0c88dc2527961a3d91c6",
+    "amk_live_map.js": "24d210340f0e60a22dee22911bb4d0964c316af306a5f074deaa8a56ebf087f2",
     "citadel_popup_keybind.xml": "a52c4424bf04cfd187ebc0004c948064e9c474e0208994a8f2e70d3382bf0c67",
     "extra_jump.css": "0a27fcd060512a5241bb2a2c9d13b78e5e85a482cec994baa8d4bf0ea1135183",
-    "extra_jump.js": "76db9d88f8c53bc4323c94971bfe493aa7c538b4ec5c7accb3f1acb8b67b5b3d",
+    "extra_jump.js": "bf5864adaf00cc00663abb8809902dcbac1fa158bd78fad27e1c965d50540a75",
     "hud_hideout.xml": "9e1517c12fc4851c6b6d47f0f9a7d3b96c395a94cf31249fb4682290ec53024b",
+    "popup_keybind_map.xml": "946a14c771c290a3e877a67942fab029f0166db75ff7f5dffc7f487334a76352",
     "popup_settings.xml": "9cd56541e1b2331e49c1af09a9703b923d289535c5b89faec359d12632fa812a"
   },
   "packages": {
-    "add-more-keybinds-jump-guarded.vpk": "8d1a08a2fed1f4743c38518c6bbd8312aa93dbc66f76f96fb0b6f651e18b8177",
+    "add-more-keybinds-jump-map.vpk": "bfebd579455397a35d78fd0ab9ab1bab02905aedff52d04ba3661fda9232c146",
     "archive/add-more-keybinds-jump-check.vpk": "7ce20deaf6e801a8678b9cf5f751f7ded1f676803e635c40ec8d3c29d68fd5a1",
     "archive/add-more-keybinds-jump-controls.vpk": "463e82d1c320913750cd80bbe6b61848b5e341ac374a3b94fe78e66019cc3e8d",
     "archive/add-more-keybinds-jump-discovery.vpk": "3ec96adfb89f874a1409cdb6dffc5ff7b583cc4c0e683c152cfde9a8f107759e",
     "archive/add-more-keybinds-jump-engine.vpk": "b15f11f1cfddf86da2a15ec33141c05e41772f88a45b5f50bcd433fc1321493a",
     "archive/add-more-keybinds-jump-files.vpk": "f460fb0ca859c4dfeb1e103332560bab3c8a370710781d6dd9875c845e79b3cb",
+    "archive/add-more-keybinds-jump-guarded.vpk": "8d1a08a2fed1f4743c38518c6bbd8312aa93dbc66f76f96fb0b6f651e18b8177",
     "archive/add-more-keybinds-jump-hud.vpk": "991d07952a2c9e1657f2fbcf7290ac9630b42a3fb166cf390aa058d7acb0e373",
     "archive/add-more-keybinds-jump-lookup.vpk": "157619636fbec0f552b6b9e3ade9f604d966b2cd0f983fd19d5e8ad99cd63954",
     "archive/add-more-keybinds-jump-native.vpk": "dba1203f85240359149b692c8b90b13d27d788488a0ab5e49eaf2d3420a37b05",

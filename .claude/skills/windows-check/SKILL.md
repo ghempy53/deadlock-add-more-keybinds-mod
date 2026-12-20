@@ -15,12 +15,12 @@ Never invent these values. Read each one.
 2. **Commit.** The VPK must be committed and pushed. Get the commit with `git log -1 --format=%H -- <vpk>`.
 3. **Size and hash.** Get the size with `stat -c %s <vpk>` (`stat -f %z` on macOS). Get the hash with `sha256sum <vpk>` (`shasum -a 256` on macOS). Write the size with thousands separators.
 4. **Repository.** Take `owner/repo` from `git remote get-url origin`.
-5. **Experiment tag.** Find the new `[Jump] Jxx` prefix in the assembled scripts, not only in `src/`:
+5. **Experiment tag.** Check the assembled editor, Hideout script and map observer for the current `[Jump] J49` prefix.
    ```sh
-   cd tools && python3 -B -c "import build,sys; sys.stdout.buffer.write(build.script_source(protected=True)+build.discovery_hud(protected=True))" | grep -o '\[Jump\] J[0-9]*' | sort -u
+   python3 -B -c "from tools import build; import sys; sys.stdout.buffer.write(build.script_source(live=True) + build.discovery_hud(live=True) + (build.SOURCE / 'live_map.js').read_bytes())" | grep -o '\[Jump\] J[0-9]*' | sort -u
    ```
-   Change `protected=True` to match the variant that `DEST` builds.
-6. **Steps.** Skip completed checks. Only ask for a new observation that can settle a specific uncertainty. Base the steps on the "One Windows check" section of `docs/binding-research.md`, which must already describe this build. Note which context runs the test (Hideout, Settings, Bind Hotkey) and any waits.
+   Use the variant built by `DEST`. J49 uses `live=True`. The [build tests](../../../tests/test_build.py) compare all three scripts with the packaged bytes.
+6. **Steps.** Skip completed checks. Only ask for a new observation that can settle a specific uncertainty. Use the [current Windows check](../../../docs/binding-research.md#one-windows-check). For J49, keep the [map experiment](../../../docs/keybind-map.md#live-experiment) separate from the completed J48 checks.
 
 ## 2. Draft the PR section
 
@@ -32,8 +32,8 @@ Put this near the top of the PR body. Keep the wording plain, with bold UI names
 ## Windows check
 
 1. After merging, download <vpk> from the root of main. With Deadlock closed, save your previous Jump file outside the game folders and install the new one under the same Jump slot in addons. Keep only one Jump VPK enabled.
-2. <Where to go and how long to wait, e.g. "Enter the Hideout and wait ten seconds.">
-3. <What to click, what to read, and what to skip. Say "Skip + and Confirm" when the test must not save.>
+2. <Where to go and how long to wait.>
+3. <What to observe and which actions to avoid.>
 4. Send <what to observe> with the `[Jump] Jxx` lines and any Panorama errors from F7. <"No commands, typing or saving needed." when true.>
 
 If launch or the HUD fails, close the game and restore the last working copy.
@@ -47,9 +47,9 @@ Check each item in the same PR:
 
 - [ ] The superseded root VPK has moved to `archive/` (`git mv`), with a row in `archive/README.md`: name, last-test PR link and rebuild flag.
 - [ ] `tools/build.py`: `DEST` and a new flag in `suffixes`, so the previous build still rebuilds into `archive/`.
-- [ ] The new VPK name and steps appear in `docs/download.md`, `docs/build.md` and the "One Windows check" section of `docs/binding-research.md`.
+- [ ] `docs/download.md` and `docs/build.md` name the new VPK and link to the Windows check in `docs/binding-research.md`.
 - [ ] `docs/history.md` has a "Windows test after PR #NN" section for the previous build's result, if the maintainer reported one.
-- [ ] The full suite passes: `node --test tests/*.test.js`.
+- [ ] Report the [local Python, Node and Lua checks](../../../docs/build.md#test-a-checkout). This repo uses no CI/CD.
 
 ## Rules
 

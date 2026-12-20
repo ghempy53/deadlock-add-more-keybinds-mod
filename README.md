@@ -6,10 +6,10 @@ Open **Settings → Keybinds → Movement** to assign up to **four keys to Jump 
 
 ## Install on Windows
 
-The [J48 test build for client 6913](docs/download.md) includes Hideout diagnostics. Both extra slots were blank on Windows. Saving a new key with J48 still needs testing.
+The [J49 build for client 6913](docs/download.md) is for private testing. It inspects the native **Keybind Map** when you open it. Map observations never fill the extra slots or change bindings. [Windows check](docs/binding-research.md#one-windows-check)
 
 1. Close Deadlock and move any previous Jump VPK outside the game folders.
-2. Download [`add-more-keybinds-jump-guarded.vpk` from main](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-guarded.vpk).
+2. Download [`add-more-keybinds-jump-map.vpk` from main](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-map.vpk).
 3. Copy it into `game\citadel\addons` under the previous Jump filename or a free numbered name such as `pak91_dir.vpk`. Keep only one copy.
 
 To uninstall, close the game and move that VPK out of the folder. Saved bindings remain active.

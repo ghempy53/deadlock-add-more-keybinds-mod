@@ -21,13 +21,22 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 ## One Windows check
 
+Use **J49**, `add-more-keybinds-jump-map.vpk`, only for the [live map comparison](keybind-map.md#live-experiment). No reassignment, save, console command or gameplay input is needed. Stop at an unexpected launch, control, popup or key change.
+
+1. After merging, [install one copy](download.md) from main as `pak91_dir.vpk` with the game closed. Keep the old Jump package outside the game folders. Confirm launch before proceeding.
+2. In **Settings → Keybinds → Movement**, check the two Jump keys and which key currently moves right. Open **View Keybind Map**. Leave the pointer over the title for four seconds. Keep Shift and other modifiers released.
+3. Hover **Space → Move right (D only if confirmed) → J → I → L → Move right**. Hold each for three seconds. Rest on the title for one second between keys and at the end. Only include a known empty key if independently verified without edits. Note the visible captions for the two console-only keys. Never click a key.
+4. Close the map, wait four seconds, then capture only the `[Jump] J49` lines in F7 and relevant Panorama errors. If another mod changes the map or a tooltip, flag it. Stop without saving.
+
+## Completed J48 check
+
 **Completed in [J48](history.md#windows-test-after-pr-48).** The protocol allowed ten seconds in the Hideout and four seconds in **Settings → Keybinds → Movement** before reading Jump. It checked slots 3 and 4 two seconds after opening each original key, then the row one second after **Cancel**. The **+** editor and **Confirm** were outside this test.
 
 The Hideout watcher lasts about five minutes once active. A popup-only result could first appear on the row **after Cancel**. That path has been simulated. Neither native entry returned keys in this run.
 
 ## What changed in J48
 
-The J46 measurements below carry forward with the `[Jump] J48` prefix. A `saved-none` result means that the reader found no matching extra Jump keys. Other commands can still occupy those keys. The [reader](../src/binding_owners.js) classifies assignments separately from the preview. Only occupied key names pass between layouts for conflict checks. The [editor](../src/owner_guard.js) keeps vetoes for this visit, checks again on Confirm and never infers that a missing result means a key is free.
+The J46 measurements below carry forward with the `[Jump] J48` prefix. A `saved-none` result means that the reader reported no matching extra Jump keys. [Even unanswered per-key queries can produce this result](keybind-map.md#reading-j48-correctly). Other commands can still occupy those keys. The [reader](../src/binding_owners.js) classifies assignments separately from the preview. Only occupied key names pass between layouts for conflict checks. The [editor](../src/owner_guard.js) keeps vetoes for this visit, checks again on Confirm and never infers that a missing result means a key is free.
 
 When both kinds of binding change, the [save path](../src/guarded_save.js) asks Deadlock to update its pair first. It waits up to one second for the row to show that pair. It then requests replacements before removals. A failed check can stop the batch. If no live reader is available before or after a command, the mod may proceed on dispatch alone. `save=native-unverified` means the new pair could not be confirmed. `save=interrupted` means a request or its verification failed. Neither message includes raw exception text.
 
@@ -58,7 +67,7 @@ The [simulations](../tests/native_editor.test.js) supply artificial readers and 
 
 ### Keybind Map coverage
 
-The [context check](../src/binding_context.js) only inspects an existing [KeybindMapView](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_keybind_map.xml#L29) and its [keyboard panel](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/citadel_keybind_map_view.xml#L7-L12). Both were absent from the J48 samples. The [Share preview][preview] has its own ID and can represent a different profile. The [visible map in #12](history.md#windows-test-after-pr-12) missed I and L. [Client symbols][iterator] associate both popups with Settings binder enumeration. There is no evidence yet that a loaded map exposes an independent engine binding table.
+The [context check](../src/binding_context.js) only inspects an existing [KeybindMapView](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_keybind_map.xml#L29) and its [keyboard panel](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/citadel_keybind_map_view.xml#L7-L12). Both were absent from the J48 samples. The [Share preview][preview] has its own ID and can represent a different profile. The [visible map in #12](history.md#windows-test-after-pr-12) missed I and L. [Client symbols][iterator] associate both popups with Settings binder enumeration. The [loaded map investigation](keybind-map.md) traces the separate tooltip manager and the generated key controls. J48 did not target either. No evidence yet shows that they expose engine command ownership.
 
 ## What J45 measures
 
@@ -288,9 +297,10 @@ For the [offline source audit](../tools/audit_binding_sources.py), use an unpack
 ```sh
 python3 tools/audit_binding_sources.py /path/to/GameTracking-Deadlock
 python3 tools/audit_binding_sources.py --startup /path/to/GameTracking-Deadlock
+python3 tools/audit_binding_sources.py --map /path/to/GameTracking-Deadlock
 ```
 
-The first inventory includes 475 layouts, 57 client event definitions, 54 protocol schemas, six Panorama scripts, 14 English resources, ten defaults and nine supporting files. The second checks the paths and contents of the 63 configuration and script files independently. The inventories overlap. A search miss describes this snapshot only.
+The first inventory includes 475 layouts, 57 client event definitions, 54 protocol schemas, six Panorama scripts, 14 English resources, ten defaults and nine supporting files. The second checks the paths and contents of the 63 configuration and script files independently. The map check verifies 963 Panorama texts plus the client string list, English Citadel labels and convars. The inventories overlap. A search miss describes this snapshot only.
 
 ## What would justify automatic import?
 
@@ -364,3 +374,12 @@ Find a read-only interface or a native control whose value changes with the **en
 [assignment-lines]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/bin/win64/engine2_strings.txt#L7679-L7680
 [bare-example]: https://github.com/SteamTracking/GameTracking-CS2/blob/f9124d9694e54e9e4d62f04e65c6b2f8353debd2/game/csgo/pak01_dir/resource/csgo_english.txt#L31496-L31515
 [post]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/bin/win64/panoramauiclient_strings.txt#L1167
+
+## Distribution review
+
+This GitHub experiment is for a private test session. It is unfinished and has no GameBanana release or approval. OpenAI Codex implemented the diagnostic, simulations and development notes with AI assistance. The maintainer specified the player workflow, appearance constraints, comparison cases and testing decisions. This record alone cannot establish eligibility for public distribution.
+
+- [Deadlock rules](https://gamebanana.com/games/rules/20948) R-DL.824 and .825 cover unfair advantage and permission to reuse work. Keep a single VPK, one ordinary action per physical input and no gameplay automation, hidden competitive information, process manipulation or external dependency. Remove development diagnostics before release. [Steam Subscriber Agreement §4](https://store.steampowered.com/subscriber_agreement/) separately restricts cheats, tampering, unauthorized UI control and automation. Neither hosting nor private testing establishes Valve authorization.
+- R-DL.847 restricts AI-generated content in the mod and on its submission page, including generated UI. The narrow exception is assisted programming under the [site AI policy](https://gamebanana.com/wikis/2175#H1_13). Audit the provenance of the entire existing UI and code before release. The new observer adds no visible design. A human must understand, review and meaningfully contribute to the finished work. Prompting, accepting output or packaging alone is insufficient. Do not repurpose AI-generated notes as listing copy or use generated media.
+- Disclose actual involvement by category and degree through the AI Usage module. Identify and link the tools and providers used, including [OpenAI Codex](https://openai.com/codex/). Respect third-party licensing, permissions and credits, including Valve's native resources and any incorporated code. The programming exceptions for model training data do not waive attribution or human responsibility.
+- Follow the [site rules](https://gamebanana.com/rules), [Mods submission requirements](https://gamebanana.com/wikis/2058) and R-DL.839. Submit finished work in the right category with a descriptive human-written page, accurate authorship, complete credits, at least two different genuine in-game screenshots and an intact, unprotected download containing only necessary files. Recheck the rules at release.
