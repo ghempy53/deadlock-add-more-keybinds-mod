@@ -11,7 +11,7 @@ Two PRs landed after the review.
   - native-first save ordering
   - named reader modules in `src/shared/`
   - reviewed digests and package checks in `tests/test_build.py`
-  - CI in `.github/workflows/checks.yml`
+  - a CI workflow, removed again in #51: the repository uses no CI/CD
 
   It also moved the J32 templates to [the archive](../archive/j32/). J46 is now an archived package with the `--native-check` flag.
 - **[PR #49](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/49), docs.** It added [earlier build notes](archived-builds.md), a [development guide](README.md) and the J48 Windows result.
@@ -31,14 +31,14 @@ Verified at `89b6241`:
 - `python3 -B tests/test_build.py` passed 8 checks.
 - `node --test tests/*.test.js` passed 429 tests.
 - `lua5.1 tests/vcfg_reader.lua` passed.
-- Not run here: the Modlock build. The PR reports byte-identical rebuilds of all 12 packages. CI checks each packaged script against its assembly, but does not rebuild with Modlock.
+- Not run here: the Modlock build. The PR reports byte-identical rebuilds of all 12 packages. `tests/test_build.py` checks each packaged script against its assembly when run locally, but does not rebuild with Modlock.
 
 ## Summary
 
 - **What it does.** One VPK gives **Jump / mantle** four key slots in Settings. Slots 1–2 are Deadlock's native bindings. Slots 3–4 are console binds that the mod writes with `bind "<key>" "+in_mantle"`.
 - **At review time.** Earlier Windows checks showed working extra keys and blank slots after a restart. The [diagnostic audit](diagnostic-audit.md) identifies which builds received a Windows test.
 - **Biggest risk at review.** The shipped scripts had no single source file. `tools/build.py` assembled them by slicing text out of archived experiment files, so the default build depended on code that looked retired. *Largely addressed in #48* (R1).
-- **Biggest opportunity at review.** Make the shipped output reviewable and tested in CI, and gate further diagnostics on an explicit stop rule. *Done in #48 and the J48 Windows result.*
+- **Biggest opportunity at review.** Make the shipped output reviewable and tested in CI, and gate further diagnostics on an explicit stop rule. *Reviewable and tested locally since #48. CI was declined: the repository uses no CI/CD. The stop rule was met in J48.*
 - **Now.** The open items are product decisions: the default download (R5) and hidden-bind overwrites without a reader (R2). Engineering hygiene is in place.
 - **No high-severity correctness bug was found in the shipped path.** Console commands are limited to an allow-listed key set (`src/extra_jump.js:17-19`, `:503-507`). The build fails fast on hash and marker drift. Logs exclude raw command strings. J48 keeps this: its only console commands are in `src/guarded_save.js:66`.
 
@@ -120,7 +120,7 @@ Severity: **High** = shipped behavior is wrong or unsafe. **Med** = real risk or
 | --- | --- | --- | --- |
 | R1 | Largely addressed (#48) | Live sections moved into named modules in `src/shared/`. No source boundary depends on archived comments. Reviewed digests pin every assembled script and layout. **Remaining:** source files hold two variants behind `// @guarded` / `// @original` markers, so the live code isn't readable as one file. The digests show *that* a shipped script changed, not *what* changed. | `tools/build.py:160-212`, `src/shared/`, `tests/build-digests.json`, `tests/test_build.py:191-193` |
 | R2 | Partly addressed (#48, #49) | Before any `bind`/`unbind`, the save rechecks known owners from files, live readers, popup results and HUD replies. A known foreign owner blocks the edit. The README now opens with "Choose unused keys". **Remaining:** J48 found no reader on Windows, so a hidden console bind can still be overwritten, and removing a key with no known owner still runs `unbind`. There is still no notice inside the dialog. | `src/guarded_save.js:47-69`, `src/owner_guard.js:47-63`, `README.md:5` |
-| R3 | Addressed (#48) | CI runs `tests/test_build.py`, the Node suite and the Lua replay on every PR and on pushes to `main`. It does not run Modlock. | `.github/workflows/checks.yml` |
+| R3 | Won't do (maintainer policy) | The repository uses no CI/CD. The workflow added in #48 was removed in #51. Contributors run `tests/test_build.py`, the Node suite and the Lua replay locally and report the results in each PR. | `CLAUDE.md`, `docs/build.md:17` |
 | R4 | Open, deferred | No digest comparison against GameTracking `HEAD`. The roadmap note records "Compare Valve revisions only on request". Downloads name client 6913. | `docs/download.md:5` |
 | R5 | Open | The root download is now J48. It still overrides `hud_hideout` and probes for up to about 5 minutes. The broad scan is retired in the docs ([guide](README.md)), but J48 still ships it, and HUD replies now also feed the owner guard. On the tested client the probe found no reader. Rollback to the standard editor is documented. | `README.md:7-13`, `src/native_hud.js:26`, `:81`, `docs/download.md` |
 | R6 | Addressed (#48) | `patch()` is tested for both layouts, including missing and ambiguous anchors. The Hideout and the current package are checked without Modlock. | `tests/test_build.py:103-183` |
@@ -129,7 +129,7 @@ Severity: **High** = shipped behavior is wrong or unsafe. **Med** = real risk or
 | R9 | Addressed (#48) | `replace_count(…, 2)`; two more `str.replace` calls in `patch()` became `replace_once`. | `tools/build.py:212` |
 | R10 | Addressed (#48) | Temporary directory and `mkdir(parents=True, exist_ok=True)`, with a test. | `tools/build.py:365`, `tests/test_build.py:143` |
 | R11 | Open | Still polls every 250 ms while the Settings panel exists. In J48 the watcher also keeps running in manual sessions, to refresh owner checks. | `src/native_editor.js:223-252` |
-| R12 | Addressed (#48) | CI caches the three pinned layouts. | `.github/workflows/checks.yml` |
+| R12 | Addressed (#48) | The first-run download of the three pinned layouts is documented. Once they are cached in `build/reference/`, the checks run offline. | `docs/build.md:15` |
 | R13 | Addressed (#49) | Historical log guides moved to [earlier build notes](archived-builds.md). | `docs/build.md`, `docs/archived-builds.md` |
 | R14 | Partly addressed | The live build no longer slices archived files, so archived variants could be frozen independently. Decision pending. | `archive/README.md` |
 | R15 | Open | No licence file yet. | repo root |
@@ -147,7 +147,7 @@ What is already strong:
 Proposals from #47, with status at `89b6241`. Compare Valve revisions only on request.
 
 0. ~~Run the J46 Windows check.~~ **Done in J48.** Zero readers in all three contexts. The stop rule is met.
-1. ~~**CI** (R3, R12).~~ **Done in #48.**
+1. ~~**CI** (R3, R12).~~ **Won't do.** The repository uses no CI/CD. The #48 workflow was removed in #51. Tests run locally before each PR.
 2. ~~**Snapshot the shipped output** (R1, first half; R6).~~ **Done in #48**, as SHA-256 digests rather than content fixtures, plus `patch()` tests.
 3. ~~**Housekeeping** (R7, R9, R10).~~ **Done in #48.** The orphans were archived rather than deleted.
 4. ~~**Extract the sliced sections into modules** (R1, second half).~~ **Done in #48** with `src/shared/`. It adds variant markers (see R1 status).
@@ -168,4 +168,4 @@ Proposals from #47, with status at `89b6241`. Compare Valve revisions only on re
 4. Is client 6913 still current? *Unchecked: revision comparison is deferred (R4).*
 5. Which licence, if any (R15)? *Still open.*
 6. Is support for actions other than Jump in scope? *Still open. The docs now say only Jump has four slots.*
-7. Do you want `@claude` on PRs through the Claude GitHub App or Action? *Still open. CI exists, with no Claude integration.*
+7. ~~Do you want `@claude` on PRs through the Claude GitHub App or Action?~~ *Answered: no. The repository uses no CI/CD.*

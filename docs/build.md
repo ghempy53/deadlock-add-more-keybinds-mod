@@ -14,7 +14,7 @@ lua5.1 tests/vcfg_reader.lua
 
 On the first run the builder downloads the pinned [settings layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings.xml#L390-L410) and [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml) plus the [Hideout layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/hud_hideout.xml). Each file in `build/reference/` must match its SHA-256 digest. Once those three files are cached, the checks above work offline.
 
-[GitHub Actions](../.github/workflows/checks.yml) runs the same checks for pull requests and pushes to `main` using Ubuntu 24.04, Python 3, Node 24 and Lua 5.1. It caches only the three layouts. Node simulates Panorama and Lua replays the archived reader. These tests cannot establish whether the Windows client exposes a particular binding.
+These checks run locally. The repository uses no CI/CD, so run all three before opening a pull request and report the results in it. Node simulates Panorama and Lua replays the archived reader. These tests cannot establish whether the Windows client exposes a particular binding.
 
 ## Inspect the assembled scripts
 
