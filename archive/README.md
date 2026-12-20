@@ -2,7 +2,7 @@
 
 Use the [current test build](../docs/download.md) unless you need a rollback or want to reproduce an earlier experiment. Keep one Jump VPK enabled at a time. Close Deadlock before replacing it.
 
-J48 keeps the guarded editor without the map observer. The [standard editor](add-more-keybinds-jump.vpk?raw=true) omits the Hideout diagnostics and the newer save safeguards. Either can miss console-only assignments after a restart.
+J49 contains the [first map observer](../src/j49/live_map.js). Its full-keyboard check failed before the first hover. J48 keeps the guarded editor without the map observer. The [standard editor](add-more-keybinds-jump.vpk?raw=true) omits the Hideout diagnostics and the newer save safeguards. All three can miss console-only assignments after a restart.
 
 | Earlier experiment | Reference | Rebuild flag |
 | --- | --- | --- |
@@ -17,7 +17,8 @@ J48 keeps the guarded editor without the map observer. The [standard editor](add
 | [HUD and Settings discovery](add-more-keybinds-jump-discovery.vpk?raw=true) | [#45](../docs/history.md#windows-test-after-pr-45) | `--discovery-check` |
 | [Native binding reader](add-more-keybinds-jump-native.vpk?raw=true) | [J46 log guide](../docs/binding-research.md#what-j46-measures) | `--native-check` |
 | [Guarded Jump editor](add-more-keybinds-jump-guarded.vpk?raw=true) | [J48 Windows result](../docs/history.md#windows-test-after-pr-48) | `--guarded-check` |
+| [Live Keybind Map](add-more-keybinds-jump-map.vpk?raw=true) | [J49 Windows result](../docs/history.md#windows-test-after-pr-52) | `--map-check` |
 
-Use `python3 tools/build.py --guarded-check` for J48, `--standard` for the standard editor or another flag from the table. These commands write to this folder. The [default build](../docs/build.md) writes `add-more-keybinds-jump-map.vpk` to the repository root. The [package checks](../tests/build-digests.json) track each archive by its SHA-256 digest.
+Use `python3 tools/build.py --map-check` for J49, `--guarded-check` for J48, `--standard` for the standard editor or another flag from the table. These commands write to this folder. The [default build](../docs/build.md) writes `add-more-keybinds-jump-map-controls.vpk` to the repository root. The [package checks](../tests/build-digests.json) track each archive by its SHA-256 digest.
 
 The two [J32 XML snippets](j32/) are retained for research. No package uses them.

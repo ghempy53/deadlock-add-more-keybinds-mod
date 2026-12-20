@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src"
 BUILD = ROOT / "build"
-DEST = ROOT / "add-more-keybinds-jump-map.vpk"
+DEST = ROOT / "add-more-keybinds-jump-map-controls.vpk"
 ARCHIVE = ROOT / "archive"
 DISCOVERY_SCRIPT = "panorama/scripts/amk_discovery"
 REV = "f01138fa6ce761352d3e3cc76661d6b9731602ad"
@@ -244,7 +244,7 @@ def discovery_reader(native=False, *, protected=False):
 
 
 def discovery_hud(native=False, *, protected=False, live=False):
-    protected = protected or live
+    protected = protected or bool(live)
     native = native or protected
     hud = module_source("native_hud.js" if native else "discovery_hud.js", protected)
     modules = discovery_reader(native, protected=protected)
@@ -252,6 +252,15 @@ def discovery_hud(native=False, *, protected=False, live=False):
         modules += (SOURCE / "discovery_scan.js").read_text(encoding="utf-8")
     script = replace_once(hud, "    // Include reader and scanner.", textwrap.indent(modules, "    "))
     return (current_version(script, live=live) if protected else script).encode()
+
+
+def map_revision(live):
+    """Keep live=True for the current experiment and pin archived checks by number."""
+    if live is True:
+        return 50
+    if live == 49:
+        return 49
+    raise ValueError(f"Unsupported map revision {live!r}")
 
 
 def current_version(script, *, live=False):
@@ -263,7 +272,7 @@ def current_version(script, *, live=False):
             from .live_version import live_version
         else:
             from live_version import live_version
-        return live_version(text)
+        return live_version(text, map_revision(live))
     return text
 
 
@@ -299,7 +308,7 @@ def discovery_editor(code, native=False, *, protected=False):
 
 
 def script_source(binding_check=False, *, replay_32=False, discovery=False, native=False, protected=False, live=False):
-    protected = protected or live
+    protected = protected or bool(live)
     code = module_source("extra_jump.js", protected)
     if protected:
         code = replace_once(code, "    // @save", module_source("guarded_save.js").rstrip())
@@ -432,9 +441,18 @@ def map_source():
                            "cf7d1e58617e4bba47f08bd9876f98caa3fd7dfe77e598bf19429b1a21211537")
 
 
-def add_map_check(stage):
+def map_script(live):
+    version = map_revision(live)
+    folder = SOURCE / "j49" if version == 49 else SOURCE
+    script = (folder / "live_map.js").read_bytes()
+    if f"[Jump] J{version} map ".encode() not in script:
+        raise ValueError(f"Wrong map observer for J{version}")
+    return script
+
+
+def add_map_check(stage, *, live=True):
     # The view itself is also used by Settings Share. Only override the live popup.
-    script = (SOURCE / "live_map.js").read_bytes()
+    script = map_script(live)
     subprocess.run(["node", "--check"], input=script, check=True)
     (stage / (MAP_SCRIPT + ".js")).write_bytes(script)
     include = f'<scripts><include src="s2r://{MAP_SCRIPT}.vjs" /></scripts>'
@@ -508,7 +526,7 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
     if live:
         files.extend(["panorama/layout/popups/popup_keybind_map.vxml_c", "panorama/scripts/amk_live_map.vjs_c"])
         verify_map_layout(decompile(MAP_POPUP + ".vxml_c"))
-        if decompile(MAP_SCRIPT + ".vjs_c").rstrip(b"\n") != (SOURCE / "live_map.js").read_bytes().rstrip(b"\n"):
+        if decompile(MAP_SCRIPT + ".vjs_c").rstrip(b"\n") != map_script(live).rstrip(b"\n"):
             raise ValueError("Keybind Map script changed during compilation")
     if file_check:
         files.extend([CONTROL, DASHBOARD + ".vxml_c", FILE_SCRIPT + ".vjs_c"])
@@ -643,19 +661,21 @@ def main():
     variants.add_argument("--discovery-check", action="store_true", help="Rebuild the archived J45 scan")
     variants.add_argument("--native-check", action="store_true", help="Rebuild the archived J46 native probe")
     variants.add_argument("--guarded-check", action="store_true", help="Rebuild the archived J48 guarded editor")
+    variants.add_argument("--map-check", action="store_true", help="Rebuild the archived J49 Keybind Map observer")
     args = parser.parse_args()
     # Only the current test belongs at the root. Rebuilding an older variant
     # must never overwrite it or populate the root with competing downloads.
     suffixes = {"standard": "", "binding_check": "-check", "file_check": "-files",
                 "control_check": "-controls", "engine_check": "-engine", "hud_check": "-hud",
                 "token_check": "-tokens", "lookup_check": "-lookup", "profile_check": "-profile",
-                "discovery_check": "-discovery", "native_check": "-native", "guarded_check": "-guarded"}
+                "discovery_check": "-discovery", "native_check": "-native", "guarded_check": "-guarded",
+                "map_check": "-map"}
     suffix = next((suffixes[k] for k, enabled in vars(args).items() if enabled), None)
-    live = suffix is None
-    protected = live or args.guarded_check
+    live = 49 if args.map_check else suffix is None
+    protected = bool(live) or args.guarded_check
     native = protected or args.native_check
     discovery = native or args.discovery_check
-    dest = DEST if live else ARCHIVE / f"add-more-keybinds-jump{suffix}.vpk"
+    dest = DEST if suffix is None else ARCHIVE / f"add-more-keybinds-jump{suffix}.vpk"
     dest.parent.mkdir(exist_ok=True)
     BUILD.mkdir(exist_ok=True)
     if run("version").decode().split()[-1] != "v0.1.150":
@@ -677,7 +697,7 @@ def main():
         if args.engine_check:
             add_engine_check(stage, layouts)
         if live:
-            add_map_check(stage)
+            add_map_check(stage, live=live)
         if discovery:
             add_hideout_check(stage, None, DISCOVERY_SCRIPT, native=native, protected=protected, live=live)
         if args.hud_check:

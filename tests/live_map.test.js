@@ -542,3 +542,376 @@ test("a full Windows-sized simulated session fits the budget and reports each ph
     assert.match(log, /reports=6 errors=0/);
     assert.equal(log.match(/post=\d/g).length,6);
 });
+
+// Model the Windows counts and observations. The invisible auxiliary key,
+// one-tick crossings and cached caption are hypotheses, not a trace of input.
+function replayMapCrossings(source) {
+    const f = fixture();
+    for (const name of ["i", "l"]) f.keys[name].RemoveClass("Bound");
+    for (const name of [..."0123456789", "backspace"]) f.key(name);
+    for (let n = 0; n < 67; n++) {
+        const p = f.key("extra" + n);
+        if (n < 40) p.AddClass("Bound");
+        else if (n < 44) p.AddClass("Reserved");
+        if (n === 66) p.visible = false;
+    }
+    f.start(39, source); // enough for all three J49 baseline attempts
+    function cross() {
+        f.keys.x.over = true;
+        f.tick();
+        f.keys.x.over = false;
+    }
+    const jumpText = titles["#citadel_keybind_mantle"];
+    const rightText = titles["#citadel_keybind_right"];
+    const sequence = [["space", jumpText], ["d", rightText], ["j", jumpText],
+                      ["i", ""], ["l", ""], ["d", rightText]];
+    for (const [i, [key, text]] of sequence.entries()) {
+        if (i === 1 || i >= 3) cross();
+        f.keys[key].over = true;
+        const t = f.tip(key, text);
+        t.box.GetTooltipTarget = () => f.keys[key];
+        if (text) {
+            t.caption.visible = false;
+            if (i >= 2) t.caption.text = titles["#citadel_keybind_map_no_command_bound"];
+        }
+        f.tick(15);
+        t.box.RemoveClass("TooltipVisible");
+        f.keys[key].over = false;
+        if (i < sequence.length - 1) cross();
+        f.tick(5); // a full second over the title between deliberate hovers
+    }
+    f.popup.AddClass("Hidden");
+    return f.done();
+}
+
+test("archived J49 reproduces the combination of failed controls, stale risks and changed D", () => {
+    const archived = require("node:fs").readFileSync(__dirname + "/../src/j49/live_map.js", "utf8");
+    const log = replayMapCrossings(archived);
+    assert.equal(log.match(/keyboard=partial unique=38\/105 stable=105 bound=45 reserved=4 .*controls=failed/g).length, 3);
+    assert.deepEqual([...log.matchAll(/sample=\d+ tip=(\S+)/g)].map(m => m[1]),
+        ["unverified", "stale-risk", "unverified", "stale-risk", "stale-risk", "stale-risk"]);
+    assert.equal(log.match(/post=[1-5] timing=unverified/g).length, 5);
+    assert.match(log, /sample=6 tip=.*shown=right .*repeat=changed controls=failed/);
+    assert.match(log, /post=6 bound/);
+});
+
+test("J50 calibrates the same six dwells across brief crossings and a changed hidden empty caption", () => {
+    const log = replayMapCrossings(script);
+    assert.match(log, /keyboard=partial .*excluded=1\b/);
+    assert.equal(log.match(/sample=\d+ tip=matched target=match glyph=same/g).length, 6);
+    assert.equal(log.match(/post=\d+ /g).length, 6);
+    assert.doesNotMatch(log, /timing=unverified|key=x |owner=(?:free|confirmed|empty)/);
+    for (const index of [4, 5]) {
+        assert.match(log, new RegExp("sample=" + index + " tip=matched .*ui=empty-caption\\+flag .*owner=unknown"));
+        assert.match(log, new RegExp("post=" + index + " no-flag"));
+    }
+    assert.match(log, /sample=6 tip=matched .*shown=right .*repeat=same controls=ok\/ok\/ok hiddenCaption=changed/);
+    assert.match(log, /reports=6 errors=0/);
+});
+
+test("a hidden control or hidden ancestor blocks calibration even with enough other visible keys", () => {
+    for (const direct of [true, false]) {
+        const f = fixture();
+        const parent = new Panel("", f.keyboard);
+        f.keys.d.SetParent(parent);
+        (direct ? f.keys.d : parent).visible = false;
+        f.keys.i.command = jump;
+        f.start(20);
+        f.hover("i", "Jump / mantle", t => { t.box.GetTooltipTarget = () => f.keys.i; });
+        const log = f.done();
+        assert.match(log, /controls=failed/);
+        assert.doesNotMatch(log, /controls=located|tip=matched|owner=exact-candidate/);
+    }
+});
+
+function pointAt(f, name, action, setup = () => {}) {
+    return f.hover(name, action, t => {
+        t.contents.GetTooltipTarget = () => f.keys[name];
+        setup(t);
+    });
+}
+
+function arrows(table) {
+    return name => ({UPARROW: "+turnup", LEFTARROW: "+turnleft", ...table})[name];
+}
+
+test("J50 reads an optional populated host only for the observed key and its released comparison", () => {
+    for (const panel of ["view", "keyboard", "popup"]) {
+        const f = fixture({pair: ["A", "C", "B"]});
+        const calls = [];
+        const name = panel === "keyboard" ? "GetBindingForKey" : "GetCommandForKey";
+        f[panel][name] = function (key) {
+            assert.equal(this, f[panel]);
+            calls.push(key);
+            return arrows({scancode25:jump, i:"+private", scancode12:"+private"})(key);
+        };
+        f.start();
+        assert.deepEqual(calls, []);
+        pointAt(f, "v");
+        pointAt(f, "i");
+        const log = f.done();
+        const id = panel + (name === "GetBindingForKey" ? ".binding." : ".command.");
+        assert.ok(log.includes("hosts=" + id + "present"));
+        assert.ok(log.includes("hosts=" + id + "arrows-ok.position.exact"));
+        assert.ok(log.includes("hosts=" + id + "arrows-ok.both.other-cmd"));
+        assert.equal((log.match(/hostRepeat=same/g) || []).length, 2);
+        assert.deepEqual(calls, ["v","v","i","i"].flatMap(k =>
+            ["amk50_missing","uparrow","leftarrow",k,k === "v" ? "scancode25" : "scancode12"]
+                .flatMap(value => [value,value.toUpperCase()])));
+        assert.doesNotMatch(log, /owner=exact-candidate/);
+    }
+});
+
+test("swapping engine assignments on the same occupied map changes only the independent host result", () => {
+    for (const assigned of ["b", "v"]) {
+        const f = fixture();
+        f.view.GetCommandForKey = arrows({[assigned]:jump});
+        f.start();
+        for (const k of ["b", "v"]) {
+            pointAt(f, k);
+            const first = f.out.find(line => line.includes(" key=" + k + " "));
+            assert.match(first, /state=bound/);
+            assert.match(first, assigned === k ? /view\.command\.arrows-ok\.name\.exact/ :
+                /view\.command\.arrows-ok\.unanswered/);
+        }
+        f.done();
+    }
+});
+
+test("host probes reject accessors, sentinels, conflicts, errors, malformed values and remapped controls", () => {
+    for (const [expected, fn] of [
+        ["accessor", null], ["rejected", () => jump], ["rejected", k => k],
+        ["inaccessible", () => { throw Error("private"); }],
+        ["invalid", arrows({i:{toString() { throw Error("private"); }}})],
+        ["arrows-ok.conflict", arrows({i:jump,scancode12:"+private"})],
+        ["arrows-ok.blank", arrows({i:""})],
+        ["arrows-ok.name.exact", arrows({I:jump})],
+        ["arrows-ok.position.exact", arrows({SCANCODE12:jump})],
+        ["case-conflict", arrows({I:jump, i:"+private"})],
+        ["arrows-ok.unanswered", arrows({})],
+        ["arrows-unverified.name.exact", arrows({UPARROW:"+private", i:jump})],
+        ["arrows-unverified.name.jump", k => k === "i" ? "Mantle" : undefined],
+        ["arrows-ok.name.compound", arrows({i:jump + "; secret"})]
+    ]) {
+        const f = fixture();
+        let getters = 0;
+        if (fn) f.view.GetCommandForKey = fn;
+        else Object.defineProperty(f.view, "GetCommandForKey", {get() { getters++; return arrows({i:jump}); }});
+        f.start();
+        pointAt(f, "i");
+        const log = f.done();
+        assert.ok(log.includes("hosts=view.command." + expected), log);
+        assert.equal(getters, 0);
+        assert.doesNotMatch(log, /owner=(?:confirmed|exact|free|empty)/);
+    }
+});
+
+test("host reads distinguish changed private values after release without printing the command", () => {
+    const f = fixture();
+    f.view.GetCommandForKey = k => arrows({i:f.keys.i.over ? "+private" : "+secret"})(k);
+    f.start();
+    pointAt(f, "i");
+    assert.match(f.done(), /post=1 .*hostRepeat=changed.view.command.arrows-ok.name.other-cmd/);
+});
+
+test("unsupported hosts and XML attribute controls have independent outcomes", () => {
+    const f = fixture();
+    f.row.attributes.bind = "Mantle";
+    f.settings.FindChild("MoveRightBinder").GetAttributeString = () => "MoveRight";
+    new Panel("EscapeButton", f.popup).attributes.action = "MenuBack";
+    assert.match(f.start(), /hosts=no-reader attrsJump\/Right\/Back=ok\/rejected\/ok/);
+    pointAt(f, "d", "Move right (strafe)");
+    assert.match(f.done(), /controls=pending\/pending\/ok/);
+});
+
+test("no live owner calls on hover without matching target, stale attribution or with changed scope or controls", () => {
+    for (const reason of ["target","missing","retained","hero","control","hidden","ambiguous","changed"]) {
+        const f = fixture();
+        let calls = 0;
+        f.keyboard.GetCommandForKey = () => { calls++; };
+        if (reason === "ambiguous") f.key("i");
+        f.start();
+        if (reason === "retained") {
+            const old = f.hover("d","Move right (strafe)");
+            old.change("I");
+            old.contents.GetTooltipTarget = () => f.keys.i;
+            old.box.AddClass("TooltipVisible");
+            f.keys.i.over = true;
+            f.tick(8);
+        } else {
+            if (reason === "hero") f.popup.AddClass("HeroSettingsEnabled");
+            if (reason === "hidden") f.keys.d.visible = false;
+            if (reason === "control") f.row.RemoveClass("hasSecondaryBinding");
+            if (reason === "changed") f.keys.i.FindChild("KeyLabel").text = "L";
+            f.hover("i", "", t => {
+                if (reason !== "missing") t.box.GetTooltipTarget = () => reason === "target" ? f.keys.j : f.keys.i;
+            });
+        }
+        assert.doesNotMatch(f.done(), /hosts=.*arrows-/);
+        assert.equal(calls, 0, reason);
+    }
+});
+
+test("distinct numeric Settings IDs are action clues only, including under hidden rows", () => {
+    const f = fixture();
+    const ints = action => (name, otherwise) => name === "action" ? action : otherwise;
+    f.keys.b.GetAttributeInt = ints(0x7d225076);
+    f.keys.v.GetAttributeInt = ints(0x67b0b028);
+    f.start();
+    pointAt(f, "b", "private", t => {
+        t.group.visible = false;
+        t.cmd.GetAttributeInt = ints(0x7d225076);
+    });
+    pointAt(f, "v", "private");
+    const log = f.done();
+    assert.match(log, /idsPre\/Key\/Tip=jump@Key.action\/jump@Key.action\/jump@hidden.Command.action/);
+    assert.match(log, /idsPre\/Key\/Tip=right@Key.action\/right@Key.action\/unsupported/);
+    assert.doesNotMatch(log, /owner=exact|shown=jump|shown=right|2099400822|1739632680/);
+});
+
+test("numeric defaults, constant responders and values changing between defaults cannot identify actions", () => {
+    for (const [fn, status] of [[(k, v) => v, "none"], [() => 0, "unsupported+limited"],
+        [(k,v) => k === "action" ? v === 173 ? 0x7d225076 : 789 : v, "none+limited"]]) {
+        const f = fixture();
+        f.keys.v.GetAttributeInt = fn;
+        f.start();
+        pointAt(f, "v");
+        const log = f.done();
+        assert.ok(log.includes("idsPre/Key/Tip=" + status + "/" + status + "/unsupported"));
+        assert.doesNotMatch(log, /jump@Key.action/);
+    }
+});
+
+test("only a hidden localized empty caption is ignored on return to a known command", () => {
+    for (const changed of ["command","caption","visible","attribute"]) {
+        const f = fixture();
+        f.start();
+        for (const second of [false,true]) pointAt(f, "d", "Move right (strafe)", t => {
+            t.caption.visible = changed === "visible";
+            if (!second) return;
+            if (changed === "command") t.cmd.text = "Jump / mantle";
+            if (changed === "caption") t.caption.text = jump;
+            if (changed === "visible") t.caption.text = "No command bound";
+            if (changed === "attribute") t.caption.attributes.command = jump;
+        });
+        assert.match(f.done(), /sample=2 tip=.*repeat=changed controls=pending\/pending\/fail/);
+    }
+});
+
+test("second Windows pattern keeps a missing secondary pending and distinguishes link changes from changed evidence", () => {
+    const f = fixture();
+    f.keys.i.RemoveClass("Bound");
+    f.keys.l.RemoveClass("Bound");
+    const move = "Move right (strafe)";
+    f.start();
+    pointAt(f, "space", "Jump / mantle", t => {
+        for (let i=0; i<3; i++) {
+            const row = new Panel("", t.group);
+            row.AddClass("KeybindMapTooltipRow");
+            const cmd = new Panel("", row);
+            cmd.AddClass("KeybindMapTooltipCommand");
+            cmd.text = "private";
+        }
+    });
+    pointAt(f, "d", move);
+    pointAt(f, "i");
+    f.keys.x.over = true;
+    f.tick(4); // deliberately too long to count as a brief crossing
+    f.keys.x.over = false;
+    pointAt(f, "i");
+    pointAt(f, "l");
+    pointAt(f, "d", move);
+    const log = f.done();
+    assert.match(log, /sample=1 tip=matched .*rows=4 commands=4 .*shown=jump/);
+    assert.match(log, /sample=4 tip=stale-risk .*owner=ambiguous .*repeat=same .*link=changed/);
+    assert.match(log, /reports=6 errors=0 cleanup=stopped controls=ok\/pending\/ok/);
+    assert.doesNotMatch(log, /controls=ok\/ok\/ok|owner=inconsistent/);
+});
+
+test("ambiguous transit, another tooltip or lack of a real quiet interval cannot create a fresh link", () => {
+    for (const kind of ["multiple","tooltip","missing-neutral","long"]) {
+        const f = fixture();
+        f.start();
+        if (kind === "missing-neutral") {
+            f.keys.v.over = true;
+            f.keys.b.over = true;
+            f.tick();
+            f.keys.v.over = f.keys.b.over = false;
+        }
+        f.keys.x.over = true;
+        if (kind === "multiple") f.keys.v.over = true;
+        const t = kind === "tooltip" ? f.tip("x", "private") : null;
+        f.tick(kind === "long" ? 4 : 1);
+        if (t) t.box.RemoveClass("TooltipVisible");
+        f.keys.x.over = f.keys.v.over = false;
+        pointAt(f, "i");
+        assert.doesNotMatch(f.done(), /tip=matched/);
+    }
+});
+
+test("in-place relabeling invalidates calibration before a duplicate can be probed", () => {
+    const f = fixture();
+    let calls = 0;
+    f.start();
+    f.view.GetCommandForKey = () => { calls++; };
+    f.keys.b.FindChild("KeyLabel").text = "I";
+    pointAt(f, "i");
+    const log = f.done();
+    assert.match(log, /controls=failed reason=layout-changed/);
+    assert.doesNotMatch(log, /tip=matched/);
+    assert.equal(calls, 0);
+});
+
+test("changing host values between dwells stays distinct from stable display and post reads", () => {
+    const f = fixture();
+    f.start();
+    for (const cmd of ["+private", "+secret"]) {
+        f.view.GetCommandForKey = arrows({d:cmd});
+        pointAt(f, "d", "Move right (strafe)");
+    }
+    const log = f.done();
+    assert.match(log, /sample=2 key=d .*hostDwell=changed/);
+    assert.match(log, /sample=2 tip=matched .*repeat=same/);
+    assert.match(log, /post=2 .*hostRepeat=same/);
+});
+
+test("a tooltip in transit prevents row calibration but the direct key lookup records the timing gap", () => {
+    const f = fixture();
+    f.view.GetBindingForKey = arrows({V:jump});
+    f.start();
+    const t = f.tip("x", "private");
+    f.keys.x.over = true;
+    f.tick();
+    t.box.RemoveClass("TooltipVisible");
+    f.keys.x.over = false;
+    pointAt(f, "v");
+    const log = f.done();
+    assert.match(log, /hosts=view.binding.arrows-ok.name.exact .*hostTiming=unverified/);
+    assert.match(log, /tip=stale-risk .*owner=ambiguous/);
+});
+
+test("planned J50 order separates action IDs, native display and a simulated console-only reader", () => {
+    const f = fixture();
+    for (const k of ["i", "l"]) f.keys[k].RemoveClass("Bound");
+    for (let n=0; n<78; n++) f.key("extra" + n).visible = n !== 0;
+    f.view.GetCommandForKey = arrows({scancode12:jump, scancode15:jump});
+    for (const k of ["space","j","d"]) {
+        f.keys[k].GetAttributeInt = (field, fallback) => field === "action" ?
+            (k === "d" ? 0x67b0b028 : 0x7d225076) : fallback;
+    }
+    f.start(20);
+    const jumpText = titles["#citadel_keybind_mantle"], move = titles["#citadel_keybind_right"];
+    for (const [k,text] of [["space",jumpText],["i",""],["d",move],["l",""],["j",jumpText],["d",move]]) {
+        pointAt(f, k, text);
+    }
+    const log = f.done();
+    assert.match(log, /keyboard=partial .*controls=located .*excluded=1/);
+    assert.match(log, /sample=1 key=space .*jump@Key.action.*hosts=view.command.arrows-ok.unanswered/);
+    assert.match(log, /sample=3 key=d .*right@Key.action/);
+    assert.match(log, /sample=6 key=d .*hostDwell=same/);
+    assert.equal(log.match(/arrows-ok.position.exact/g).length, 2);
+    assert.equal(log.match(/ui=empty-caption\+flag/g).length, 2);
+    assert.equal(log.match(/hostRepeat=same/g).length, 6);
+    assert.match(log, /reports=6 errors=0 cleanup=stopped controls=ok\/ok\/ok/);
+    assert.doesNotMatch(log, /owner=(?:exact|confirmed|free)/);
+});

@@ -1,10 +1,10 @@
 # Download and rollback
 
-[**Download add-more-keybinds-jump-map.vpk from main**](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-map.vpk)
+[**Download add-more-keybinds-jump-map-controls.vpk from main**](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-map-controls.vpk)
 
-J49 is a private test build for Deadlock client 6913. The [map observer](keybind-map.md#live-experiment) reads generated key controls and tooltip rows for the [Windows check](binding-research.md#one-windows-check). It never changes the editor or your bindings.
+J50 is a private test build for Deadlock client 6913. The [map observer](keybind-map.md#live-experiment) reads generated key controls and tooltip rows for the [Windows check](binding-research.md#one-windows-check). It never changes the editor or your bindings.
 
-J49 keeps the checks for known conflicts. [J48 on Windows](history.md#windows-test-after-pr-48) showed blank extra fields on first open. **Only choose unused keys.** A hidden console binding can still work and a new assignment may overwrite it.
+J50 keeps the checks for known conflicts. [J48 on Windows](history.md#windows-test-after-pr-48) showed blank extra fields on first open. **Only choose unused keys.** A hidden console binding can still work and a new assignment may overwrite it.
 
 ## Install one copy
 
@@ -14,4 +14,4 @@ Another mod replacing `popup_keybind_map.vxml_c` can prevent the observer from l
 
 ## Roll back
 
-Close Deadlock and replace J49 with your last working copy. [Archived J48](../archive/add-more-keybinds-jump-guarded.vpk?raw=true) keeps the guarded editor without overriding the map. The [archived standard editor](../archive/add-more-keybinds-jump.vpk?raw=true) omits the Hideout diagnostics and the newer save safeguards. Switching packages leaves saved assignments in place. See [changing or clearing a key](usage.md#change-or-remove-a-key).
+Close Deadlock and replace J50 with your last working copy. [Archived J49](../archive/add-more-keybinds-jump-map.vpk?raw=true) restores the first map experiment. [Archived J48](../archive/add-more-keybinds-jump-guarded.vpk?raw=true) keeps the guarded editor without overriding the map. The [archived standard editor](../archive/add-more-keybinds-jump.vpk?raw=true) omits the Hideout diagnostics and the newer save safeguards. Switching packages leaves saved assignments in place. See [changing or clearing a key](usage.md#change-or-remove-a-key).

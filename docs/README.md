@@ -1,10 +1,10 @@
 # Add More Keybinds development
 
-**J49 is a private map experiment for client 6913.** Only Jump / mantle has four slots. Other keybind rows share the hover styling. [Install and rollback](download.md) · [Editor controls](usage.md)
+**J50 is a private map experiment for client 6913.** Only Jump / mantle has four slots. Other keybind rows share the hover styling. [Install and rollback](download.md) · [Editor controls](usage.md)
 
 ## Resume here
 
-The [latest Windows test](history.md#windows-test-after-pr-48) reached the Hideout, Settings and both native entry points. The panels exchanged replies successfully. None of the tested controls exposed existing console assignments. **Retire the broad scan.** A new detection experiment needs a [specific source and a positive control](binding-research.md#what-would-justify-automatic-import). The [loaded map investigation](keybind-map.md) found a gap in J48 coverage. Even a complete list of occupied keys cannot identify which command owns them. The maintainer authorized [one J49 comparison](binding-research.md#one-windows-check) of generated keys and tooltip rows. [Interpret the log](keybind-map.md#reading-f7) before proposing any automatic import. Windows results are pending.
+In [both J49 runs](history.md#windows-test-after-pr-52), calibration failed before the first hover. The map showed no command for I or L despite earlier evidence for Jump. **Leave both keys protected.** The [J50 check](binding-research.md#one-windows-check) tests whether the populated map itself can answer command queries or exposes numeric action IDs. [Read the controls separately](keybind-map.md#reading-f7). J50 has no Windows result yet. Keep the J48 broad scan retired.
 
 | Question | Where to start |
 | --- | --- |
@@ -16,6 +16,6 @@ The [latest Windows test](history.md#windows-test-after-pr-48) reached the Hideo
 
 ## What remains unverified
 
-J49 retains the J48 save path. It checks known owners again and waits for a changed native pair before requesting extra edits. [Simulations](../tests/guarded_save.test.js) cover failures and partial changes. On Windows, persistence of a **newly assigned** key and the mixed save still need independent evidence. Reusing a key that worked before the test cannot show that the edit took effect. Keep gameplay, labels on reopen and labels after restart separate.
+J50 retains the J48 save path. It checks known owners again and waits for a changed native pair before requesting extra edits. [Simulations](../tests/guarded_save.test.js) cover failures and partial changes. On Windows, persistence of a **newly assigned** key and the mixed save still need independent evidence. Reusing a key that worked before the test cannot show that the edit took effect. Keep gameplay, labels on reopen and labels after restart separate.
 
 When a new result arrives, add the version, starting state, action, outcome and remaining uncertainty to [history](history.md). Refresh the summary above and the affected player instructions. Keep player files and raw logs private. For a package change, check the root download, rollback and [snapshot](build.md#rebuild-and-review-a-change) together.

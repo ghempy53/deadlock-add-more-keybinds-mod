@@ -1,10 +1,10 @@
 # Jump binding diagnostics
 
-**No tested VPK recovered I and L before editing.** Space and J came from Settings. I and L also triggered Jump and the engine reported `+in_mantle` for each. After a manual Confirm, the mod displayed all four. [J48 completed the live popup comparison](history.md#windows-test-after-pr-48).
+**No tested VPK recovered I and L before editing.** Space and J came from Settings. I and L also triggered Jump and the engine reported `+in_mantle` for each. After a manual Confirm, the mod displayed all four. In [both J49 runs](history.md#windows-test-after-pr-52), the live map showed no command on I or L.
 
 ## Evidence and scope
 
-This audit compares the surviving F7 excerpts for #7, #14, #40 and #45 with the scripts at their respective merges. Other Windows findings come from the [playtest history](history.md), player reports and saved summaries. These cover one setup, including client 6913, build 10973, revision 11337474. Some excerpts lack version lines.
+This audit compares the surviving F7 excerpts for #7, #14, #40, #45 and #52 with the scripts at their respective merges. Other Windows findings come from the [playtest history](history.md), player reports and saved summaries. These cover one setup, including client 6913, build 10973, revision 11337474. Some excerpts lack version lines.
 
 The [original gameplay checks](history.md#eight-observations) establish two important limits.
 
@@ -53,8 +53,12 @@ A method name is only a lead. Check a known assignment and an invented input bef
 
 ## J49 coverage boundary
 
-The [map observer](keybind-map.md#live-experiment) runs in the actual native popup. It inspects generated keys and the separate tooltip tree. J48 sampled only the view and keyboard host if present. Those targets are excluded from J49 editor and HUD readers. The new observer supplies no editor data.
+[J49](../src/j49/live_map.js) reached the generated keys and the separate tooltip tree on [both Windows runs](history.md#windows-test-after-pr-52). Its baseline checked every key for a valid, visible path to the keyboard. The count, naming and stability thresholds passed. At least one path therefore failed, blocking calibration before the first hover. The log cannot identify the panel.
 
-During Mac review, an unrelated visible command and a hidden Jump caption could satisfy a naive match. An unchanged tooltip wrapper could also hold brand new rows. Regression cases require a visible command under the correct row and compare row identities alongside their contents. Numeric button codes are opaque. A matched main legend alone cannot establish positional identity.
+A Mac replay with one hidden auxiliary key reproduced the failure. Making that key visible restored the baseline. Crossing another key between hovers could still trigger a stale-tooltip warning. A hidden empty caption or a change in timing classification could change the repeat result while the visible command stayed the same. These are possible explanations for the log. The player's exact pointer path is unknown.
 
-Only retire a tested field path with the intended key, fresh scope, stable reads and passing positive and negative controls. An empty caption leaves engine ownership unknown. [Possible outcomes](keybind-map.md#decisions-after-the-session) include partial coverage and unobservable data. No J49 Windows conclusion has been drawn.
+## J50 comparison
+
+J48 never reached the populated map. J49 tried named lookups on generated keys and tooltip descendants only. A synthetic reader on the live view received zero calls in the J49 replay. The [J50 observer](../src/live_map.js) checks the popup, view and keyboard directly. It assesses each sampled key's visibility, separates hidden captions from visible rows and checks tooltip freshness.
+
+Keep the controls independent. Known `bind` and `action` attributes test access to static fields. The two Jump keys and Move right test the visible map. Default arrow commands and an invented key test each optional command reader. Remapped arrows can prevent calibration. A matching legend alone cannot prove physical position. An empty tooltip cannot authorize an edit. Follow the [outcome guide](keybind-map.md#decisions-after-the-session) before ruling out a source.

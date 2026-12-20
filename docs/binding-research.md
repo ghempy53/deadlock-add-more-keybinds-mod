@@ -21,12 +21,14 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 ## One Windows check
 
-Use **J49**, `add-more-keybinds-jump-map.vpk`, only for the [live map comparison](keybind-map.md#live-experiment). No reassignment, save, console command or gameplay input is needed. Stop at an unexpected launch, control, popup or key change.
+**J50 is a read-only experiment.** [J49 on Windows](history.md#windows-test-after-pr-52) left calibration unresolved. [J50](keybind-map.md#live-experiment) tests the open map, including numeric attributes and possible readers on the popup, view and keyboard. Stop if the game, Settings or the map behaves unexpectedly.
 
-1. After merging, [install one copy](download.md) from main as `pak91_dir.vpk` with the game closed. Keep the old Jump package outside the game folders. Confirm launch before proceeding.
-2. In **Settings → Keybinds → Movement**, check the two Jump keys and which key currently moves right. Open **View Keybind Map**. Leave the pointer over the title for four seconds. Keep Shift and other modifiers released.
-3. Hover **Space → Move right (D only if confirmed) → J → I → L → Move right**. Hold each for three seconds. Rest on the title for one second between keys and at the end. Only include a known empty key if independently verified without edits. Note the visible captions for the two console-only keys. Never click a key.
-4. Close the map, wait four seconds, then capture only the `[Jump] J49` lines in F7 and relevant Panorama errors. If another mod changes the map or a tooltip, flag it. Stop without saving.
+1. After merging, [install one copy](download.md) of `add-more-keybinds-jump-map-controls.vpk` from main in the existing Jump slot with Deadlock closed. Keep the previous copy outside the game folders.
+2. In **Base Settings → Keybinds → Movement**, confirm Jump still lists Space and J, and Move right lists D. If they differ, stop. Open **View Keybind Map** and rest on the title for four seconds.
+3. Hover **Space → I → D → L → J → D** for three seconds each. Move directly back to the title for two seconds between keys and after the last D. Keep Shift and all other modifiers released. Never click a key.
+4. Close the map, wait four seconds, then capture the `[Jump] J50` lines and relevant Panorama errors in F7. Stop without edits or saves. No console commands or gameplay test are needed.
+
+The order alternates expected command rows with the two previously empty displays and repeats D to check reuse. A second visit to the same key cannot stand in for a missing control. No independently empty key is assumed.
 
 ## Completed J48 check
 

@@ -1,4 +1,4 @@
-// J49. Loaded only by PopupKeybindMap. All state dies with this bounded
+// J50. Loaded only by PopupKeybindMap. All state dies with this bounded
 // observation. No hooks, input, UI writes, shared cache or editor callbacks.
 (function () {
     "use strict";
@@ -11,13 +11,14 @@
     var methods = ["GetBindingForKey", "GetCommandForKey"];
 
     function log(line) {
-        if (lines++ < 36) $.Msg("[Jump] J49 map " + line);
+        if (lines++ < 36) $.Msg("[Jump] J50 map " + line);
     }
     function finish(reason) {
+        var summary = session ? checkLabel(session) : "";
         stopped = true;
         session = previous = popup = null;
-        $.Msg("[Jump] J49 map end=" + reason + " ticks=" + ticks + " reports=" + total +
-            " errors=" + errors + " cleanup=stopped");
+        $.Msg("[Jump] J50 map end=" + reason + " ticks=" + ticks + " reports=" + total +
+            " errors=" + errors + " cleanup=stopped" + summary);
     }
     function clean(s) { return typeof s === "string" ? s.trim().toLowerCase() : ""; }
     function localized(token, node) {
@@ -74,7 +75,7 @@
         catch (_) { data.failed++; errors++; }
     }
     function evidence() {
-        return {nodes: [], trace: [], hits: [], flags: {}, names: [], codes: [], blocked: 0, failed: 0,
+        return {nodes: [], trace: [], hits: [], idTrace: [], numberSites: 0, numberReads: 0, numberIssues: 0, flags: {}, names: [], codes: [], blocked: 0, failed: 0,
             clipped: false, attrs: 0, props: 0, vars: 0, readers: 0, bad: 0, blanks: 0, hidden: 0,
             rows: 0, commands: 0, chord: false, scoped: false, mixed: false, noBinds: false};
     }
@@ -101,6 +102,8 @@
     function role(p) {
         if (labels.indexOf(p.id) >= 0) return p.id;
         if (p.id === "KeybindMapTooltipCaption") return "Caption";
+        if (p.id === "ModifierCombinerLabel") return "Combiner";
+        if (/^ChordMod(Shift|Alt|Ctrl)$/.test(p.id)) return "Modifier";
         if (p.id === "KeyGlyph") return "Glyph";
         if (p.id === "KeybindMapTooltipGroups") return "Groups";
         if (flag(p, "KeybindMapKey")) return "Key";
@@ -123,9 +126,47 @@
         }
         if (key) d.codes.push(key);
     }
+    // Settings Share uses numeric action IDs. A reader that always returns
+    // zero (or a supplied default) must not appear to have found one.
+    function actionIDs(p, d, source, hidden) {
+        if (!/^(Key|Groups|Group|Row|Command|Setting)$/.test(source)) return;
+        d.numberSites++;
+        var state = evidence(), fn = member(p, "GetAttributeInt", state);
+        if (typeof fn === "function") {
+            var absent = read(fn, p, ["amk50_missing", 173], state);
+            if (absent === 173 && !state.failed) {
+                d.numberReads++;
+                ["command", "bind", "action", "setting"].forEach(function (field) {
+                    if (state.failed || state.bad) return;
+                    var v = read(fn, p, [field, 173], state);
+                    if (v === 173 || state.failed) return;
+                    if (!Number.isInteger(v) || v < -2147483648 || v > 4294967295) {
+                        state.bad++;
+                        return;
+                    }
+                    if (!v) return;
+                    if (read(fn, p, [field, 179], state) !== v) { state.bad++; return; }
+                    d.idTrace.push([(hidden ? "hidden." : "") + source + "." + field, v]);
+                });
+            } else state.bad++;
+        }
+        if (state.failed || state.blocked || state.bad) d.numberIssues++;
+    }
+    function actionLabel(d) {
+        if (!d.numberSites) return "no-sites";
+        var found = [];
+        d.idTrace.forEach(function (pair) {
+            var kind = pair[1] === 0x7d225076 ? "jump" : pair[1] === 0x67b0b028 ? "right" : "";
+            if (kind) found.push(kind + "@" + pair[0]);
+        });
+        var label = found.length ? found.slice(0, 2).join("+") + (found.length > 2 ? "+more" : "") :
+            d.idTrace.length ? "other" : d.numberReads ? "none" : "unsupported";
+        return label + (d.numberIssues ? "+limited" : "");
+    }
     function inspect(p, d, hidden, tip) {
         var r = role(p), type = p.paneltype, id = p.id;
         d.nodes.push(p);
+        actionIDs(p, d, r, hidden);
         d.trace.push([r, type, id, hidden]);
         d.flags[r] = true;
         if (hidden) d.hidden++;
@@ -155,8 +196,8 @@
                 d.props++;
                 record(d, r + ".prop." + field, v, hidden);
             }
-            var a = read(attr, p, [field, "amk49_missing"], d);
-            if (a !== "amk49_missing") record(d, r + ".attr." + field, a, hidden);
+            var a = read(attr, p, [field, "amk50_missing"], d);
+            if (a !== "amk50_missing") record(d, r + ".attr." + field, a, hidden);
             record(d, r + ".var." + field, read(variable, p, [field], d), hidden);
         });
         if (!tip && (r === "Key" || r === "KeyLabel" || r === "KeyboardLetter" || r === "KeyImage" ||
@@ -200,7 +241,7 @@
                 if (typeof fn !== "function") return;
                 if (++d.readers > 6) { d.clipped = true; return; }
                 var before = d.failed;
-                var sentinel = read(fn, p, ["amk49_missing"], d);
+                var sentinel = read(fn, p, ["amk50_missing"], d);
                 if (before !== d.failed || (sentinel != null && sentinel !== "" && sentinel !== false)) {
                     d.bad++;
                     return;
@@ -208,6 +249,80 @@
                 record(d, role(p) + "." + name, read(fn, p, [key], d), !path(p, d.nodes[0], true));
             });
         });
+    }
+    // GetAttributeString can exist even when a bind declared in the XML
+    // is consumed by native code. Never promote this to a command check.
+    function attributeControl(panel, field, expected) {
+        if (!panel) return "missing";
+        var d = evidence(), fn = member(panel, "GetAttributeString", d);
+        if (d.failed) return "inaccessible";
+        if (d.blocked) return "accessor";
+        if (typeof fn !== "function") return "unsupported";
+        var v = read(fn, panel, [field, "amk50_absent"], d);
+        var absent = read(fn, panel, ["amk50_missing", "amk50_absent"], d);
+        if (d.failed) return "inaccessible";
+        if (absent !== "amk50_absent") return "rejected";
+        return v === expected ? "ok" : v === "amk50_absent" ? "unreadable" : "different";
+    }
+
+    // The two leaf lookups are also hypotheses on the three *live owners*.
+    // Compare the caller's legend with a US-position spelling. A guessed
+    // scancode never overrides a legend or establishes a physical key.
+    function positionAlias(key) {
+        if (key === "space") return "scancode44";
+        if (key === "backspace") return "scancode42";
+        var n = "abcdefghijklmnopqrstuvwxyz1234567890".indexOf(key);
+        return n < 0 ? "" : "scancode" + (n + 4);
+    }
+    function queryHost(panel, fn, key, d, trace) {
+        function query(name) {
+            if (d.failed || d.bad) return;
+            var v = read(fn, panel, [name], d);
+            if (v == null || v === false) return;
+            if (typeof v !== "string" || v.length > 256 || /[\x00-\x1f]/.test(v)) {
+                d.bad++;
+                return;
+            }
+            return clean(v);
+        }
+        var conflict = false;
+        function both(name) {
+            var lower = query(name), upper = name.toUpperCase() === name ? lower : query(name.toUpperCase());
+            if (lower && upper && lower !== upper) conflict = true;
+            trace.push([lower, upper]);
+            return lower || upper || (lower === "" || upper === "" ? "" : undefined);
+        }
+        var missing = both("amk50_missing");
+        if (d.failed) return "inaccessible";
+        if (d.bad || missing) return "rejected";
+        var up = both("uparrow"), left = both("leftarrow");
+        var named = both(key), coded = both(positionAlias(key));
+        if (d.failed) return "inaccessible";
+        if (d.bad) return "invalid";
+        if (conflict) return "case-conflict";
+        var check = up === "+turnup" && left === "+turnleft" ? "arrows-ok" : "arrows-unverified";
+        if (named && coded && named !== coded) return check + ".conflict";
+        if (!named && !coded) return check + (named === "" || coded === "" ? ".blank" : ".unanswered");
+        return check + "." + (named && coded ? "both" : named ? "name" : "position") +
+            "." + classify(named || coded);
+    }
+    function hostSample(s, key) {
+        var results = [], trace = [];
+        [popup, s.board.view, s.board.keyboard].forEach(function (panel, i) {
+            var role = ["popup", "view", "keyboard"][i];
+            methods.forEach(function (method, j) {
+                var d = evidence(), fn = member(panel, method, d);
+                var status = d.failed ? "inaccessible" : d.blocked ? "accessor" : "";
+                if (typeof fn === "function") status = key ? queryHost(panel, fn, key, d, trace) : "present";
+                if (status) results.push(role + (j ? ".command." : ".binding.") + status);
+            });
+        });
+        return {label: results.join(",") || "no-reader", trace: JSON.stringify(trace)};
+    }
+
+    function compareHost(a, b) {
+        if (!a || !b) return "unsampled";
+        return a.label === b.label && a.trace === b.trace ? "same" : "changed";
     }
     function keySample(p) {
         var d = evidence();
@@ -233,6 +348,14 @@
     function sameNodes(a, b) {
         return a.length === b.length && a.every(function (p, i) { return p === b[i]; });
     }
+    // Across visits the cached, hidden "no command" caption can fill in
+    // behind an unchanged command row. Preserve every other hidden clue.
+    function cachedCaption(item) {
+        return item[0] === "Caption.text" && item[2] && classify(item[1]) === "empty-label";
+    }
+    function traceOf(d, repeat) {
+        return JSON.stringify(repeat ? d.trace.filter(function (v) { return !cachedCaption(v); }) : d.trace);
+    }
     function stable(a, b, regenerated) {
         return a && b && (regenerated || sameNodes(a.nodes, b.nodes)) && a.key === b.key && a.bound === b.bound &&
             a.reserved === b.reserved && a.chord === b.chord && a.scoped === b.scoped &&
@@ -240,7 +363,9 @@
             a.blocked === b.blocked && a.bad === b.bad && a.clipped === b.clipped &&
             a.flags.visibleEmpty === b.flags.visibleEmpty && a.readers === b.readers && a.blanks === b.blanks &&
             a.attrs === b.attrs && a.props === b.props && a.vars === b.vars &&
-            JSON.stringify(a.trace) === JSON.stringify(b.trace);
+            a.numberReads === b.numberReads && a.numberIssues === b.numberIssues &&
+            JSON.stringify(a.idTrace) === JSON.stringify(b.idTrace) &&
+            traceOf(a, regenerated) === traceOf(b, regenerated);
     }
     function has(d, kind) { return d && d.hits.some(function (h) { return h.kind === kind; }); }
     function limited(d) { return !d || d.failed || d.bad || d.clipped || d.blocked; }
@@ -411,15 +536,42 @@
             board.keys.length + " manager=" + (board.manager ? "ancestor" : "missing") + " tips=" +
             (board.tips ? "sibling" : "missing") + " scope=" + board.scope + " chords=" + +board.chord);
     }
+    function eligible(s, key) {
+        var node = s.byName[key], pre = s.before[s.board.keys.indexOf(node)];
+        return !!(node && pre && pre.stable && pre.shown && !limited(pre) && !pre.reserved &&
+            !pre.chord && !pre.scoped && !pre.mixed && path(node, s.board.keyboard, true));
+    }
+    // A keyboard layout change can relabel existing nodes without changing
+    // panel identity. Recheck visible main legends, without probing readers.
+    function legend(node, keyboard) {
+        if (!path(node, keyboard, true)) return "";
+        var label = find(node, "KeyLabel"), letter = find(node, "KeyboardLetter");
+        var parent = letter && letter.GetParent();
+        return [keyName(node.id), path(label, node, true) ? keyName(label.text) : "",
+            parent && parent.GetParent() && parent.GetParent().id === "MainGlyph" &&
+            path(letter, node, true) ? keyName(letter.text) : ""].join("/");
+    }
+    function controlStatus(s) {
+        if (s.board.chord || s.board.scope === "hero") return "scope";
+        if (s.native.length !== 3 || s.native.join() !== controls(s.board.manager).join()) return "settings";
+        if (!s.native.every(function (key) { return eligible(s, key); })) return "control-key";
+        if (s.usable < 26) return "coverage";
+        if (s.board.keys.some(function (node, i) {
+            return legend(node, s.board.keyboard) !== s.before[i].legend;
+        })) return "layout-changed";
+        return "ready";
+    }
     function baseline(s, h) {
         var keys = s.board.keys, size = keys.length;
         if (!h.inactive || h.count !== size || h.failed || h.multiple) s.quiet = false;
         var end = Math.min(s.at + 32, size * (s.at < size ? 1 : 2));
         for (; s.at < end; s.at++) {
             var i = s.at % size, k = keys[i], d = keySample(k);
+            d.legend = legend(k, s.board.keyboard);
+            d.shown = !!d.legend;
             if (s.at < size) s.before.push(d);
             else {
-                d.stable = !!stable(s.before[i], d);
+                d.stable = !!stable(s.before[i], d) && s.before[i].shown === d.shown;
                 s.before[i] = d;
                 if (d.key) s.byName[d.key] = d.key in s.byName ? null : k;
             }
@@ -443,21 +595,31 @@
         });
         s.ready = true;
         s.retryAt = ticks + 5;
-        s.full = size >= 26 && named >= 26 && valid === size && keys.every(function (p) {
-            return path(p, s.board.keyboard, true);
-        });
+        // An off-layout panel keeps whole-board coverage partial. It need
+        // not disqualify a different stable, visible, uniquely named key.
+        var excluded = s.before.filter(function (d) { return !d.shown; }).length;
+        s.usable = Object.keys(s.byName).filter(function (key) { return eligible(s, key); }).length;
+        s.full = s.usable >= 26 && valid === size && !excluded && !limitedKeys;
         s.quiet = s.quiet && h.count === size;
-        s.neutral = h.inactive;
-        s.cal = s.full && !!s.board.manager && s.native.length === 3 && s.native.join() === controls(s.board.manager).join() &&
-            s.native.every(function (k) { return !!s.byName[k]; }) && !s.board.chord && s.board.scope !== "hero";
+        s.neutral = h.inactive && !h.failed && !h.blocked;
+        s.crossing = s.neutral ? 0 : 4;
+        var status = controlStatus(s);
+        s.cal = status === "ready";
         log("keyboard=" + (s.full ? "populated" : "partial") + " unique=" + named + "/" + size +
             " stable=" + valid + " bound=" + bound + " reserved=" + reserved + " exactClues=" + exact +
             " limited=" + limitedKeys + " pre=" + (s.quiet ? "quiet" : "timing-unknown") +
             " hoverAPI=" + h.count + " blocked=" + h.blocked + " errors=" + h.failed +
-            " controls=" + (s.cal ? "located" : "failed") + " emptyControl=unavailable");
+            " controls=" + (s.cal ? "located" : "failed") + " reason=" + status +
+            " excluded=" + excluded + " usable=" + s.usable + " emptyControl=unavailable");
         log("types=" + Object.keys(types).join(",") + " ids=" + ids + " textKeys=" + textKeys +
             " scan=" + scans + " button=" + buttons + " children=" + (Object.keys(clues).join(",") || "missing") +
             " fields=nodes/attrs/props/vars/readers");
+        if (s.cal) {
+            log("hosts=" + hostSample(s).label + " attrsJump/Right/Back=" +
+                attributeControl(find(s.board.manager, "MantleBinder"), "bind", "Mantle") + "/" +
+                attributeControl(find(s.board.manager, "MoveRightBinder"), "bind", "MoveRight") + "/" +
+                attributeControl(find(popup, "EscapeButton"), "action", "MenuBack"));
+        }
     }
 
     // Native code can fill existing labels after mounting the whole keyboard.
@@ -486,22 +648,31 @@
         return (d.chord ? "chord+" : "") + (d.scoped ? "scope+" : "") + clue(d);
     }
     function report(s, a) {
-        if (s.cal && controls(s.board.manager).join() !== s.native.join()) s.cal = false;
+        if (s.cal) {
+            var status = controlStatus(s);
+            if (status !== "ready") {
+                s.cal = false;
+                log("controls=failed reason=" + status);
+            }
+        }
         var d = a.d, t = a.t, h = a.h, key = d.key, pre = s.before[s.board.keys.indexOf(a.node)];
         var unique = key && s.byName[key] === a.node && pre.key === key;
         var shape = sameNodes(pre.nodes, d.nodes), prior = s.last[key];
         var id = unique ? d.identity : d.key ? "ambiguous" : d.identity || "unknown";
         var link = a.state, cached = s.history.get(a.box);
-        var trusted = s.cal && unique && shape && !s.board.chord && s.board.scope !== "hero" && !d.reserved &&
+        var transit = a.crossed && a.state === "visible" && h.mode === "hover" && h.target === "match" && a.name === key;
+        var fresh = a.fresh || transit;
+        var identified = s.cal && unique && shape && eligible(s, key) && !d.reserved && !d.mixed &&
             !d.chord && !d.scoped && !limited(d) && h.mode !== "partial" && h.mode !== "glyph-only" &&
-            !h.multiple && !h.failed && !h.blocked && !h.mismatch && a.fresh;
+            !h.multiple && !h.failed && !h.blocked && !h.mismatch;
+        var trusted = identified && fresh;
+        var pooled = cached && cached.key !== key && a.rows.length && a.payload === cached.payload &&
+            a.rows.some(function (row) { return cached.rows.indexOf(row) >= 0; });
         if (link === "visible") {
             if (!unique || !a.name) link = "unidentified";
             else if (h.mismatch || a.name !== key) link = "mismatch";
             else if (t.mixed || t.chord || t.scoped) link = "scope-or-chord";
-            else if (!a.fresh || s.stale || (cached && cached.key !== key && a.rows.length &&
-                a.rows.some(function (row) { return cached.rows.indexOf(row) >= 0; }) &&
-                a.payload === cached.payload)) link = "stale-risk";
+            else if (!fresh || s.stale || pooled) link = "stale-risk";
             else if (!trusted || limited(t)) link = "unverified";
             else link = "matched";
         }
@@ -517,10 +688,16 @@
             (t.noBinds && linked && (exact || foreign || t.commands || t.rows));
         var result = !trusted ? "ambiguous" : conflict ? "inconsistent" : exact ? "exact-candidate" :
             foreign ? "other-candidate" : d.bound ? "occupied-unknown" : "unknown";
-        var repeat = !prior ? "first" : stable(prior.d, d) && stable(prior.t, t, true) && prior.link === link ?
+        var captionChanged = prior && prior.t.trace.some(cachedCaption) !== t.trace.some(cachedCaption);
+        var repeat = !prior ? "first" : stable(prior.d, d) && stable(prior.t, t, true) ?
             "same" : "changed";
         if (repeat === "changed") result = "inconsistent";
-        if (unique) s.last[key] = {d: d, t: t, link: link};
+        // A direct key lookup can still be informative when movement to
+        // this key spoiled the quiet interval. Label that case separately.
+        if (identified && (linked || (link === "stale-risk" && !pooled && !s.stale && !limited(t))) &&
+            h.target === "match" && h.mode === "hover") a.host = hostSample(s, key);
+        var hostDwell = !prior ? "first" : compareHost(prior.host, a.host);
+        if (unique) s.last[key] = {d: d, t: t, link: link, host: a.host};
         var index = s.native.indexOf(key);
         var control = index < 0 ? "test" : ["first", "second", "right"][index];
         if (s.cal && index >= 0) {
@@ -535,38 +712,59 @@
         var name = unique ? key : "?";
         log("sample=" + a.number + " key=" + name + " id=" + id + " role=" + control + " hover=" + h.mode +
             " state=" + occupancy(d) + " pre=" + (pre.stable && shape && s.quiet ? "" : "uncertain.") +
-            occupancy(pre) + "." + detail(pre) + " during=" + detail(d) + " keyFields=" + coverage(d));
+            occupancy(pre) + "." + detail(pre) + " during=" + detail(d) + " keyFields=" + coverage(d) +
+            " idsPre/Key/Tip=" + actionLabel(pre) + "/" + actionLabel(d) + "/" + actionLabel(t) +
+            " hosts=" + (a.host ? a.host.label : "unsampled") + " hostDwell=" + hostDwell +
+            (a.host && !linked ? " hostTiming=unverified" : ""));
         log("sample=" + a.number + " tip=" + link + " target=" + (h.mismatch ? "mismatch" : h.target) +
             " glyph=" + (!a.name ? "unknown" : a.name === key ? "same" : "different") +
             " rows=" + t.rows + " commands=" + t.commands + " hiddenNodes=" + t.hidden +
             " shown=" + display + " scopes=" + +!!t.flags.Scopes + " chords=" + +t.chord +
             " noBinds=" + +t.noBinds + " ui=" + (uiEmpty ? "empty-caption+flag" : detail(t)) +
-            " tipFields=" + coverage(t) + " owner=" + result + " stable=2 repeat=" + repeat + checkLabel(s));
+            " tipFields=" + coverage(t) + " owner=" + result + " stable=2 repeat=" + repeat + checkLabel(s) +
+            (captionChanged ? " hiddenCaption=changed" : "") + (prior && prior.link !== link ? " link=changed" : "") +
+            " entry=" + (a.fresh ? "quiet" : transit ? "crossing" : "unverified"));
         if (a.box) s.history.set(a.box, {key: key, rows: a.rows, payload: a.payload});
     }
     function post(s, h) {
         var a = s.pending;
         if (!a) return;
-        if (!h.inactive && !h.node && (a.wait = (a.wait || 0) + 1) <= 3) return;
-        if (!h.inactive || h.count !== s.board.keys.length) {
+        // Wait through short crossings on the way out. Require two
+        // consecutive quiet ticks before reporting a released key.
+        if (!h.inactive || h.count !== s.board.keys.length || h.blocked || h.failed) {
+            a.after = null;
+            if (ticks - a.left < 7 && (!s.active || s.active.age < 3)) return;
             log("post=" + a.number + " timing=unverified");
+        } else if (!path(a.node, s.board.keyboard, true)) {
+            log("post=" + a.number + " hidden-or-detached");
         } else {
             var d = keySample(a.node);
             if (!a.after) { a.after = d; return; }
             var match = stable(a.after, d) && sameNodes(a.d.nodes, d.nodes) && a.d.key === d.key;
-            log("post=" + a.number + " " + (match ? occupancy(d) + "." + detail(d) : "changed-or-replaced"));
+            var hosts = "unsampled";
+            if (a.host && match && !limited(d) && !d.chord && !d.reserved && !d.scoped && !d.mixed &&
+                eligible(s, d.key) && controlStatus(s) === "ready") {
+                var next = hostSample(s, d.key);
+                hosts = compareHost(a.host, next) === "same" ?
+                    "same" : "changed." + next.label;
+            }
+            log("post=" + a.number + " " + (match ? occupancy(d) + "." + detail(d) : "changed-or-replaced") +
+                " ids=" + (match ? actionLabel(d) : "unsampled") + " hostRepeat=" + hosts);
         }
         s.pending = null;
     }
     function observe(s, t, h) {
         if (s.active && s.active.node !== h.node) {
-            if (s.active.reported) s.pending = s.active;
-            else if (s.active.age >= 3) log("hover=unstable timing=insufficient");
+            if (s.active.reported) {
+                s.pending = s.active;
+                s.pending.left = ticks;
+            } else if (s.active.age >= 3) log("hover=unstable timing=insufficient");
             s.active = null;
         }
         post(s, h);
         if (!h.node) {
-            s.neutral = h.inactive;
+            s.neutral = h.inactive && !h.failed && !h.blocked;
+            s.crossing = s.neutral ? 0 : 4;
             s.stale = !!t.box;
             if ((t.box || h.multiple) && !s.unlinked) {
                 s.unlinked = true;
@@ -579,8 +777,17 @@
         var a = s.active;
         if (!a) {
             s.started = true;
-            a = s.active = {node: h.node, age: 0, fresh: !!s.neutral};
+            a = s.active = {node: h.node, age: 0, fresh: !!s.neutral,
+                crossed: s.crossing > 0 && s.crossing <= 3};
             s.neutral = false;
+        }
+        // Allow at most three quiet-to-key transit ticks, with complete
+        // hover coverage and no intervening tooltip. The destination must
+        // independently match the native target and glyph on both reads.
+        if (s.crossing <= 3) {
+            if (h.mode !== "hover" || h.multiple || h.mismatch || h.failed || h.blocked ||
+                (t.state !== "missing" && t.state !== "cached")) s.crossing = 4;
+            else s.crossing++;
         }
         if (++a.age < 4 || a.reported) return;
         var d = keySample(a.node), tip = tipSample(t, t.name);
@@ -651,8 +858,17 @@
         if (jumps === right || jumps === empty || right === empty) jumps = right = empty = "";
         var test = evidence(), fake = {command: "+in_mantle"};
         record(test, "command", member(fake, "command", test), false);
-        if (!has(test, "exact") || classify("+in_mantle;other") !== "compound" ||
-            keyName("scancode5") !== "b" || keyName("amk49_missing") || stable(test, evidence()))
+        var ids = evidence();
+        actionIDs({GetAttributeInt: function (name, fallback) {
+            return name === "action" ? 0x7d225076 : fallback;
+        }}, ids, "Key", false);
+        var control = queryHost(fake, function (name) {
+            return {UPARROW: "+turnup", LEFTARROW: "+turnleft", scancode5: "+in_mantle"}[name];
+        }, "b", test, []);
+        if (actionLabel(ids) !== "jump@Key.action" || control !== "arrows-ok.position.exact" ||
+            queryHost(fake, function () { return "+in_mantle"; }, "b", test, []) !== "rejected" ||
+            !has(test, "exact") || classify("+in_mantle;other") !== "compound" ||
+            keyName("scancode5") !== "b" || keyName("amk50_missing") || stable(test, evidence()))
             return finish("self-failed");
         log("init=ok self=pass localization=" + (jumps && right && empty ? "distinct" : "partial") +
             " engine=unverified empty=unverified");

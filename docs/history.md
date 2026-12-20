@@ -1,6 +1,6 @@
 # Four keys for Jump
 
-[Latest Windows result](#windows-test-after-pr-48) · [Current scope and open questions](README.md)
+[Latest Windows result](#windows-test-after-pr-52) · [Current scope and open questions](README.md)
 
 Earlier “next check” notes describe the investigation at that point. The results below cover one setup. Screenshots document what the player saw and may include other mods.
 
@@ -306,9 +306,28 @@ This completed the [read-only comparison](binding-research.md#completed-j48-chec
 
 ## J49 on Mac
 
-The maintainer authorized a single [live map comparison](binding-research.md#one-windows-check) before solving automatic initialization. The prior hold applied to the offline findings. PRs #50 and #51 updated the review and removed CI. The current build preserves [J48](../archive/README.md) for rollback.
+PRs #50 and #51 updated the review and removed CI. [PR #52](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/52) added the [first map observer](../src/j49/live_map.js) to check the generated controls during a manual opening. Automatic initialization remained a separate question.
 
-[Simulated map panels](../tests/live_map.test.js) can expose exact command fields before hover, during hover or in hidden rows. Swapping commands changes the evidence despite identical occupied keys. Reused panels and captions can produce misleading results, so the observer checks visible commands separately and rejects stale associations. [Editor simulations](../tests/live_editor.test.js) show that map readers cannot populate the editor. These tests cannot establish which controls or methods exist in the live client. **No J49 Windows result yet.**
+[Simulated map panels](../tests/live_map.test.js) can expose exact command fields before hover, during hover or in hidden rows. Swapping commands changes the evidence despite identical occupied keys. Reused panels and captions can produce misleading results, so the observer checks visible commands separately and rejects stale associations. [Editor simulations](../tests/live_editor.test.js) show that map readers cannot populate the editor. These tests cannot establish which controls or methods exist in the live client.
+
+## Windows test after PR #52
+
+**Player observations.** After installing the merged J49 package, the player confirmed Space and J for Jump / mantle and D alone for Move right. Screenshots showed Base Settings with automatic keyboard layout detection. Space listed four commands including Jump, D showed Move right, and I and L each showed “No command bound.”
+
+**Console evidence.** The log identifies J49 on build 10973, revision 11337474, server version 6913. The installed file was not hashed. Two map openings followed Settings samples that had missed the map. On each opening all three baseline checks found 105 stable panels, 38 unique recognized key names, 45 bound flags, four reserved flags and zero exact command clues. Calibration failed before either hover sequence.
+
+| Opening | Recorded hovers in order | Repeat comparison |
+| --- | --- | --- |
+| First | Space → D → J → I → L → D | D still showed Move right. Its second tooltip also contained a hidden empty caption. |
+| Second | Space → D → I → I → L → D | The timing classification changed on repeat visits to I and D. Their displayed results stayed the same. |
+
+All 12 hovers had matching targets and glyphs with two stable readings each. J showed Jump in the first run. I and L had no bound flag before or during hover, an empty caption and zero command rows each time. Both observers stopped at 450 ticks with six reports and zero logged errors each.
+
+**Limit.** [J49's calibration failure](diagnostic-audit.md#j49-coverage-boundary) leaves engine ownership unresolved. Neither run rechecked the [earlier gameplay results](#eight-observations) or the saved profile. Leave I and L protected. No J49 repeat is needed.
+
+## J50 on Mac
+
+The [next observer](keybind-map.md#live-experiment) checks visibility per key and separates tooltip timing from command evidence. It also tests the populated popup, map view and keyboard directly for read-only command lookups. These checks supply no editor data. J50 has no Windows result yet.
 
 ## What remains open
 

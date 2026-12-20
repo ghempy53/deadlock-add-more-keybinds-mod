@@ -2,9 +2,13 @@
 
 For the [current build](build.md) use the root VPK. This archive describes earlier experiments and the instructions used at the time. Use the [package and flag table](../archive/README.md) to identify a variant. Match its logs to the [recorded result](history.md) before drawing conclusions. Earlier Windows checks here have already run or been superseded.
 
+## Archived Keybind Map observer
+
+Run `python3 tools/build.py --map-check` to rebuild `archive/add-more-keybinds-jump-map.vpk` with the [J49 observer](../src/j49/live_map.js). In [both Windows runs](history.md#windows-test-after-pr-52) the keyboard was present. The `partial` status meant at least one panel failed the visibility or ancestry check. A matching tooltip target and two stable readings could coexist with failed calibration. The repeat check included hidden captions and timing. Neither run established engine ownership.
+
 ## Archived guarded editor
 
-Run `python3 tools/build.py --guarded-check` to rebuild `archive/add-more-keybinds-jump-guarded.vpk`. [J48](binding-research.md#what-changed-in-j48) added owner checks and guarded saves. [On Windows](history.md#windows-test-after-pr-48), the HUD, Settings and both Bind Hotkey entries returned no reader. Neither the map view nor the keyboard appeared in those samples. J48 never inspected generated keys or tooltip rows. The [J49 experiment](keybind-map.md#live-experiment) covers that gap.
+Run `python3 tools/build.py --guarded-check` to rebuild `archive/add-more-keybinds-jump-guarded.vpk`. [J48](binding-research.md#what-changed-in-j48) added owner checks and guarded saves. [On Windows](history.md#windows-test-after-pr-48), the HUD, Settings and both Bind Hotkey entries returned no reader. Neither the map view nor the keyboard appeared in those samples. J48 never inspected generated keys or tooltip rows. [J49](#archived-keybind-map-observer) reached those controls.
 
 ## Archived native binding test
 
