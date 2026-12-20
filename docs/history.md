@@ -1,6 +1,6 @@
 # Four keys for Jump
 
-[Latest Windows result](#j55-on-windows) · [Current scope and open questions](README.md)
+[Latest Windows result](#j56-on-windows) · [Current scope and open questions](README.md)
 
 Earlier “next check” notes describe the investigation at that point. The results below cover one setup. Screenshots document what the player saw and may include other mods.
 
@@ -429,7 +429,17 @@ The J55 simulation assumed a direct child named `KeyboardKey`. In a [regression 
 
 For letters, digits, Space and Backspace, J56 displays the existing noninteractive `AMKPrimary` or `AMKSecondary` panel in an idle native Jump field. The [scoped style](../src/idle_keys.css) makes only the native glyph transparent while the copy is visible. The original field handles clicks. Focus, conflicts, icons, mouse inputs and chords retain native rendering. Borrowing a recorder releases the idle display before the extra editor updates its own copies. No layouts, assignment commands or stored records changed.
 
-The [restart simulation](../tests/slot_memory.test.js) opens a J54 record through Space in J56, verifies the four labels and cancels without another save. After a brief delay the native popup logs one pair of display states. For the [Windows check](usage.md#j56-windows-check), `[Jump] J56 popup=active,copy` means the first field has focus and the second requested its copy. It contains no key names and cannot confirm the rendered color.
+The [restart simulation](../tests/slot_memory.test.js) opens a J54 record through Space in J56, verifies the four labels and cancels without another save. After a brief delay the native popup logs one pair of display states. In J56, `[Jump] J56 popup=active,copy` means the first field has focus and the second requested its copy. It contains no key names and cannot confirm the rendered color.
+
+## J56 on Windows
+
+After [PR #60](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/60), the player reported installing J56 and launching Deadlock. The single root VPK at `bed43ece` and the download from main matched the reviewed 531,280-byte file. The installed bytes were not independently checked. The player saw Space, J, Y and H in order with Reset. Opening through Space cleared the unwanted green J. The faded keycap behind the cursor turned green when selecting J, Y or H but stayed gray on Space.
+
+## J57 on Mac
+
+J56 returned control of the keycap to the native renderer on focus. That exposed the difference between the default gray Space key and a green custom binding. J57 keeps the existing display copy visible for plain Space during capture. The [focused style](../src/focus_key.css) gives it the same green fill and 5% opacity as the other selected keys. Deadlock still handles the cursor and input. Conflicts and icon keys keep the native display.
+
+The [focus tests](../tests/native_idle.test.js) cover opening through Space, switching to J and back, and releasing the copy for conflicts and the extra editor. The [restart test](../tests/slot_memory.test.js) verifies the saved order and cancellation without a write. The diagnostic `[Jump] J57 popup=focus,copy` indicates which displays were requested without logging key names. The [J57 Windows check](usage.md#j57-windows-check) will establish the actual color.
 
 ## What remains open
 

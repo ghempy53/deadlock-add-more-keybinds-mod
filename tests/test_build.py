@@ -141,6 +141,16 @@ class BuildTests(unittest.TestCase):
         self.assertIn(scope + b".AMKOriginal{visibility: visible;}", css)
         self.assertIn(scope + b".AMKOriginal .KeyboardKeyGlyphContainer{background-color: keybindHousingBGColor;}", css)
 
+    def test_focused_space_copy_uses_the_same_green_and_fade_as_other_slots(self):
+        resources = unpack(build.DEST.read_bytes())
+        css = script_data(resources["panorama/styles/extra_jump.vcss_c"])
+        scope = b".AMKJump #BindingsContainer .InputField.AMKFocusKey "
+        hidden = scope + b"CitadelKeyboardGlyph{transition-duration: 0s;opacity: 0;}"
+        cursor = b".AMKJump #BindingsContainer .InputField.ShowCursor CitadelKeyboardGlyph"
+        self.assertGreater(css.index(hidden), css.index(cursor))
+        self.assertIn(scope + b".AMKOriginal{visibility: visible;opacity: 0.05;}", css)
+        self.assertIn(scope + b".AMKOriginal .KeyboardKeyGlyphContainer{background-color: brandGreen;}", css)
+
     def test_patch_rejects_missing_or_ambiguous_anchor(self):
         stock = build.reference("popup_settings")
         for invalid in (stock.replace("MantleBinder", "OtherBinder"), stock + stock):
@@ -156,9 +166,9 @@ class BuildTests(unittest.TestCase):
                 build.replace_count("marker" * count, "marker", "new", 2)
         for name in ("amk_discovery.js", "extra_jump.js"):
             script = self.files[name]
-            self.assertIn(b"[Jump] J56 ", script, name)
+            self.assertIn(b"[Jump] J57 ", script, name)
             self.assertNotIn(b"// @", script, name)
-            for version in (46, 48, 49, 50, 51, 52, 53, 54, 55):
+            for version in (46, 48, 49, 50, 51, 52, 53, 54, 55, 56):
                 self.assertNotIn(f"J{version} ".encode(), script, name)
                 self.assertNotIn(f"amk{version}_".encode(), script, name)
 
@@ -230,21 +240,29 @@ class BuildTests(unittest.TestCase):
     def test_https_rollback_and_tint_only_updates(self):
         original = unpack((build.ARCHIVE / "add-more-keybinds-jump-https.vpk").read_bytes())
         tint = unpack((build.ARCHIVE / "add-more-keybinds-jump-tint.vpk").read_bytes())
+        idle = unpack((build.ARCHIVE / "add-more-keybinds-jump-idle.vpk").read_bytes())
         current = unpack(build.DEST.read_bytes())
         style = "panorama/styles/extra_jump.vcss_c"
         self.assertEqual(set(original), set(tint))
-        self.assertEqual(set(tint), set(current))
+        self.assertEqual(set(tint), set(idle))
+        self.assertEqual(set(idle), set(current))
         for path, data in original.items():
             if not path.endswith(".vjs_c"):
                 self.assertTrue(data == tint[path], f"Changed J54 resource {path}")
                 if path != style:
-                    self.assertTrue(data == current[path], f"Changed J55 resource {path}")
+                    self.assertTrue(data == idle[path], f"Changed J55 resource {path}")
+                    self.assertTrue(data == current[path], f"Changed J56 resource {path}")
 
         base = (build.SOURCE / "extra_jump.css").read_bytes()
         self.assertEqual(build.style_source(live=55), base)
-        self.assertEqual(self.files["extra_jump.css"], base + (build.SOURCE / "idle_keys.css").read_bytes())
+        idle_css = base + (build.SOURCE / "idle_keys.css").read_bytes()
+        self.assertEqual(build.style_source(live=56), idle_css)
+        self.assertEqual(self.files["extra_jump.css"], idle_css + (build.SOURCE / "focus_key.css").read_bytes())
         self.assertNotIn(b".AMKIdleKey", script_data(tint[style]))
+        self.assertIn(b".AMKIdleKey", script_data(idle[style]))
+        self.assertNotIn(b".AMKFocusKey", script_data(idle[style]))
         self.assertIn(b".AMKIdleKey", script_data(current[style]))
+        self.assertIn(b".AMKFocusKey", script_data(current[style]))
 
         # Omitting the tint blocks must recover J54 except for version identifiers.
         module = build.module_source
@@ -252,11 +270,14 @@ class BuildTests(unittest.TestCase):
         def without_tint(*args, **kwargs):
             return module(*args, **dict(kwargs, tint=False))
 
+        def without_focus(*args, **kwargs):
+            return module(*args, **dict(kwargs, focus=False))
+
         for name, source in (("extra_jump", build.script_source), ("amk_discovery", build.discovery_hud)):
             path = f"panorama/scripts/{name}.vjs_c"
             prior = script_data(original[path])
             self.assertTrue(prior == source(live=54), f"Archived J54 {name} changed")
-            for revision, package in ((55, tint), (56, current)):
+            for revision, package in ((55, tint), (56, idle), (57, current)):
                 packaged = script_data(package[path])
                 self.assertTrue(packaged == source(live=revision), f"J{revision} {name} assembly changed")
                 expected = prior.replace(b"J54", f"J{revision}".encode()).replace(
@@ -265,6 +286,13 @@ class BuildTests(unittest.TestCase):
                     self.assertTrue(source(live=revision) == expected,
                                     f"J{revision} changed {name} outside tint blocks")
                 self.assertEqual(packaged != expected, name == "extra_jump")
+
+            # J57 must also preserve the working J56 idle behavior outside the focus blocks.
+            expected = script_data(idle[path]).replace(b"J56", b"J57").replace(
+                b"amk56_", b"amk57_").replace(b"AMK56Storage", b"AMK57Storage")
+            with patch.object(build, "module_source", side_effect=without_focus):
+                self.assertTrue(source(live=57) == expected, f"J57 changed {name} outside focus blocks")
+            self.assertEqual(script_data(current[path]) != expected, name == "extra_jump")
 
     def test_local_labels_rollback_and_unchanged_resources(self):
         archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-labels.vpk").read_bytes())
