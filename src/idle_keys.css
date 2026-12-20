@@ -1,0 +1,13 @@
+
+/* Only idle keyboard fields in the native Jump dialog use a display copy.
+   Keep the native listener laid out. The cursor and border are siblings. */
+.AMKJump #BindingsContainer .InputField.AMKIdleKey CitadelKeyboardGlyph {
+    transition-duration: 0s;
+    opacity: 0;
+}
+.AMKJump #BindingsContainer .InputField.AMKIdleKey .AMKOriginal {
+    visibility: visible;
+}
+.AMKJump #BindingsContainer .InputField.AMKIdleKey .AMKOriginal .KeyboardKeyGlyphContainer {
+    background-color: keybindHousingBGColor;
+}

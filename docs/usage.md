@@ -1,16 +1,16 @@
 # Jump with four keys
 
-## J55 Windows check
+## J56 Windows check
 
-Use the existing Jump bindings. On the J54 test profile, Space, J, Y and H [survived a restart](history.md#j54-on-windows), but J stayed green when Space was selected.
+Use the saved Jump bindings from the [J55 session](history.md#j55-on-windows). Keep all four keys unchanged.
 
-1. Open **Base Settings → Keybinds → Movement**. Wait up to 15 seconds for **Space, J, Y, H** on the **Jump / mantle** row. If the order is different or keys are missing, stop without editing. Otherwise click **Space**.
-2. Move the pointer over the **Bind Hotkey** title and wait two seconds. Only Space should have a green outline and cursor. J should be gray, followed by Y and H in their saved order.
-3. Click **Cancel** without typing or saving. Report whether J stayed gray.
+1. Open **Base Settings → Keybinds → Movement**. Wait up to 15 seconds for **Space, J, Y, H** in that order on **Jump / mantle**. If a key is missing or out of order, stop without editing.
+2. Click **Space**. Move the pointer over the **Bind Hotkey** title and wait two seconds. **J should be gray like Y and H.** Only Space should have a green outline and cursor.
+3. Click **Cancel** without typing or saving. Stop here and report whether J stayed gray.
 
 ## Open the editor
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J55 uses the same browser storage as J54 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J56 uses the same browser storage as J54 and J55 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
 
 Earlier console assignments without a saved slot order won’t appear automatically. **A blank field can still have a working console binding.** In the [Windows test](history.md#j51-on-windows), all six Jump keys worked after relaunch, even though the row showed only Space and J. Leave working keys as they are.
 

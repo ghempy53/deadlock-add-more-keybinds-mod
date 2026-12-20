@@ -1,12 +1,14 @@
 # Add More Keybinds development
 
-**[J55 is ready for the Windows color check](usage.md#j55-windows-check).** Open Jump through Space, check the inactive J keycap and cancel. Keep all bindings unchanged. [Install and rollback](download.md)
+**[J56 is ready for the Windows color check](usage.md#j56-windows-check).** Open Jump through Space, check the inactive J keycap and cancel. Keep all bindings unchanged. [Install and rollback](download.md)
 
 ## Resume here
 
+**[J55 restored all four keys but left J green](history.md#j55-on-windows).** No more checks on that package. [J56 uses the existing display panels](history.md#j56-on-mac) for idle text while the original controls handle input. Check whether J now matches the gray Y and H.
+
 **[J54 restored Space → J → Y → H after restart](history.md#j54-on-windows).** All four keys worked individually and opened the correct field. The player also removed four verified older console bindings. I, L, O and U stopped triggering Jump in that session. Persistence of those removals remains unverified.
 
-The player confirmed J stayed bright green with Space selected, including across repeated openings. [J55 adjusts the native keyboard face](history.md#j55-on-mac) without changing the save path. A restored label alone cannot authorize an unbind. Keep editing, removal and Reset behind the [remaining Jump checks](confirmed-slots.md#validation-gates-for-development).
+A restored label alone cannot authorize an unbind. Keep editing, removal and Reset behind the [remaining Jump checks](confirmed-slots.md#validation-gates-for-development).
 
 **[J53 reached Settings on Windows](history.md#j53-on-windows).** The editor attached and reported `local=BLANK account=READY`. The local page did not respond. Settings found a usable account identifier on this run. Account separation and stability still need Windows evidence. Skip further local page tests unless new evidence changes the approach.
 
@@ -29,7 +31,7 @@ The [J50 Windows run](history.md#windows-test-after-pr-53) finished the map inve
 
 ## What remains unverified
 
-The [J53–J55 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
+The [J53–J56 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
 
 The [guarded save](../src/guarded_save.js) waits for a changed native pair before requesting extra edits. [Simulations](../tests/guarded_save.test.js) cover failures and partial changes. Changing an original key and an extra in one confirmation remains unverified on Windows. The successful restart test covered an edit to the extras alone.
 

@@ -1,10 +1,10 @@
-# J54 and J55 · Confirmed Jump labels over HTTPS
+# Confirmed Jump labels over HTTPS
 
 ## First Windows check
 
-**[J54 passed on Windows](history.md#j54-on-windows).** The first read returned EMPTY. Confirming Y and H returned SAVED. The next launch returned FOUND and restored the correct order on the row and in both editors. J55 uses that same record. The [next Windows check](usage.md#j55-windows-check) needs no further saves.
+**[J54 passed on Windows](history.md#j54-on-windows).** The first read returned EMPTY. Confirming Y and H returned SAVED. The next launch returned FOUND and restored the correct order on the row and in both editors. [J55 also recovered the same order](history.md#j55-on-windows). The [J56 Windows check](usage.md#j56-windows-check) needs no further saves.
 
-The status line starts with `[Jump] J54 https=` or `[Jump] J55 https=` and includes account readiness. A successful read cannot establish which keys are free.
+The status line starts with `[Jump] J56 https=` on the current build and includes account readiness. A successful read cannot establish which keys are free.
 
 | HTTPS status | Interpretation |
 | --- | --- |
@@ -19,7 +19,7 @@ The status line starts with `[Jump] J54 https=` or `[Jump] J55 https=` and inclu
 
 [J52 on Windows](history.md#j52-on-windows) established restart durability for two sample numbers over HTTPS. Its `s2r://` navigation was blank. [J53](history.md#j53-on-windows) tried the packaged page at `file:///panorama/amk-v1.html` and again received no usable reply. The [pinned news layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_news_post.xml#L9) uses CitadelHTMLPanel. Its presence alone cannot establish support for VPK file URLs.
 
-J54 and J55 request the same [reviewed page](../src/amk-v1.html) directly over HTTPS. Both skip the two failed local routes and leave the [synthetic J52 page](../src/amk-j52.html) unchanged. The first read exercised account lookup and the page protocol together in Deadlock. The first in-game write passed and the next launch read a valid, nonempty record. The storage result alone cannot establish the displayed order or gameplay behavior.
+J54 through J56 request the same [reviewed page](../src/amk-v1.html) directly over HTTPS. These builds skip the two failed local routes and leave the [synthetic J52 page](../src/amk-j52.html) unchanged. The first read exercised account lookup and the page protocol together in Deadlock. The first in-game write passed and the next launch read a valid, nonempty record. The storage result alone cannot establish the displayed order or gameplay behavior.
 
 ## Storage and privacy
 
