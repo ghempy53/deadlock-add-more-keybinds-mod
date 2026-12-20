@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>AMK52:page</title>
+</head>
+<body>
+<p>Add More Keybinds uses this page to test whether two sample numbers survive a game restart.
+The test stores synthetic numbers locally and reports them through the page title and the game's console.
+It does not read your key bindings or Steam profile. When hosted, the page makes a normal request to GitHub Pages.</p>
+<script>
+(function () {
+    "use strict";
+    if (window.top !== window.self) return;
+    var key = "amk.j52.probe.v1";
+    var pair = /^3=[6-9][0-9]{4},4=[1-4][0-9]{4}$/;
+    var handled = false;
+
+    function probe(sample) {
+        try {
+            var store = window.localStorage;
+            var prior = store.getItem(key);
+            if (prior !== null) return pair.test(prior) ? "FOUND:" + prior : "INVALID";
+            store.setItem(key, sample);
+            return store.getItem(key) === sample ? "NEW:" + sample : "MISMATCH";
+        } catch (_) {
+            return "DENIED";
+        }
+    }
+
+    // Ignore any fragment on initial navigation and accept one later challenge.
+    window.addEventListener("hashchange", function () {
+        if (handled) return;
+        var match = /^#AMK52:([0-9]{8}):(.+)$/.exec(window.location.hash);
+        if (!match || !pair.test(match[2])) return;
+        handled = true;
+        document.title = "AMK52:" + match[1] + ":" + probe(match[2]);
+    });
+    document.title = window.location.hash ? "AMK52:reloaded" : "AMK52:ready";
+})();
+</script>
+</body>
+</html>
