@@ -1,6 +1,6 @@
 # Can a loaded Keybind Map recover console assignments?
 
-**Hold the Windows build.** J48 never inspected a live map key. The pinned styles show a `.Bound` class. Even if every occupied key carried it, that flag alone could not identify which keys run `+in_mantle`. The [command swap test](#same-keys-different-commands) demonstrates the difference.
+**[J49 now tests the generated controls](#live-experiment).** J48 never inspected a live map key. The pinned styles show a `.Bound` class. Even if every occupied key carried it, that flag alone could not identify which keys run `+in_mantle`. The [command swap test](#same-keys-different-commands) demonstrates the difference.
 
 **Windows evidence.** In [#12](history.md#windows-test-after-pr-12) the player reported no command on either L or I while both keys triggered Jump. The hover instructions specified no Shift. The reply did not independently confirm the modifier state. In [J48](history.md#windows-test-after-pr-48) the map and keyboard were absent from the HUD and Settings samples. Neither run inspected a live key's internal state. The [saved profile](binding-research.md#where-the-assignments-are-stored) identified the command for both keys. A later save of the same size cannot establish its contents.
 
@@ -21,6 +21,54 @@ The following is a static trace at client 6913, GameTracking `f01138fa6ce7`. [Va
 Across 482 stylesheets, the only two [`.NoBinds` selectors][caption] change the paper and caption. A separate `.HasCaption` rule reveals the caption. There is no CSS evidence of command rows hidden by `.NoBinds`. Native code could still keep unrendered data or set visibility directly. No inspected resource demonstrates a readable per-key command attribute, a scancode lookup, or an event carrying all owners.
 
 **Automatic use.** The two view instances have enclosing popups that supply context. No inspected script initializes a standalone map with an active profile. Hiding or disabling a new view would establish neither population nor safe focus behavior. Opening the real popup or synthesizing hovers could affect input, sound and visible UI. The single-VPK path needs a read-only value available on a normal Settings visit without any of those actions.
+
+## Live experiment
+
+**J49 asks whether a generated key or tooltip contains command evidence that its visible caption omits.** The maintainer authorized one manual opening to answer that question. Automatic setup is still a separate requirement. The [observer](../src/live_map.js) cannot send results to the editor, request a popup, simulate hover, issue console commands or write a binding. The [Windows comparison](binding-research.md#one-windows-check) is pending.
+
+### Native lifecycle and ownership
+
+- The [Settings button][open] invokes the native opening event. The [popup layout][popup] is the only new override. Its single script include runs in that popup's context, independently of Settings sample times. Neither the shared view nor the Share, tooltip, console or startup layouts are patched. No script calls the event itself.
+- The layout declares a **type** `PopupKeybindMap`, with no root ID. Its `CitadelKeybindMapView` child has **ID** `KeybindMapView`. `KeybindMapKeyboard` is a Panel ID. `KeybindMapKey` and `KeybindMapTextKey` are **classes**. `KeyLabel`, `SecondaryLabel`, `KeyImage` and `ChordModifiers` are ID selectors. The native population order, object lifetimes, keyboard layout and actual control types have no verified JS contract.
+- Never treat an instantiated popup as ready. [Hidden popups can still report visible][hidden]. Check the footer, type, ID, ancestry, visibility and validity, reject preview and nonclickable views, then compare ordered key objects on successive ticks. Check the current `PopupManager` ancestor for the Settings controls. Without that owner, the observer can report local structure only. A sibling [tooltip manager][dashboard] may be missing or a different manager may own the active tooltip. Never search other windows for a substitute.
+- The [tooltip wrapper][base] must have `.TooltipVisible` because [opacity defaults to zero][opacity]. `KeybindMapTooltip` is a [style class][container], while `KeybindMapTooltipBody`, `KeyGlyph`, `KeybindMapTooltipCaption` and `KeybindMapTooltipGroups` are [IDs][tooltip]. Group, row, command, setting, scopes, scope icon, hero count and chord selectors are **classes** with the `KeybindMapTooltip` prefix. Inspect descendants even when hidden. A visible command control must be in a row under the current groups host to calibrate a native action.
+- [Hover][hover] and [tooltip target][target] names in client strings are leads. Try `BHasHoverStyle()` on the generated controls and `GetTooltipTarget()` on the wrapper and contents if available. Neither delivery nor signatures are established. Require a neutral interval, unique current key, a stable tooltip with a matching main glyph and no contradictory target. A lone matching legend in the tooltip can recover a sample for inspection but cannot pass a control. Ignore legends, missing-bind views, other-key groups, multiple visible wrappers and noncurrent tips for attribution. Retained command nodes with identical payload after a key change pose a stale-data risk. Identity and timing checks reduce this risk without proving native refresh.
+- [Cancel and both close controls][popup] stay native. Hidden or replaced panels discard the observation and calibration. If the same popup returns during the grace period, it starts a new epoch. A new popup runs a fresh script. A previously closed and reused layout after the deadline might never rerun it. The script neither forces initialization nor retains a permanent listener.
+
+### Reading F7
+
+Filter for **`[Jump] J49`**. Confirm package identity separately by hash. The tag identifies executing code. The Mac simulations exercise a constructed panel tree and artificial methods. No J49 Windows observation is recorded yet.
+
+| Marker | Interpretation |
+| --- | --- |
+| `hud loaded`, `ui watch=ready`, `ui mapAtSample` | Guarded editor context and a point-in-time Settings observation. A missing view then is normal. A later visible map without `map init` leaves loading or an override conflict unresolved. |
+| `map init=ok self=pass` | Synthetic exact-command, compound, scancode, invalid-name and stability checks ran. `end=init-failed` or `self-failed` stops the run. This cannot validate an engine API. |
+| `waiting`, `epoch`, `reset` | Distinguish wrong owner, missing view or host, zero keys, unsupported traversal, inaccessible data, hidden, replaced or reused controls. A timeout can be a timing failure. |
+| `keyboard`, `unique`, `stable`, `types` | Two baseline passes over the same key objects. “Populated” is a heuristic requiring at least 26 unique recognized keys and stable, visible controls. There is no verified expected keyboard total. Counts include limited inspections separately. `exactClues` counts second-pass keys with an exact string, including uncertain ones. |
+| `key`, `id`, `role`, `hover` | Only sampled keys are named. A fallback based solely on the glyph stays unverified. Main legends and simple IDs are hints. A named button or supported scancode is stronger. Numeric button codes stay opaque. Reject ambiguous, unsupported or conflicting identities. Secondary legends and modifier glyphs never identify a physical key. A non-US layout can defeat the Latin scancode comparison. |
+| `state`, `pre`, `during`, `post` | Bound and Reserved describe styling. No flag means no observed occupancy flag. The first two passes can precede hover only with sufficient hover coverage and no active tip. A post sample requires two quiet observations after release. Compare the same key, scope and epoch. An uncertain baseline, hover already in progress or a quick transition leaves timing unresolved. |
+| `tip`, `target`, `glyph`, `shown`, `ui` | Compare the link and visible command category with **all** inspected clues. `hidden.` identifies panel or ancestor visibility flags. CSS opacity, clipping and what the player saw still require visual confirmation. A caption plus `.NoBinds` and no command rows can describe an empty **display** only. |
+| `keyFields`, `tipFields` | Counts of visited nodes, panels with the attribute method, present data properties from the command list, panels with a dialog reader and eligible lookup methods. `blocked` counts skipped accessors, `bad` invalid results or failed sentinels, `errors` exceptions and `cut` truncation. `unsupported` lacks these interfaces, `no-reader` yielded no recognized value or lookup, `unanswered` differs from an explicit `blank`, and `unsampled` has no evidence. |
+| `controls` | Current Jump primary, secondary, then Move right primary, read from the same Settings context. `located` only identifies the corresponding unique keys. Each `ok` requires a linked, bound control with matching visible command text. `fail`, `failed` or `pending` prevents a calibrated negative. A different action is the negative Jump control. No independently empty key is assumed. |
+| `owner`, `stable=2`, `repeat` | Two matching observations during this dwell. Repeat compares to a prior dwell of that key. Candidates classify exact strings or a different command-shaped value. Treat contradictions, inaccessible data, stale rows, modifier or hero hints and failed controls as inconclusive. `occupied-unknown` has occupancy evidence alone. **No engine assignment or empty slot is certified by J49.** |
+| `end` | No further tick is scheduled. Native destruction may cancel the callback before this line. Missing completion leaves cleanup unobserved. |
+
+The field list covers `command`, `bind_key_command`, `bind_name`, `bind`, `action`, `setting` and `command_name` through fixed string attributes, ordinary data descriptors and optional dialog variables. Compare the localized command subtitle to the popup baseline. Check button, key name and scancode fields separately. Only two speculative command methods are tried on generated nodes, `GetBindingForKey` and `GetCommandForKey`, after a missing-name control. This control rejects constant responders. It cannot validate a reader that answers only plausible names. Command arguments, raw text, account data and a list of all bindings stay out of F7. A Jump action name, token, exact standalone command and compound command have different meanings.
+
+The budget is one scheduled callback every 200 ms, up to 450 ticks. Initial unready states get 50 ticks and interrupted sessions get 15. A changing board can exhaust the epoch or line budget earlier. The two baseline passes inspect up to 32 keys per tick. Limits include 160 keys, 24 nodes per key, 32 tooltip wrappers, 96 tooltip tree nodes, 10 descendant levels and six optional command lookups per sample. A dwell needs at least five ticks, or eight for a missing tooltip. The observer emits up to 36 detail lines plus completion. Before the first dwell, up to two quiet retries can recover late labels or Settings controls on an already mounted keyboard. A calibrated board gets no further full pass.
+
+### Decisions after the session
+
+| Observation with the intended controls established | What to do |
+| --- | --- |
+| Both console-only keys show the exact command before hover, while the other action differs | Check the same field against independent changed and empty profiles and the [swap control](#same-keys-different-commands). Trace a supported read-only initializer or underlying producer on an ordinary Settings visit before any preview. |
+| Exact evidence appears only during or after hover, including in collapsed rows | Test whether it follows the new key and clears correctly. Trace the producer. Avoid synthesized hover and automatic popup opening. |
+| Occupancy follows the console keys without command evidence | Record that distinction. Retire occupancy as an import mechanism. |
+| Native controls pass and only native keys identify Jump, or console keys match the empty display | Retire the tested label, attribute or row path for this build and setup. The engine table may still contain the assignments. |
+| A relevant native value appears inaccessible from JS | Document the specific access boundary. Seek a supported producer before another test. |
+| Missing, partial, stale, ambiguous, conflicting or uncalibrated evidence | Record the failing stage, including possible competing overrides. Resolve that specific gap before inferring a negative. |
+
+An unavailable independent empty control leaves false positives on free keys untested. Even an independently confirmed assignment may lose to a native override. The map cannot supply an original slot order from a table that lacks one. The experiment never treats an observation as permission to edit.
 
 ## Same keys, different commands
 
@@ -49,9 +97,9 @@ The flags and key labels are identical in all four cases. Subtracting known Sett
 - [Dota's tutorial][dota] passes a numeric action to `Game.GetKeybindForCommand`. Its alternate helpers return fixed mouse buttons or repeat the query. [CS2's scoreboard][cs] looks up a setting and localizes a `bind_*` field on a particular label. Its [instructor][instructor] uses an indexed lookup with a native prompt handle. No equivalent Deadlock producer was identified. J48 inventories some method names without invoking them. The [J42 formatter check](history.md#windows-test-after-pr-42) did not receive keys for the control commands.
 - The [account sync file][account] declares a version and integer ID/value lists. The [update protocol][protocol] contains no named binding fields. No correspondence to the engine key table or Panorama reader was found. Changing the [input mode][mode] would affect player controls and supplies no read-only access.
 
-## What would change the decision?
+## Original offline recommendation
 
-Reopen this route when a Deadlock implementation, captured control or supported interface shows a **command and physical key together** for a console-only assignment. A field populated only after manual hover also needs a safe automatic initialization path. A native Jump label alone establishes only that the native display works.
+The original offline recommendation was to wait until a Deadlock implementation, captured control or supported interface shows a **command and physical key together** for a console-only assignment. A field populated only after manual hover also needs a safe automatic initialization path. A native Jump label alone establishes only that the native display works.
 
 First run the swap control above. Check a known native action, a different occupied command and an invented input. Reject stale scope, a changed panel, a partial list, a compound command or disagreement between reads. A future diagnostic must distinguish missing host, uninitialized children, inaccessible field, failed calibration, a late or stale result and an explicit complete negative. Only a stable owner match would justify a read-only preview trial. Native-only results with passing controls would retire that specific source. Unavailable or incomplete data would leave ownership unknown. Discovery must never authorize a write.
 
@@ -65,7 +113,7 @@ node --test tests/native_editor.test.js
 python3 -B tests/test_build.py
 ```
 
-The Python package test compares the assembled scripts with the compiled VPK. No Windows check is needed.
+The Python package test compares the assembled scripts with the compiled VPK. The offline work did not test a live instance. The [new check](binding-research.md#one-windows-check) addresses that gap.
 
 [open]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings.xml#L310-L312
 [popup]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_keybind_map.xml#L10-L41
@@ -102,3 +150,10 @@ The Python package test compares the assembled scripts with the compiled VPK. No
 [dota]: https://github.com/SteamTracking/GameTracking-Dota2/blob/a8e2e7c15dde7469cdb35a8440b36f402cc32590/content/dota_addons/npx_2019/panorama/scripts/custom_game/npx_hud_main.js#L235-L283
 [cs]: https://github.com/SteamTracking/GameTracking-CS2/blob/f9124d9694e54e9e4d62f04e65c6b2f8353debd2/game/csgo/pak01_dir/panorama/scripts/scoreboard.js#L1185-L1191
 [instructor]: https://github.com/SteamTracking/GameTracking-CS2/blob/f9124d9694e54e9e4d62f04e65c6b2f8353debd2/game/csgo/pak01_dir/panorama/scripts/hud/hudinstructor.js#L5-L13
+
+[hidden]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/popups/popups_shared.css#L23-L30
+[base]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/tooltips/tooltip_base.xml#L7-L15
+[opacity]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/tooltips/tooltip_base.css#L126-L139
+[container]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/tooltips/tooltip_base.css#L225-L290
+[hover]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/bin/win64/client_strings.txt#L18092
+[target]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/bin/win64/client_strings.txt#L25815

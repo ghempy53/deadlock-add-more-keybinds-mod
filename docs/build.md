@@ -1,6 +1,6 @@
 # Building the Jump prototype
 
-The current J48 build writes **`add-more-keybinds-jump-guarded.vpk`** to the repository root. Run the following commands there. The [archived variants](../archive/README.md) have separate rebuild flags and all write to `archive/`. See the [earlier build notes and log guide](archived-builds.md) for those packages. Use `--native-check` for J46 or `--standard` for the earlier editor without Hideout diagnostics.
+The private J49 test build writes **`add-more-keybinds-jump-map.vpk`** to the repository root. Run the following commands there. The [archived variants](../archive/README.md) have separate rebuild flags and all write to `archive/`. See the [earlier build notes and log guide](archived-builds.md) for those packages. Use `--guarded-check` for J48, `--native-check` for J46 or `--standard` for the earlier editor without Hideout diagnostics.
 
 ## Test a checkout
 
@@ -12,24 +12,25 @@ node --test tests/*.test.js
 lua5.1 tests/vcfg_reader.lua
 ```
 
-On the first run the builder downloads the pinned [settings layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings.xml#L390-L410) and [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml) plus the [Hideout layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/hud_hideout.xml). Each file in `build/reference/` must match its SHA-256 digest. Once those three files are cached, the checks above work offline.
+On the first run the builder downloads the pinned [settings layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_settings.xml#L390-L410), [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml), [Keybind Map popup](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_keybind_map.xml#L10-L41) and [Hideout layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/hud_hideout.xml). Each file in `build/reference/` must match its SHA-256 digest. Once those four files are cached, the checks above work offline.
 
 These checks run locally. The repository uses no CI/CD, so run all three before opening a pull request and report the results in it. Node simulates Panorama and Lua replays the archived reader. These tests cannot establish whether the Windows client exposes a particular binding.
 
 ## Inspect the assembled scripts
 
-From the root, these commands print the J48 Settings and Hideout scripts without writing a VPK. J46 markers in the templates are rewritten during assembly.
+From the root, inspect the J49 Settings and Bind Hotkey script, the Hideout script and the standalone map observer. Omit `live=True` from the two Python calls to inspect archived J48.
 
 ```sh
-(cd tools && python3 -B -c 'import build, sys; sys.stdout.buffer.write(build.script_source(protected=True))')
-(cd tools && python3 -B -c 'import build, sys; sys.stdout.buffer.write(build.discovery_hud(protected=True))')
+(cd tools && python3 -B -c 'import build, sys; sys.stdout.buffer.write(build.script_source(protected=True, live=True))')
+(cd tools && python3 -B -c 'import build, sys; sys.stdout.buffer.write(build.discovery_hud(protected=True, live=True))')
+cat src/live_map.js
 ```
 
 ## Rebuild and review a change
 
-Install [Modlock v0.1.150](https://github.com/paralin/modlock/releases/tag/v0.1.150) on your PATH, set `MODLOCK` to its absolute path or place it at `.tools/modlock`. Run `python3 tools/build.py` to compile J48 and verify the decompiled resources.
+Install [Modlock v0.1.150](https://github.com/paralin/modlock/releases/tag/v0.1.150) on your PATH, set `MODLOCK` to its absolute path or place it at `.tools/modlock`. Run `python3 tools/build.py` to compile J49 and verify the decompiled resources. The map popup must match its pinned structure after removing the single observer include.
 
-[The Python tests](../tests/test_build.py) check the patched popup fields, script includes and Hideout layout, then verify the current VPK's seven resource paths, CRCs, control file and embedded scripts. They also compare both J46 scripts with the archived native package. [The snapshot](../tests/build-digests.json) records SHA-256 digests of the assembled inputs and every current and archived VPK.
+[The Python tests](../tests/test_build.py) verify all nine entries, their CRCs and the exact compiled script data. The four layouts, three scripts, stylesheet and calibration file are the only allowed resources. Every J48 resource except the two scripts must remain byte-identical. The tests also compare the archived J46 and J48 scripts with their assemblies. [The snapshot](../tests/build-digests.json) records SHA-256 digests of the assembled inputs and every current and archived VPK.
 
 After an intentional change, rebuild first. Generate a candidate snapshot and review it before replacing the checked-in one.
 
@@ -40,11 +41,15 @@ diff -u tests/build-digests.json build/build-digests.json
 
 Investigate unexpected changes, especially to archived packages. When the differences match the intended change, copy the candidate to `tests/build-digests.json` and rerun all three checkout checks. Commit the matching source, VPK and snapshot together. Keep raw logs and player data out of commits.
 
-## Current guarded binding test
+## Live Keybind Map experiment
 
-[The builder](../tools/build.py) composes the two scripts from named [shared modules](../src/shared/) for profile parsing, input services, engine lookups and previews. `// @shared` includes expand at build time. Sections marked `// @guarded` select current code, with optional `// @original` alternatives for archived builds. Both branches end at `// @endguarded`.
+The [observer](../src/live_map.js) loads only in `popup_keybind_map.xml`. The shared map view, Settings Share and tooltip layouts stay stock. The script observes generated keys and tooltip children during the [Windows check](binding-research.md#one-windows-check). Its results cannot populate a preview or authorize an edit. See the [experiment and interpretation](keybind-map.md#live-experiment). Run `node --test tests/live_map.test.js tests/live_editor.test.js` for the J49 simulations.
 
-The [reader](../src/native_reader.js) checks selected [native controls](../src/native_surfaces.js) in the [Hideout](../src/native_hud.js), [Settings and Bind Hotkey](../src/native_editor.js). [Context checks](../src/binding_context.js) compare existing prompts and panel ancestry. J48 adds [binding ownership checks](../src/binding_owners.js) and [guards for saving edits](../src/guarded_save.js). Another mod that replaces the same Hideout or popup layouts can prevent these checks from running.
+## Guarded editor
+
+[The builder](../tools/build.py) composes the editor and Hideout scripts from named [shared modules](../src/shared/) for profile parsing, input services, engine lookups and previews. `// @shared` includes expand at build time. Sections marked `// @guarded` select current code, with optional `// @original` alternatives for archived builds. Both branches end at `// @endguarded`.
+
+After the J48 assembly step, [live_version](../tools/live_version.py) applies the J49 prefixes and substitutes [fixed targets](../src/live_targets.js) for the broad interface inventory. The [reader](../src/native_reader.js) retains the guarded checks in the [Hideout](../src/native_hud.js), [Settings and Bind Hotkey](../src/native_editor.js). Settings can report whether a map view was present at sampling time. Both the view and its keyboard are excluded from editor lookups. The Hideout runs its check on request. [Owner checks](../src/binding_owners.js) and [save guards](../src/guarded_save.js) still apply.
 
 Run `node --test tests/binding_owners.test.js tests/guarded_save.test.js` for the J48 safeguards. Run `node --test tests/native*.test.js tests/binding_context.test.js` to compare with J46. The [J48 Windows result](history.md#windows-test-after-pr-48) covers the read-only paths. The [diagnostic audit](diagnostic-audit.md) rules out repeating this scan without new evidence.
 
@@ -60,7 +65,7 @@ Run `node --test tests/binding_owners.test.js tests/guarded_save.test.js` for th
 - Both editors check the four displayed values together. The native dialog checks its live pair against slots 3 and 4 on changes and again on Confirm. It uses the existing disabled Confirm button for duplicates and preserves native validation. With a borrowed listener the check uses the four visible drafts and ignores the temporary recorder.
 - The [stock binding style](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/popups/citadel_popup_keybind.css) fades a key to 5% opacity behind the centered cursor. Jump uses green for the active key and gray for idle keys in both editors. A conflict changes the key to red and preserves the same fade. The cursor and warning remain independently visible. Unsupported input has its own warning and leaves the previous draft intact.
 - Native Backspace stays bindable. In the **+** editor a focused, hidden text entry starts with one placeholder character even for empty slots. Removing the placeholder registers Backspace. The entry reports text changes, so other ways of deleting the placeholder could look identical. The extra-key command uses `backspace`. The experimental reader also recognizes scancode 42.
-- Only extra keys use `CitadelConCommand`. A mixed edit requires the untouched native controls, a valid pair and the game's enabled Confirm. J48 requests native confirmation first and waits for the Settings row to show the requested pair before changing extra keys. A dismissed popup alone cannot authorize the extra commands. The script attempts additions before removals and rechecks ownership before each command. When the recorder has been borrowed or the editor was opened through **+**, the first two fields allow previews. Confirm stays disabled if either preview differs from the saved original. Confirming extra keys discards any temporary native recording through Cancel.
+- Only extra keys use `CitadelConCommand`. A mixed edit requires the untouched native controls, a valid pair and the game's enabled Confirm. The editor requests native confirmation first and waits for the Settings row to show the requested pair before changing extra keys. A dismissed popup alone cannot authorize the extra commands. The script attempts additions before removals and rechecks ownership before each command. When the recorder has been borrowed or the editor was opened through **+**, the first two fields allow previews. Confirm stays disabled if either preview differs from the saved original. Confirming extra keys discards any temporary native recording through Cancel.
 
 ## Conflict checks
 
@@ -70,10 +75,10 @@ The Shop, spectator and replay sections have separate input contexts. A match co
 
 Where Panorama exposes a saved binding table, the editor checks candidate key names and supported scancodes against both known user files. A nonempty command other than a standalone `+in_mantle` blocks replacement. The [owner check](../src/owner_guard.js) keeps known conflicts for the edit and checks for new ones on Confirm. The editor skips removing an extra key that has a different known owner. Command arguments are never copied to a label or log.
 
-A saved file may be stale. An absent reader or missing entry leaves ownership unknown and the normal edit path remains available. J48 checks live binding values after commands when available. Without a live reader the session can track issued requests, but their success and persistence remain unverified.
+A saved file may be stale. An absent reader or missing entry leaves ownership unknown and the normal edit path remains available. The editor checks live binding values after commands when available. Without a live reader the session can track issued requests, but their success and persistence remain unverified.
 
 `tests/conflict_details.test.js` reads the pinned Settings XML and simulates both key positions on each of the 110 other actions against each Jump slot. It also simulates 43 supported extra keys with saved command owners. The tests supply the panel state and file reader. They cannot verify live console ownership, inactive hero settings or the rendering of native glyphs.
 
 ## After a game update
 
-For a requested comparison, inspect both popup layouts, the Hideout layout, binder and glyph styles, localized labels and Jump action against the target client. Keep the known working package. When adopting a new target, update `REV`, the relevant pinned hashes and the cached files together after reviewing changes. The [offline source audit](binding-research.md#reproduce-the-checks) has a separate pin. Rerun the tests and build, then [verify the editor in game](usage.md#verify-that-the-editor-works). Check the restart and conflict cases in the [test history](history.md).
+For a requested comparison, inspect all three popup layouts, the Hideout layout, map and tooltip controls, binder and glyph styles, localized labels and Jump action against the target client. Keep the known working package. When adopting a new target, update `REV`, the relevant pinned hashes and the cached files together after reviewing changes. The [offline source audit](binding-research.md#reproduce-the-checks) has a separate pin. Rerun the tests and build, then [verify the editor in game](usage.md#verify-that-the-editor-works). Check the restart and conflict cases in the [test history](history.md).

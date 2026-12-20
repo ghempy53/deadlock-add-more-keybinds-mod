@@ -298,11 +298,17 @@ The row showed Space and J. Opening **Bind Hotkey** through Space and then J sel
 
 Settings received the live HUD reply and both popup results. All five checks ran twice and passed their self-tests. The tested targets exposed zero lookup jobs, file readers, stores or caches and reported no inspection errors. The optional Keybind Map controls were absent from these samples. The [earlier visible map](#windows-test-after-pr-12) missed I and L. Whether a loaded map exposes a distinct programmatic source remains unknown. The 95-byte Steam save and local write messages establish neither the contents nor access from the mod.
 
-This completed the [read-only comparison](binding-research.md#one-windows-check) introduced in J46. No separate J46 Windows result is recorded. The current evidence rules out a missing reply as the reason for this run's blank fields. It leaves the cause of the earlier J45 timeout unresolved. No key was saved or removed. Stop repeating these scans unless a new source can [distinguish different assignments](binding-research.md#what-would-justify-automatic-import).
+This completed the [read-only comparison](binding-research.md#completed-j48-check) introduced in J46. No separate J46 Windows result is recorded. The current evidence rules out a missing reply as the reason for this run's blank fields. It leaves the cause of the earlier J45 timeout unresolved. No key was saved or removed. Stop repeating these scans unless a new source can [distinguish different assignments](binding-research.md#what-would-justify-automatic-import).
 
 ## Offline investigation after PR #49
 
 [PR #49](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/49) recorded the J48 result without changing the package. The [map investigation](keybind-map.md) checked the pinned layouts, styles, scripts and native names. In simulation the same four occupied keys represented three different sets of Jump assignments. The editor distinguished them only with a supplied command reader. No equivalent was identified on the client. This adds no Windows observation and calls for no new install.
+
+## J49 on Mac
+
+The maintainer authorized a single [live map comparison](binding-research.md#one-windows-check) before solving automatic initialization. The prior hold applied to the offline findings. PRs #50 and #51 updated the review and removed CI. The current build preserves [J48](../archive/README.md) for rollback.
+
+[Simulated map panels](../tests/live_map.test.js) can expose exact command fields before hover, during hover or in hidden rows. Swapping commands changes the evidence despite identical occupied keys. Reused panels and captions can produce misleading results, so the observer checks visible commands separately and rejects stale associations. [Editor simulations](../tests/live_editor.test.js) show that map readers cannot populate the editor. These tests cannot establish which controls or methods exist in the live client. **No J49 Windows result yet.**
 
 ## What remains open
 

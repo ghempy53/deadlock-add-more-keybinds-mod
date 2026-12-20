@@ -1,4 +1,4 @@
-# Jump binding diagnostics through PR #48
+# Jump binding diagnostics
 
 **No tested VPK recovered I and L before editing.** Space and J came from Settings. I and L also triggered Jump and the engine reported `+in_mantle` for each. After a manual Confirm, the mod displayed all four. [J48 completed the live popup comparison](history.md#windows-test-after-pr-48).
 
@@ -50,3 +50,11 @@ In [J48 on Windows](history.md#windows-test-after-pr-48) the self-tests and deli
 The [map replay and counter checks](keybind-map.md#reading-j48-correctly) narrow the negative result. The Settings search never reads individual map keys. The file counters also exclude a separate check for input service configuration.
 
 A method name is only a lead. Check a known assignment and an invented input before trusting a result. Repeat the read and distinguish engine-only keys from the native pair. The result should follow a different pair and a cleared mapping on separate profiles. Keep missing, stale and conflicting evidence distinct from a verified empty assignment. Never use an uncertain result to clear a key.
+
+## J49 coverage boundary
+
+The [map observer](keybind-map.md#live-experiment) runs in the actual native popup. It inspects generated keys and the separate tooltip tree. J48 sampled only the view and keyboard host if present. Those targets are excluded from J49 editor and HUD readers. The new observer supplies no editor data.
+
+During Mac review, an unrelated visible command and a hidden Jump caption could satisfy a naive match. An unchanged tooltip wrapper could also hold brand new rows. Regression cases require a visible command under the correct row and compare row identities alongside their contents. Numeric button codes are opaque. A matched main legend alone cannot establish positional identity.
+
+Only retire a tested field path with the intended key, fresh scope, stable reads and passing positive and negative controls. An empty caption leaves engine ownership unknown. [Possible outcomes](keybind-map.md#decisions-after-the-session) include partial coverage and unobservable data. No J49 Windows conclusion has been drawn.

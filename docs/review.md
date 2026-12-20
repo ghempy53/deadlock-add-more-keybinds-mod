@@ -1,5 +1,7 @@
 # Repository review and plan
 
+For the later J49 package and remaining Windows question, see [the development guide](README.md). The review below records the earlier decisions.
+
 Reviewed at `76c7a42` (PR #46 merged). Status updated at `89b6241` (PR #49 merged). This review changes no code. Findings keep their original evidence, with line references at `76c7a42`. The [finding status](#finding-status-at-89b6241) table gives current references. Check [current status](README.md) before acting on a recommendation.
 
 ## Follow-up after the review

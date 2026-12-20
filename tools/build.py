@@ -1,4 +1,4 @@
-"""Patch the two stock settings layouts and round-trip the Jump VPK."""
+"""Patch the stock popup layouts and round-trip the Jump VPK."""
 
 import argparse
 import hashlib
@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src"
 BUILD = ROOT / "build"
-DEST = ROOT / "add-more-keybinds-jump-guarded.vpk"
+DEST = ROOT / "add-more-keybinds-jump-map.vpk"
 ARCHIVE = ROOT / "archive"
 DISCOVERY_SCRIPT = "panorama/scripts/amk_discovery"
 REV = "f01138fa6ce761352d3e3cc76661d6b9731602ad"
@@ -25,6 +25,8 @@ LAYOUTS = {
     "citadel_popup_keybind": "85375912dc326e500ef7eef66346bd11cb77f789b84cce16a3843e2aa53f6ace",
 }
 POPUPS = "panorama/layout/popups"
+MAP_POPUP = "panorama/layout/popups/popup_keybind_map"
+MAP_SCRIPT = "panorama/scripts/amk_live_map"
 CLI = os.environ.get("MODLOCK") or shutil.which("modlock") or str(ROOT / ".tools" / "modlock")
 SCRIPT = "panorama/scripts/extra_jump"
 STYLE = "panorama/styles/extra_jump"
@@ -241,20 +243,27 @@ def discovery_reader(native=False, *, protected=False):
                         "    // Include calibrated profile functions.", common.rstrip())
 
 
-def discovery_hud(native=False, *, protected=False):
+def discovery_hud(native=False, *, protected=False, live=False):
+    protected = protected or live
     native = native or protected
     hud = module_source("native_hud.js" if native else "discovery_hud.js", protected)
     modules = discovery_reader(native, protected=protected)
     if not native:
         modules += (SOURCE / "discovery_scan.js").read_text(encoding="utf-8")
     script = replace_once(hud, "    // Include reader and scanner.", textwrap.indent(modules, "    "))
-    return (current_version(script) if protected else script).encode()
+    return (current_version(script, live=live) if protected else script).encode()
 
 
-def current_version(script):
+def current_version(script, *, live=False):
     text = script.replace("J46 ", "J48 ").replace("amk46_", "amk48_")
     if "[Jump] J48 " not in text or "amk48_live" not in text or "// @owners" in text:
         raise ValueError("Incomplete guarded build")
+    if live:
+        if __package__:
+            from .live_version import live_version
+        else:
+            from live_version import live_version
+        return live_version(text)
     return text
 
 
@@ -289,12 +298,13 @@ def discovery_editor(code, native=False, *, protected=False):
     return code
 
 
-def script_source(binding_check=False, *, replay_32=False, discovery=False, native=False, protected=False):
+def script_source(binding_check=False, *, replay_32=False, discovery=False, native=False, protected=False, live=False):
+    protected = protected or live
     code = module_source("extra_jump.js", protected)
     if protected:
         code = replace_once(code, "    // @save", module_source("guarded_save.js").rstrip())
         code = replace_once(code, "    // @guard", textwrap.indent(module_source("owner_guard.js").rstrip(), "    "))
-        return current_version(discovery_editor(code, native=True, protected=True)).encode()
+        return current_version(discovery_editor(code, native=True, protected=True), live=live).encode()
     if discovery or native:
         return discovery_editor(code, native).encode()
     if binding_check:
@@ -417,6 +427,32 @@ def add_engine_check(stage, layouts):
     layouts["popup_settings"] = insert_after(layouts["popup_settings"], "<scripts>", include)
 
 
+def map_source():
+    return pinned_resource(f"citadel/pak01_dir/{MAP_POPUP}.xml",
+                           "cf7d1e58617e4bba47f08bd9876f98caa3fd7dfe77e598bf19429b1a21211537")
+
+
+def add_map_check(stage):
+    # The view itself is also used by Settings Share. Only override the live popup.
+    script = (SOURCE / "live_map.js").read_bytes()
+    subprocess.run(["node", "--check"], input=script, check=True)
+    (stage / (MAP_SCRIPT + ".js")).write_bytes(script)
+    include = f'<scripts><include src="s2r://{MAP_SCRIPT}.vjs" /></scripts>'
+    xml = insert_after(map_source(), "</styles>", include)
+    (stage / (MAP_POPUP + ".xml")).write_bytes(xml.encode())
+
+
+def verify_map_layout(xml):
+    layout = ET.fromstring(xml)
+    scripts = layout.find("scripts")
+    expected = ET.fromstring('<scripts><include src="s2r://panorama/scripts/amk_live_map.vjs" /></scripts>')
+    if scripts is None or structure(scripts) != structure(expected):
+        raise ValueError("Keybind Map must only load the isolated map check")
+    layout.remove(scripts)
+    if structure(layout) != structure(ET.fromstring(map_source())):
+        raise ValueError("Keybind Map UI changed")
+
+
 def hideout_source():
     return pinned_resource(f"citadel/pak01_dir/{HIDEOUT}.xml",
                            "d11104ac073b81b031225babbec28c2e0f25b012d687e63e5d1264eef00f803f")
@@ -442,8 +478,9 @@ def token_file():
     return (stock[:-4] + extra.rstrip() + "\n" + stock[-4:]).encode()
 
 
-def add_hideout_check(stage, source, path, native=False, protected=False):
-    script = discovery_hud(native, protected=protected) if path == DISCOVERY_SCRIPT else module_source(source).encode()
+def add_hideout_check(stage, source, path, native=False, protected=False, live=False):
+    script = (discovery_hud(native, protected=protected, live=live) if path == DISCOVERY_SCRIPT
+              else module_source(source).encode())
     subprocess.run(["node", "--check"], input=script, check=True)
     (stage / (path + ".js")).write_bytes(script)
     include = f'<scripts><include src="s2r://{path}.vjs" /></scripts>'
@@ -453,7 +490,7 @@ def add_hideout_check(stage, source, path, native=False, protected=False):
 
 def verify(archive, expected, code, binding_check=False, *, file_check=False, control_check=False,
            engine_check=False, hud_check=False, token_check=False, lookup_check=False, profile_check=False,
-           discovery=False, native=False, protected=False):
+           discovery=False, native=False, protected=False, live=False):
     def decompile(path):
         return run("panorama", "decompile", "--archive", archive, path)
 
@@ -468,6 +505,11 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
         "panorama/scripts/extra_jump.vjs_c",
         "panorama/styles/extra_jump.vcss_c",
     ]
+    if live:
+        files.extend(["panorama/layout/popups/popup_keybind_map.vxml_c", "panorama/scripts/amk_live_map.vjs_c"])
+        verify_map_layout(decompile(MAP_POPUP + ".vxml_c"))
+        if decompile(MAP_SCRIPT + ".vjs_c").rstrip(b"\n") != (SOURCE / "live_map.js").read_bytes().rstrip(b"\n"):
+            raise ValueError("Keybind Map script changed during compilation")
     if file_check:
         files.extend([CONTROL, DASHBOARD + ".vxml_c", FILE_SCRIPT + ".vjs_c"])
         dashboard = ET.fromstring(decompile(DASHBOARD + ".vxml_c"))
@@ -523,7 +565,8 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
         hideout.remove(scripts)
         if structure(hideout) != structure(ET.fromstring(hideout_source())):
             raise ValueError("Hideout UI changed")
-        expected_js = discovery_hud(native, protected=protected) if discovery else module_source(source).encode()
+        expected_js = (discovery_hud(native, protected=protected, live=live) if discovery
+                       else module_source(source).encode())
         if decompile(path + ".vjs_c").rstrip() != expected_js.rstrip():
             raise ValueError("HUD diagnostic changed during compilation")
     if sorted(entries) != sorted(files):
@@ -599,23 +642,25 @@ def main():
     variants.add_argument("--profile-check", action="store_true", help="Check saved key access in the Hideout")
     variants.add_argument("--discovery-check", action="store_true", help="Rebuild the archived J45 scan")
     variants.add_argument("--native-check", action="store_true", help="Rebuild the archived J46 native probe")
+    variants.add_argument("--guarded-check", action="store_true", help="Rebuild the archived J48 guarded editor")
     args = parser.parse_args()
     # Only the current test belongs at the root. Rebuilding an older variant
     # must never overwrite it or populate the root with competing downloads.
     suffixes = {"standard": "", "binding_check": "-check", "file_check": "-files",
                 "control_check": "-controls", "engine_check": "-engine", "hud_check": "-hud",
                 "token_check": "-tokens", "lookup_check": "-lookup", "profile_check": "-profile",
-                "discovery_check": "-discovery", "native_check": "-native"}
+                "discovery_check": "-discovery", "native_check": "-native", "guarded_check": "-guarded"}
     suffix = next((suffixes[k] for k, enabled in vars(args).items() if enabled), None)
-    protected = suffix is None
+    live = suffix is None
+    protected = live or args.guarded_check
     native = protected or args.native_check
     discovery = native or args.discovery_check
-    dest = DEST if protected else ARCHIVE / f"add-more-keybinds-jump{suffix}.vpk"
+    dest = DEST if live else ARCHIVE / f"add-more-keybinds-jump{suffix}.vpk"
     dest.parent.mkdir(exist_ok=True)
     BUILD.mkdir(exist_ok=True)
     if run("version").decode().split()[-1] != "v0.1.150":
         raise ValueError("Use Modlock v0.1.150 to reproduce this build")
-    code = script_source(args.binding_check, discovery=discovery, native=native, protected=protected)
+    code = script_source(args.binding_check, discovery=discovery, native=native, protected=protected, live=live)
     subprocess.run(["node", "--check"], input=code, check=True)
     layouts = {name: patch(name, args.binding_check) for name in LAYOUTS}
     with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
@@ -631,8 +676,10 @@ def main():
             add_control_check(stage, layouts)
         if args.engine_check:
             add_engine_check(stage, layouts)
+        if live:
+            add_map_check(stage)
         if discovery:
-            add_hideout_check(stage, None, DISCOVERY_SCRIPT, native=native, protected=protected)
+            add_hideout_check(stage, None, DISCOVERY_SCRIPT, native=native, protected=protected, live=live)
         if args.hud_check:
             add_hideout_check(stage, "hud_check.js", HUD_SCRIPT)
         if args.token_check:
@@ -655,7 +702,7 @@ def main():
         verify(archive, layouts, code, args.binding_check, file_check=args.file_check,
                control_check=args.control_check, engine_check=args.engine_check, hud_check=args.hud_check,
                token_check=args.token_check, lookup_check=args.lookup_check, profile_check=args.profile_check,
-               discovery=discovery, native=native, protected=protected)
+               discovery=discovery, native=native, protected=protected, live=live)
         archive.replace(dest)
         print(hashlib.sha256(dest.read_bytes()).hexdigest(), dest.name)
 

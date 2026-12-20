@@ -2,6 +2,10 @@
 
 For the [current build](build.md) use the root VPK. This archive describes earlier experiments and the instructions used at the time. Use the [package and flag table](../archive/README.md) to identify a variant. Match its logs to the [recorded result](history.md) before drawing conclusions. Earlier Windows checks here have already run or been superseded.
 
+## Archived guarded editor
+
+Run `python3 tools/build.py --guarded-check` to rebuild `archive/add-more-keybinds-jump-guarded.vpk`. [J48](binding-research.md#what-changed-in-j48) added owner checks and guarded saves. [On Windows](history.md#windows-test-after-pr-48), the HUD, Settings and both Bind Hotkey entries returned no reader. Neither the map view nor the keyboard appeared in those samples. J48 never inspected generated keys or tooltip rows. The [J49 experiment](keybind-map.md#live-experiment) covers that gap.
+
 ## Archived native binding test
 
 Run `python3 tools/build.py --native-check` to rebuild `archive/add-more-keybinds-jump-native.vpk`. The [J46 log guide](binding-research.md#what-j46-measures) describes the targeted native controls that replaced the broad J45 HUD scan.

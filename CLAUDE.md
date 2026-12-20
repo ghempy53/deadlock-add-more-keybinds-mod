@@ -1,13 +1,14 @@
 # CLAUDE.md
 
-Add More Keybinds is a Deadlock (Valve, Source 2) Panorama UI mod that ships as one VPK. It gives **Jump / mantle** four key slots in **Settings → Keybinds**. Slots 1–2 are Deadlock's native bindings. Slots 3–4 are console binds written as `bind "<key>" "+in_mantle"`. After a restart, previous Windows tests showed blank extra fields even when the console binds worked. The [J48 Windows test](docs/history.md#windows-test-after-pr-48) completed the J46 diagnostic without finding a reader. J46 has no separate live result. J48 save safeguards remain unverified in game. Start with [the current scope](docs/README.md), [the review follow-up](docs/review.md#follow-up-after-the-review) and [the evidence](docs/diagnostic-audit.md).
+Add More Keybinds is a Deadlock (Valve, Source 2) Panorama UI mod that ships as one VPK. It gives **Jump / mantle** four key slots in **Settings → Keybinds**. Slots 1–2 are Deadlock's native bindings. Slots 3–4 are console binds written as `bind "<key>" "+in_mantle"`. After a restart, previous Windows tests showed blank extra fields even when the console binds worked. The [J48 Windows test](docs/history.md#windows-test-after-pr-48) completed the J46 diagnostic without finding a reader. J49 is a private [live map experiment](docs/keybind-map.md#live-experiment). The [Windows check](docs/binding-research.md#one-windows-check) covers generated keys and tooltip rows. The experiment and J48 save safeguards remain unverified in game. Start with [the current scope](docs/README.md), [the review follow-up](docs/review.md#follow-up-after-the-review) and [the evidence](docs/diagnostic-audit.md).
 
 ## Layout
 
 - `src/extra_jump.js`, `src/extra_jump.css`: the editor (the row, the **+** editor and the Bind Hotkey extension). One script runs in both the Settings and Bind Hotkey layouts.
 - `src/jump-row.xml`, `row-editor.xml`, `editor.xml`: templates that `tools/build.py` splices into Valve's stock layouts.
 - `src/native_*.js`, `src/binding_context.js`: the native diagnostic used in J46 and J48.
-- The default J48 build uses `src/shared/`, `src/binding_owners.js`, `src/owner_guard.js` and `src/guarded_save.js` for the common readers and save checks.
+- J49 loads `src/live_map.js` only in the native Keybind Map popup. Keep this read-only observer isolated from the editor, Settings Share and all binding writes.
+- J49 and archived J48 use `src/shared/`, `src/binding_owners.js`, `src/owner_guard.js` and `src/guarded_save.js` for the common readers and save checks.
 - `src/discovery_*.js`, `*_check.js`, `*_sources.js`, `jump_tables.js`, `indexed_jump.js`, `windows_check.js`, `vcfg_reader.js`: earlier experiments, kept so archived VPKs rebuild. Both archived and current builds include named modules from `src/shared/`.
 - `src/*.lua`: the J30–J32 Lua handshake. Only `tests/vcfg_reader.lua` uses it; no build includes it.
 - `tools/build.py`: the only build entry point. `tools/audit_binding_sources.py` audits an unpacked GameTracking snapshot offline.
@@ -15,11 +16,11 @@ Add More Keybinds is a Deadlock (Valve, Source 2) Panorama UI mod that ships as 
   - `tests/test_build.py` checks layout patches, the assembled scripts and the VPK contents without Modlock.
   - `tests/build-digests.json` pins the reviewed SHA-256 of every assembled input and every VPK.
 - **No CI/CD.** The maintainer decided this repository will never use it. Don't add or propose workflows, GitHub Actions or release automation. Run the test commands below locally instead.
-- `add-more-keybinds-jump-guarded.vpk`: the current test build, the only VPK at the root. `archive/` holds earlier VPKs and their rebuild flags.
+- `add-more-keybinds-jump-map.vpk` is the only VPK at the root. [Earlier packages and flags](archive/README.md) include J48 (`--guarded-check`).
 - `docs/`:
   - player docs: `download.md`, `usage.md`
   - development guide: `README.md`, the place to resume
-  - research record: `binding-research.md`, `history.md`, `diagnostic-audit.md`, `archived-builds.md`
+  - research record: `keybind-map.md`, `binding-research.md`, `history.md`, `diagnostic-audit.md`, `archived-builds.md`
   - `build.md`
   - the review with per-finding status: `review.md`
 
@@ -32,28 +33,28 @@ python3 -B tests/test_build.py     # verify pinned layouts, assembled sources an
 node --test tests/*.test.js        # Panorama simulations
 lua5.1 tests/vcfg_reader.lua       # archived Lua replay
 python3 tools/build.py             # current test VPK at the root; needs Modlock v0.1.150
-python3 tools/build.py --standard  # or another flag from archive/README.md; writes to archive/
+python3 tools/build.py --guarded-check  # archived J48 in archive/
 ```
 
-Prerequisites: Python ≥3.11, Node ≥20 and Modlock v0.1.150, found via `PATH`, `$MODLOCK` or `.tools/modlock`. `build.py` refuses any other Modlock version. Run a focused suite with `node --test tests/native*.test.js tests/binding_context.test.js tests/binding_owners.test.js tests/guarded_save.test.js`.
+Prerequisites: Python ≥3.11, Node ≥20 and Modlock v0.1.150, found via `PATH`, `$MODLOCK` or `.tools/modlock`. `build.py` refuses any other Modlock version. Run a focused suite with `node --test tests/live*.test.js tests/binding_owners.test.js tests/guarded_save.test.js`.
 
 Without Modlock you can still run the tests and inspect what ships:
 
 ```sh
-cd tools && python3 -B -c "import build,sys; sys.stdout.buffer.write(build.script_source(protected=True))"
+cd tools && python3 -B -c "import build,sys; sys.stdout.buffer.write(build.script_source(protected=True, live=True))"
 ```
 
-`build.discovery_hud(protected=True)` gives the Hideout script.
+Use `build.discovery_hud(protected=True, live=True)` for the Hideout script. Read `src/live_map.js` directly for the map observer. Omitting `live=True` from the Python calls gives the archived J48 scripts.
 
 ## How the build works
 
 - `build.py` is not a bundler. It fetches Valve's layouts at the pinned GameTracking `REV`, checks their SHA-256 (`LAYOUTS`, `pinned_resource`), and inserts templates at exact string markers. `insert_after` and `replace_once` raise unless a marker occurs exactly once. It then compiles with Modlock, decompiles, and checks the package against an independent path allow-list (`verify`).
-- The shipped scripts are assembled. `script_source(protected=True)` is `extra_jump.js` plus spliced reader and editor modules. The native editor and guarded save suites import the assembled script. Other suites cover smaller modules or historical variants. **Review the assembled output, not only the `src/` diff.**
+- J49 has nine resources. Verify all four layouts, the three compiled scripts, the stylesheet and the calibration file. [Build checks](docs/build.md#rebuild-and-review-a-change) compare J48's layouts and style byte for byte and check the map popup against stock after removing the single script include.
 - One source file can hold two variants:
   - `// @guarded` … `// @original` … `// @endguarded` blocks are selected by `protected=True`.
   - `// @shared <name>` includes `src/shared/<name>.js`.
   - Malformed or unclosed markers raise.
-- `current_version()` rewrites `J46 ` to `J48 ` and `amk46_` to `amk48_` in the shipped scripts. Sources such as `native_editor.js` still say J46, so check prefixes in the assembled output, not in `src/`.
+- For the editor and Hideout, `current_version()` first produces J48. With `live=True`, `tools/live_version.py` applies J49 prefixes and uses `src/live_targets.js` for fixed ownership checks. Map controls are excluded from these readers. **Review the assembled output** and the packaged scripts.
 - Any change to shipped output changes `tests/build-digests.json`, and `tests/test_build.py` fails until the snapshot is updated. Follow [the snapshot steps](docs/build.md#rebuild-and-review-a-change):
   - write a candidate to `build/` with `--snapshot`
   - `diff` it against the checked-in file
@@ -74,7 +75,7 @@ Do not break these without calling it out in the PR.
 - Keep exactly one VPK at the root. A new test build means:
   - move the old VPK into `archive/` with a row and rebuild flag in `archive/README.md`
   - update `DEST`, `docs/download.md`, `docs/build.md` and the Windows check in `docs/binding-research.md` only when there is a new hypothesis to test
-- Each new experiment takes the next J-number, J49 at the time of writing, in log prefixes (`[Jump] J49 …`) and private names (`amk49_…`). Never reuse an older prefix.
+- Use the next J-number for each experiment. The current build uses `[Jump] J49` and `amk49_`. GitHub assigns PR numbers separately.
 - No player files, raw F7 logs or player identifiers in commits.
 
 ## Code style

@@ -21,6 +21,15 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 ## One Windows check
 
+Use **J49**, `add-more-keybinds-jump-map.vpk`, only for the [live map comparison](keybind-map.md#live-experiment). No reassignment, save, console command or gameplay input is needed. Stop at an unexpected launch, control, popup or key change.
+
+1. After merging, [install one copy](download.md) from main as `pak91_dir.vpk` with the game closed. Keep the old Jump package outside the game folders. Confirm launch before proceeding.
+2. In **Settings → Keybinds → Movement**, check the two Jump keys and which key currently moves right. Open **View Keybind Map**. Leave the pointer over the title for four seconds. Keep Shift and other modifiers released.
+3. Hover **Space → Move right (D only if confirmed) → J → I → L → Move right**. Hold each for three seconds. Rest on the title for one second between keys and at the end. Only include a known empty key if independently verified without edits. Note the visible captions for the two console-only keys. Never click a key.
+4. Close the map, wait four seconds, then capture only the `[Jump] J49` lines in F7 and relevant Panorama errors. If another mod changes the map or a tooltip, flag it. Stop without saving.
+
+## Completed J48 check
+
 **Completed in [J48](history.md#windows-test-after-pr-48).** The protocol allowed ten seconds in the Hideout and four seconds in **Settings → Keybinds → Movement** before reading Jump. It checked slots 3 and 4 two seconds after opening each original key, then the row one second after **Cancel**. The **+** editor and **Confirm** were outside this test.
 
 The Hideout watcher lasts about five minutes once active. A popup-only result could first appear on the row **after Cancel**. That path has been simulated. Neither native entry returned keys in this run.
@@ -365,3 +374,12 @@ Find a read-only interface or a native control whose value changes with the **en
 [assignment-lines]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/bin/win64/engine2_strings.txt#L7679-L7680
 [bare-example]: https://github.com/SteamTracking/GameTracking-CS2/blob/f9124d9694e54e9e4d62f04e65c6b2f8353debd2/game/csgo/pak01_dir/resource/csgo_english.txt#L31496-L31515
 [post]: https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/bin/win64/panoramauiclient_strings.txt#L1167
+
+## Distribution review
+
+This GitHub experiment is for a private test session. It is unfinished and has no GameBanana release or approval. OpenAI Codex implemented the diagnostic, simulations and development notes with AI assistance. The maintainer specified the player workflow, appearance constraints, comparison cases and testing decisions. This record alone cannot establish eligibility for public distribution.
+
+- [Deadlock rules](https://gamebanana.com/games/rules/20948) R-DL.824 and .825 cover unfair advantage and permission to reuse work. Keep a single VPK, one ordinary action per physical input and no gameplay automation, hidden competitive information, process manipulation or external dependency. Remove development diagnostics before release. [Steam Subscriber Agreement §4](https://store.steampowered.com/subscriber_agreement/) separately restricts cheats, tampering, unauthorized UI control and automation. Neither hosting nor private testing establishes Valve authorization.
+- R-DL.847 restricts AI-generated content in the mod and on its submission page, including generated UI. The narrow exception is assisted programming under the [site AI policy](https://gamebanana.com/wikis/2175#H1_13). Audit the provenance of the entire existing UI and code before release. The new observer adds no visible design. A human must understand, review and meaningfully contribute to the finished work. Prompting, accepting output or packaging alone is insufficient. Do not repurpose AI-generated notes as listing copy or use generated media.
+- Disclose actual involvement by category and degree through the AI Usage module. Identify and link the tools and providers used, including [OpenAI Codex](https://openai.com/codex/). Respect third-party licensing, permissions and credits, including Valve's native resources and any incorporated code. The programming exceptions for model training data do not waive attribution or human responsibility.
+- Follow the [site rules](https://gamebanana.com/rules), [Mods submission requirements](https://gamebanana.com/wikis/2058) and R-DL.839. Submit finished work in the right category with a descriptive human-written page, accurate authorship, complete credits, at least two different genuine in-game screenshots and an intact, unprotected download containing only necessary files. Recheck the rules at release.
