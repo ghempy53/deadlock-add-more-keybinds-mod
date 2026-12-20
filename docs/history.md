@@ -300,6 +300,10 @@ Settings received the live HUD reply and both popup results. All five checks ran
 
 This completed the [read-only comparison](binding-research.md#one-windows-check) introduced in J46. No separate J46 Windows result is recorded. The current evidence rules out a missing reply as the reason for this run's blank fields. It leaves the cause of the earlier J45 timeout unresolved. No key was saved or removed. Stop repeating these scans unless a new source can [distinguish different assignments](binding-research.md#what-would-justify-automatic-import).
 
+## Offline investigation after PR #49
+
+[PR #49](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/49) recorded the J48 result without changing the package. The [map investigation](keybind-map.md) checked the pinned layouts, styles, scripts and native names. In simulation the same four occupied keys represented three different sets of Jump assignments. The editor distinguished them only with a supplied command reader. No equivalent was identified on the client. This adds no Windows observation and calls for no new install.
+
 ## What remains open
 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).

@@ -27,7 +27,7 @@ The Hideout watcher lasts about five minutes once active. A popup-only result co
 
 ## What changed in J48
 
-The J46 measurements below carry forward with the `[Jump] J48` prefix. A `saved-none` result means that the reader found no matching extra Jump keys. Other commands can still occupy those keys. The [reader](../src/binding_owners.js) classifies assignments separately from the preview. Only occupied key names pass between layouts for conflict checks. The [editor](../src/owner_guard.js) keeps vetoes for this visit, checks again on Confirm and never infers that a missing result means a key is free.
+The J46 measurements below carry forward with the `[Jump] J48` prefix. A `saved-none` result means that the reader reported no matching extra Jump keys. [Even unanswered per-key queries can produce this result](keybind-map.md#reading-j48-correctly). Other commands can still occupy those keys. The [reader](../src/binding_owners.js) classifies assignments separately from the preview. Only occupied key names pass between layouts for conflict checks. The [editor](../src/owner_guard.js) keeps vetoes for this visit, checks again on Confirm and never infers that a missing result means a key is free.
 
 When both kinds of binding change, the [save path](../src/guarded_save.js) asks Deadlock to update its pair first. It waits up to one second for the row to show that pair. It then requests replacements before removals. A failed check can stop the batch. If no live reader is available before or after a command, the mod may proceed on dispatch alone. `save=native-unverified` means the new pair could not be confirmed. `save=interrupted` means a request or its verification failed. Neither message includes raw exception text.
 
@@ -58,7 +58,7 @@ The [simulations](../tests/native_editor.test.js) supply artificial readers and 
 
 ### Keybind Map coverage
 
-The [context check](../src/binding_context.js) only inspects an existing [KeybindMapView](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_keybind_map.xml#L29) and its [keyboard panel](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/citadel_keybind_map_view.xml#L7-L12). Both were absent from the J48 samples. The [Share preview][preview] has its own ID and can represent a different profile. The [visible map in #12](history.md#windows-test-after-pr-12) missed I and L. [Client symbols][iterator] associate both popups with Settings binder enumeration. There is no evidence yet that a loaded map exposes an independent engine binding table.
+The [context check](../src/binding_context.js) only inspects an existing [KeybindMapView](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_keybind_map.xml#L29) and its [keyboard panel](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/citadel_keybind_map_view.xml#L7-L12). Both were absent from the J48 samples. The [Share preview][preview] has its own ID and can represent a different profile. The [visible map in #12](history.md#windows-test-after-pr-12) missed I and L. [Client symbols][iterator] associate both popups with Settings binder enumeration. The [loaded map investigation](keybind-map.md) traces the separate tooltip manager and the generated key controls. J48 did not target either. No evidence yet shows that they expose engine command ownership.
 
 ## What J45 measures
 
@@ -288,9 +288,10 @@ For the [offline source audit](../tools/audit_binding_sources.py), use an unpack
 ```sh
 python3 tools/audit_binding_sources.py /path/to/GameTracking-Deadlock
 python3 tools/audit_binding_sources.py --startup /path/to/GameTracking-Deadlock
+python3 tools/audit_binding_sources.py --map /path/to/GameTracking-Deadlock
 ```
 
-The first inventory includes 475 layouts, 57 client event definitions, 54 protocol schemas, six Panorama scripts, 14 English resources, ten defaults and nine supporting files. The second checks the paths and contents of the 63 configuration and script files independently. The inventories overlap. A search miss describes this snapshot only.
+The first inventory includes 475 layouts, 57 client event definitions, 54 protocol schemas, six Panorama scripts, 14 English resources, ten defaults and nine supporting files. The second checks the paths and contents of the 63 configuration and script files independently. The map check verifies 963 Panorama texts plus the client string list, English Citadel labels and convars. The inventories overlap. A search miss describes this snapshot only.
 
 ## What would justify automatic import?
 

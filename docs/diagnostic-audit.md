@@ -47,4 +47,6 @@ The [#39 script](../src/control_check.js) checked owner fields on all 43 literal
 
 In [J48 on Windows](history.md#windows-test-after-pr-48) the self-tests and delivery checks passed. No sampled control yielded a reader. A longer wait or another broad scan would revisit the same question. A future experiment needs a different source whose value tracks **actual engine assignments** with the Settings pair held constant.
 
+The [map replay and counter checks](keybind-map.md#reading-j48-correctly) narrow the negative result. The Settings search never reads individual map keys. The file counters also exclude a separate check for input service configuration.
+
 A method name is only a lead. Check a known assignment and an invented input before trusting a result. Repeat the read and distinguish engine-only keys from the native pair. The result should follow a different pair and a cleared mapping on separate profiles. Keep missing, stale and conflicting evidence distinct from a verified empty assignment. Never use an uncertain result to clear a key.

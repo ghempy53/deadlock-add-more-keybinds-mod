@@ -342,3 +342,183 @@ test("a visit veto also prevents a conflicting preview from being displayed", ()
     assert.deepEqual(outer(u), ["",""]);
     noWrites(u);
 });
+
+// J48 coverage replay. The layouts name the containers. The children, classes,
+// timing and every command reader below are test inputs, not Valve APIs.
+function mapWindow(u) {
+    const dashboard = new Panel("Dashboard", u.root);
+    const manager = new Panel("PopupManager", dashboard);
+    u.settings.SetParent(manager);
+    const tooltips = new Panel("TooltipManager", dashboard);
+    return function mount() {
+        const popup = new Panel("PopupKeybindMap", manager);
+        const view = new Panel("KeybindMapView", popup);
+        const keyboard = new Panel("KeybindMapKeyboard", view);
+        const key = new Panel("", keyboard);
+        key.AddClass("KeybindMapKey");
+        const groups = new Panel("KeybindMapTooltipGroups", tooltips);
+        const command = new Panel("", groups);
+        command.AddClass("KeybindMapTooltipCommand");
+        return {popup, view, keyboard, key, command};
+    };
+}
+
+function visit(u) {
+    const first = u.messages.length;
+    u.settings.AddClass("SettingsPopupVisible");
+    u.tick(4);
+    return u.messages.slice(first).join("\n");
+}
+
+function leave(u) {
+    u.settings.RemoveClass("SettingsPopupVisible");
+    u.tick(0.5);
+}
+
+test("J48 samples the map view and keyboard and skips child keys and tooltips", () => {
+    for (const target of ["view", "keyboard", "key", "command"]) {
+        const u = ui("", "J", {}, editor);
+        const map = mapWindow(u)();
+        const read = engine({b:jump, v:jump}).GetCommandForKey;
+        const calls = [];
+        map[target].GetCommandForKey = name => { calls.push(name); return read(name); };
+        visit(u);
+        assert.match(log(u), /targets=.*\bmapKeys\b/);
+        assert.doesNotMatch(log(u), /contextMissing=.*\bmap\b/);
+        if (target === "view" || target === "keyboard") {
+            assert.equal(calls.filter(k => k === "amk48_missing").length, 2);
+            assert.match(log(u), /local=saved-keys-b,v/);
+            assert.deepEqual(outer(u), ["B","V"]);
+        } else {
+            assert.deepEqual(calls, []);
+            assert.match(log(u), /local=no-reader/);
+            assert.deepEqual(outer(u), ["",""]);
+        }
+        noWrites(u);
+    }
+});
+
+test("J48 samples the map again and rejects a reader present for only one pass", () => {
+    for (const presentFirst of [false, true]) {
+        const u = ui("", "J", {}, editor);
+        const mount = mapWindow(u);
+        const attach = () => {
+            const map = mount();
+            map.keyboard.GetCommandForKey = engine({b:jump, v:jump}).GetCommandForKey;
+            return map;
+        };
+        const first = presentFirst && attach();
+        u.settings.AddClass("SettingsPopupVisible");
+        u.tick(0.35);
+        assert.match(log(u), /pass=1 byKey=/);
+        assert.doesNotMatch(log(u), /pass=2 byKey=/);
+        if (first) first.popup.SetParent(new Panel("Detached"));
+        else attach();
+        u.tick(4);
+        assert.equal(log(u).match(/contextMissing=.*map,mapKeys/g)?.length, 1);
+        assert.equal(log(u).match(/byKey=1 jobs=1/g)?.length, 1);
+        assert.match(log(u), /local=changed/);
+        assert.deepEqual(outer(u), ["",""]);
+        noWrites(u);
+    }
+});
+
+test("J48 does not revisit a later map on either native entry, and presence does not prove visibility", () => {
+    const u = ui("", "J", {}, editor);
+    const mount = mapWindow(u);
+    visit(u);
+    assert.match(log(u), /contextMissing=.*map,mapKeys/);
+    const map = mount();
+    map.keyboard.GetCommandForKey = engine({b:jump, v:jump}).GetCommandForKey;
+    u.tick(4);
+    for (const gate of [u.primary, u.secondary]) {
+        const d = gate.handlers.onactivate();
+        u.tick(1);
+        assert.deepEqual([d.face(3), d.face(4)], [undefined,undefined]);
+        d.click("CancelBinding");
+        u.tick(0.5);
+    }
+    assert.equal(log(u).match(/popup result=no-reader queued=true/g)?.length, 2);
+    assert.doesNotMatch(log(u), /mapKeys.GetCommandForKey/);
+    assert.deepEqual(outer(u), ["",""]);
+    leave(u);
+    map.popup.AddClass("Hidden");
+    map.popup.visible = false;
+    visit(u);
+    // A historical false positive for readiness. A future reader must check
+    // its owner and freshness before trusting any populated controls.
+    assert.match(log(u), /mapKeys.GetCommandForKey/);
+    assert.deepEqual(outer(u), ["B","V"]);
+    noWrites(u);
+});
+
+test("even perfect occupancy stays identical when engine commands swap or all Jump extras disappear", () => {
+    const u = ui("", "J", {}, editor);
+    const {keyboard, key} = mapWindow(u)();
+    const inputs = ["b", "v", "i", "l"];
+    const keys = inputs.map((name, i) => {
+        const cap = i ? new Panel("", keyboard) : key;
+        cap.AddClass("KeybindMapKey");
+        new Panel("KeyLabel", cap).text = name.toUpperCase();
+        return cap;
+    });
+    const assignments = {};
+    let previous;
+    for (const extras of [["i","l"], ["b","v"], [], ["i","l"]]) {
+        inputs.forEach((name, i) => {
+            assignments[name] = extras.includes(name) ? jump : "secret_action";
+            keys[i].SetHasClass("Bound", !!assignments[name]);
+        });
+        const state = keys.map(cap => [cap.FindChild("KeyLabel").text, cap.BHasClass("Bound")]);
+        if (previous) assert.deepEqual(state, previous);
+        previous = state;
+        assert.match(visit(u), /local=no-reader/);
+        assert.deepEqual(outer(u), ["",""]);
+        noWrites(u);
+        leave(u);
+
+        // Same occupancy, now supply actual command identity in the mock.
+        keyboard.GetCommandForKey = engine(assignments).GetCommandForKey;
+        const result = visit(u);
+        assert.match(result, extras.length ? /local=saved-keys-/ : /local=saved-none/);
+        const expected = extras.length ? extras.map(k => k.toUpperCase()) : ["",""];
+        assert.deepEqual(outer(u), expected);
+        const d = u.open();
+        assert.deepEqual([d.face(3) || "", d.face(4) || ""], expected);
+        d.click("CancelBinding");
+        u.tick(0.5);
+        assert.deepEqual(outer(u), expected);
+        noWrites(u);
+        leave(u);
+        delete keyboard.GetCommandForKey;
+    }
+});
+
+test("J48 file counters exclude the separate input config check", () => {
+    const {u} = start({Input: {config: {bindings: {b: jump}}}});
+    assert.match(log(u), /files pass=2 readers=0 stores=0 caches=0 blocked=0/);
+    assert.match(log(u), /Input.config=keys-b/);
+    assert.deepEqual(outer(u), ["B",""]);
+    noWrites(u);
+
+    let reads = 0;
+    const blocked = start({Input: {get config() { reads++; return {bindings: {b: jump}}; }}}).u;
+    assert.equal(reads, 0);
+    assert.match(log(blocked), /files pass=2 readers=0 stores=0 caches=0 blocked=0/);
+    assert.match(log(blocked), /config-blocked=Input/);
+    assert.match(log(blocked), /local=no-reader/);
+    assert.deepEqual(outer(blocked), ["",""]);
+    noWrites(blocked);
+});
+
+test("J48 saved-none cannot distinguish undefined answers from explicit empty strings after calibration", () => {
+    for (const missing of [undefined, ""]) {
+        const read = engine({}).GetCommandForKey;
+        const {u} = start({Input: {GetCommandForKey: k => read(k) ?? missing}});
+        assert.match(log(u), /byKey=1 jobs=1/);
+        assert.match(log(u), /arrows=2\/0 .*mapped=2 .*outcome=none/);
+        assert.match(log(u), /local=saved-none/);
+        assert.deepEqual(outer(u), ["",""]);
+        noWrites(u);
+    }
+});

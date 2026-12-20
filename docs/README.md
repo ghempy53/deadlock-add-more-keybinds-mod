@@ -4,7 +4,7 @@
 
 ## Resume here
 
-The [latest Windows test](history.md#windows-test-after-pr-48) reached the Hideout, Settings and both native entry points. The panels exchanged replies successfully. None of the tested controls exposed existing console assignments. **Retire the broad scan.** A new detection experiment needs a [specific source and a positive control](binding-research.md#what-would-justify-automatic-import). No repeat of the J46 or J48 procedure is needed.
+The [latest Windows test](history.md#windows-test-after-pr-48) reached the Hideout, Settings and both native entry points. The panels exchanged replies successfully. None of the tested controls exposed existing console assignments. **Retire the broad scan.** A new detection experiment needs a [specific source and a positive control](binding-research.md#what-would-justify-automatic-import). The [loaded map investigation](keybind-map.md) found a gap in J48 coverage. Even a complete list of occupied keys cannot identify which command owns them. Keep J48 in place. No further Windows check is requested.
 
 | Question | Where to start |
 | --- | --- |
