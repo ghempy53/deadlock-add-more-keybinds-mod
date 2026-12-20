@@ -2,6 +2,8 @@
 
 **No tested VPK recovered I and L before editing.** Space and J came from Settings. I and L also triggered Jump and the engine reported `+in_mantle` for each. After a manual Confirm, the mod displayed all four. In [both J49 runs](history.md#windows-test-after-pr-52), the live map showed no command on I or L.
 
+For startup warnings and 95-byte key file saves, compare the [vanilla Hideout capture](vanilla-hideout.md) before attributing them to Jump.
+
 ## Evidence and scope
 
 This audit compares the surviving F7 excerpts for #7, #14, #40, #45 and #52 with the scripts at their respective merges. Other Windows findings come from the [playtest history](history.md), player reports and saved summaries. These cover one setup, including client 6913, build 10973, revision 11337474. Some excerpts lack version lines.
