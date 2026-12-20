@@ -138,9 +138,9 @@ class BuildTests(unittest.TestCase):
                 build.replace_count("marker" * count, "marker", "new", 2)
         for name in ("amk_discovery.js", "extra_jump.js"):
             script = self.files[name]
-            self.assertIn(b"[Jump] J54 ", script, name)
+            self.assertIn(b"[Jump] J55 ", script, name)
             self.assertNotIn(b"// @", script, name)
-            for version in (46, 48, 49, 50, 51, 52, 53):
+            for version in (46, 48, 49, 50, 51, 52, 53, 54):
                 self.assertNotIn(f"J{version} ".encode(), script, name)
                 self.assertNotIn(f"amk{version}_".encode(), script, name)
 
@@ -209,9 +209,34 @@ class BuildTests(unittest.TestCase):
             subprocess.run(["node", "--check"], input=packaged, check=True)
             self.assertTrue(packaged == self.files[name + ".js"], f"Rebuild stale {name}.vjs_c")
 
+    def test_https_rollback_and_tint_only_update(self):
+        archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-https.vpk").read_bytes())
+        current = unpack(build.DEST.read_bytes())
+        self.assertEqual(set(archived), set(current))
+        for path, data in current.items():
+            if not path.endswith(".vjs_c"):
+                self.assertTrue(data == archived[path], f"Changed J54 resource {path}")
+
+        # With just the tint blocks omitted, J55 must reproduce both J54
+        # scripts byte for byte apart from panel names and diagnostic IDs.
+        module = build.module_source
+
+        def without_tint(*args, **kwargs):
+            return module(*args, **dict(kwargs, tint=False))
+
+        for name, source in (("extra_jump", build.script_source), ("amk_discovery", build.discovery_hud)):
+            path = f"panorama/scripts/{name}.vjs_c"
+            prior = script_data(archived[path])
+            self.assertTrue(prior == source(live=54), f"Archived J54 {name} changed")
+            expected = prior.replace(b"J54", b"J55").replace(b"amk54_", b"amk55_").replace(
+                b"AMK54Storage", b"AMK55Storage")
+            with patch.object(build, "module_source", side_effect=without_tint):
+                self.assertTrue(source(live=55) == expected, f"J55 changed {name} outside tint blocks")
+            self.assertEqual(script_data(current[path]) != expected, name == "extra_jump")
+
     def test_local_labels_rollback_and_unchanged_resources(self):
         archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-labels.vpk").read_bytes())
-        current = unpack(build.DEST.read_bytes())
+        current = unpack((build.ARCHIVE / "add-more-keybinds-jump-https.vpk").read_bytes())
         self.assertEqual(set(archived), set(current) | {"panorama/amk-v1.html"})
         self.assertEqual(archived["panorama/amk-v1.html"], self.files["amk-v1.html"])
         for path, data in current.items():

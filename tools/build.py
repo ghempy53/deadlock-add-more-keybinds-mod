@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src"
 BUILD = ROOT / "build"
-DEST = ROOT / "add-more-keybinds-jump-https.vpk"
+DEST = ROOT / "add-more-keybinds-jump-tint.vpk"
 SLOT_PAGE = "panorama/amk-v1.html"
 PROBE_PAGE = "panorama/amk-j52.html"
 ARCHIVE = ROOT / "archive"
@@ -172,7 +172,7 @@ def replace_count(text, old, new, count):
     return text.replace(old, new)
 
 
-def select_variant(text, protected, marker="guarded"):
+def select_variant(text, protected, marker="guarded", alternate="// @original"):
     """Keep explicit guarded blocks or their original lines, never both."""
     result = []
     mode = None
@@ -180,11 +180,11 @@ def select_variant(text, protected, marker="guarded"):
         tag = line.strip()
         if tag == "// @" + marker and mode is None:
             mode = True
-        elif tag == "// @original" and mode is True:
+        elif tag == alternate and mode is True:
             mode = False
         elif tag == "// @end" + marker and mode is not None:
             mode = None
-        elif tag in ("// @" + marker, "// @original", "// @end" + marker):
+        elif tag in ("// @" + marker, alternate, "// @end" + marker):
             raise ValueError(f"Unexpected variant marker {tag}")
         elif mode is None or mode == protected:
             result.append(line)
@@ -198,10 +198,12 @@ def shared(name, protected=False):
     return select_variant(module, protected).rstrip("\n") + "\n\n"
 
 
-def module_source(filename, protected=False, *, persistence=False, memory=False):
+def module_source(filename, protected=False, *, persistence=False, memory=False, tint=False):
     text = select_variant((SOURCE / filename).read_text(encoding="utf-8"), protected)
     if "// @memory" in text or "// @endmemory" in text:
         text = select_variant(text, memory, "memory")
+    if "// @tint" in text or "// @endtint" in text:
+        text = select_variant(text, tint, "tint", "// @untinted")
     if "// @persistence" in text or "// @endpersistence" in text:
         text = select_variant(text, persistence, "persistence")
     for name in re.findall(r"^// @shared ([a-z_]+)$", text, re.MULTILINE):
@@ -269,8 +271,8 @@ def discovery_hud(native=False, *, protected=False, live=False):
 def live_revision(live):
     """Keep live=True for the current experiment and pin archived checks by number."""
     if live is True:
-        return 54
-    if live in (49, 50, 51, 52, 53, 54):
+        return 55
+    if live in (49, 50, 51, 52, 53, 54, 55):
         return live
     raise ValueError(f"Unsupported live revision {live!r}")
 
@@ -321,8 +323,9 @@ def discovery_editor(code, native=False, *, protected=False, memory=False):
 
 def script_source(binding_check=False, *, replay_32=False, discovery=False, native=False, protected=False, live=False):
     protected = protected or bool(live)
-    memory = live is True or live in (53, 54)
-    code = module_source("extra_jump.js", protected, memory=memory)
+    revision = live_revision(live) if live else 0
+    memory = revision >= 53
+    code = module_source("extra_jump.js", protected, memory=memory, tint=revision >= 55)
     if protected:
         save = module_source("guarded_save.js", persistence=live == 51, memory=memory)
         code = replace_once(code, "    // @save", save.rstrip())
@@ -331,7 +334,7 @@ def script_source(binding_check=False, *, replay_32=False, discovery=False, nati
         if memory:
             account = (SOURCE / "slot_account.js").read_text(encoding="utf-8")
             storage = (SOURCE / "slot_memory.js").read_text(encoding="utf-8")
-            storage = select_variant(storage, live_revision(live) == 54, "hosted")
+            storage = select_variant(storage, revision >= 54, "hosted")
             code = insert_after(code, '    "use strict";', textwrap.indent(account + "\n" + storage, "    "))
         return current_version(code, live=live).encode()
     if discovery or native:
@@ -695,6 +698,7 @@ def main():
     variants.add_argument("--persistence-check", action="store_true", help="Rebuild the archived J51 save trace")
     variants.add_argument("--slot-probe", action="store_true", help="Rebuild the archived J52 synthetic storage test")
     variants.add_argument("--local-labels", action="store_true", help="Rebuild the archived J53 bundled storage page")
+    variants.add_argument("--https-labels", action="store_true", help="Rebuild the archived J54 HTTPS label test")
     args = parser.parse_args()
     # Only the current test belongs at the root. Rebuilding an older variant
     # must never overwrite it or populate the root with competing downloads.
@@ -703,10 +707,10 @@ def main():
                 "token_check": "-tokens", "lookup_check": "-lookup", "profile_check": "-profile",
                 "discovery_check": "-discovery", "native_check": "-native", "guarded_check": "-guarded",
                 "map_check": "-map", "map_controls": "-map-controls", "persistence_check": "-persistence",
-                "slot_probe": "-slot-memory", "local_labels": "-labels"}
+                "slot_probe": "-slot-memory", "local_labels": "-labels", "https_labels": "-https"}
     suffix = next((suffixes[k] for k, enabled in vars(args).items() if enabled), None)
-    live = {"-map": 49, "-map-controls": 50, "-persistence": 51, "-slot-memory": 52, "-labels": 53}.get(
-        suffix, suffix is None)
+    live = {"-map": 49, "-map-controls": 50, "-persistence": 51, "-slot-memory": 52,
+            "-labels": 53, "-https": 54}.get(suffix, suffix is None)
     protected = bool(live) or args.guarded_check
     native = protected or args.native_check
     discovery = native or args.discovery_check
@@ -717,7 +721,8 @@ def main():
         raise ValueError("Use Modlock v0.1.150 to reproduce this build")
     code = script_source(args.binding_check, discovery=discovery, native=native, protected=protected, live=live)
     subprocess.run(["node", "--check"], input=code, check=True)
-    layouts = {name: patch(name, args.binding_check, memory=live is True or live == 53) for name in LAYOUTS}
+    memory = bool(live) and live_revision(live) >= 53
+    layouts = {name: patch(name, args.binding_check, memory=memory) for name in LAYOUTS}
     with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
         stage = Path(tmp) / "extra_jump"
         (stage / POPUPS).mkdir(parents=True)

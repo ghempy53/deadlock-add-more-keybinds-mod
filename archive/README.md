@@ -22,7 +22,8 @@ J49 contains the [first map observer](../src/j49/live_map.js). Its full-keyboard
 | [Jump save and restart trace](add-more-keybinds-jump-persistence.vpk?raw=true) | [J51 Windows result](../docs/history.md#j51-on-windows) | `--persistence-check` |
 | [Synthetic slot memory](add-more-keybinds-jump-slot-memory.vpk?raw=true) | [J52 Windows result](../docs/history.md#j52-on-windows) · [PR #56](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/56) | `--slot-probe` |
 | [Packaged label storage](add-more-keybinds-jump-labels.vpk?raw=true) | [J53 Windows result](../docs/history.md#j53-on-windows) · [PR #57](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/57) | `--local-labels` |
+| [HTTPS label storage](add-more-keybinds-jump-https.vpk?raw=true) | [J54 Windows result](../docs/history.md#j54-on-windows) · [PR #58](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/58) | `--https-labels` |
 
-Run `python3 tools/build.py --local-labels` for J53, `--standard` for the standard editor or another flag from the table. These commands write to this folder. The [default build](../docs/build.md) writes `add-more-keybinds-jump-https.vpk` to the repository root for the [J54 HTTPS test](../docs/confirmed-slots.md). The [package checks](../tests/build-digests.json) track each archive by its SHA-256 digest.
+Run `python3 tools/build.py --https-labels` for J54, `--local-labels` for J53, `--standard` for the standard editor or another flag from the table. These commands write to this folder. The [default build](../docs/build.md) writes `add-more-keybinds-jump-tint.vpk` to the repository root for the [J55 color check](../docs/usage.md#j55-windows-check). The [package checks](../tests/build-digests.json) track each archive by its SHA-256 digest.
 
 The two [J32 XML snippets](j32/) are retained for research. No package uses them.
