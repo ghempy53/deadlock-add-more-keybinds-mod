@@ -375,7 +375,17 @@ The `SAVE` and `CLOSED` checkpoints require an extra command during Confirm, so 
 
 ## J52 on Mac
 
-The [storage experiment](slot-memory.md) uses two sample numbers when Settings first becomes visible. The [editor simulations](../tests/slot_editor.test.js) check that a previous sample cannot populate either editor or override an existing owner. A Windows restart is still needed to establish whether the sample survives.
+The [storage experiment](slot-memory.md) uses two sample numbers when Settings first becomes visible. The [editor simulations](../tests/slot_editor.test.js) check that a previous sample cannot populate either editor or override an existing owner. The [Windows check](#j52-on-windows) tested durability separately.
+
+## J52 on Windows
+
+On build 10973, revision 11359682, the first Settings visit attached the Jump editor. The native storage API was unavailable, and the bundled page reported a blank navigation without a usable reply. The HTTPS page wrote the synthetic pair and read it back as `NEW 3=85566,4=48558`.
+
+**Passed after a full restart.** On build 10973, revision 11359858, native storage remained unavailable and the bundled page again reported a blank navigation. The HTTPS source returned `FOUND 3=85566,4=48558` with no new write reported. The [page](../src/amk-j52.html) returns FOUND only when the prior record exists. Both values survived in order. The Jump row still reported Space and J with no extras, as expected for a synthetic test. Real label restoration, offline availability and isolation between Steam accounts remain unverified.
+
+## J53 on Mac
+
+The [local test](confirmed-slots.md) combines the existing guarded Confirm path with account-scoped storage. Independent review reproduced late reads during mixed saves, interrupted acknowledgements, account transitions and fast dismissal. The corrected build passed the [regressions](../tests/slot_memory.test.js) with the packaged script and page. Offline Chrome restored ordered inputs and a subsequent clear across process exits using the extracted file. Deadlock on Windows has yet to establish VPK page access, account exposure, gameplay and label behavior. GitHub Pages remains on the J52 test.
 
 ## What remains open
 

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dOWNSNtePFtY+PYjmXvaPf7wK13ES38X6LrO41xShE4='; base-uri 'none'; form-action 'none'">
+<title>AMK1:page</title>
+</head>
+<body>
+<p>Add More Keybinds uses this page to remember confirmed extra keys in the game browser on this device.
+The script uses local browser storage and makes no network requests.</p>
+<script>
+(function () {
+    "use strict";
+    var location = window.location;
+    var base = location.href.split("#", 1)[0];
+    var hosted = base === "https://ghempy53.github.io/deadlock-add-more-keybinds-mod/amk-v1.html";
+    var bundled = location.protocol === "file:" && !location.host &&
+        /^file:\/\/\/(?:[^/?#]+\/)*panorama\/amk-v1\.html$/.test(base);
+    if (window.top !== window.self || window.opener || !(bundled || hosted)) return;
+
+    // Keep the exact file path to avoid re-resolving drive letters or virtual
+    // resource names. A reload must never replay a pending write.
+    function stripFragment() {
+        try {
+            window.history.replaceState(null, "", base);
+            return true;
+        } catch (_) {
+            document.title = "AMK1:denied";
+            return false;
+        }
+    }
+    if (location.hash) {
+        if (stripFragment()) document.title = "AMK1:reloaded";
+        return;
+    }
+
+    // file: documents can have restricted storage. Announce availability
+    // without inspecting any account or creating a test record.
+    try {
+        var store = window.localStorage;
+        if (!store || typeof store.getItem !== "function" || typeof store.setItem !== "function") {
+            document.title = "AMK1:denied";
+            return;
+        }
+    } catch (_) {
+        document.title = "AMK1:denied";
+        return;
+    }
+
+    // A different site can navigate a window to a fragment but cannot read
+    // our title. Only accept requests that answer this document's challenge.
+    var challenge = "";
+    try {
+        window.crypto.getRandomValues(new Uint8Array(8)).forEach(function (byte) {
+            challenge += ("0" + byte.toString(16)).slice(-2);
+        });
+    } catch (_) { return; }
+    var seen = new Set();
+    var key = /^(?:[a-z0-9]|space|backspace|mouse[345]|mwheelup|mwheeldown)$/;
+    function validPair(a, b) {
+        if (a === "-") return b === "-";
+        return key.test(a) && (b === "-" || (key.test(b) && a !== b));
+    }
+
+    function exchange(name, request) {
+        var store = window.localStorage;
+        var prior = store.getItem(name);
+        var record = ["1", "0", "-", "-"];
+        if (prior !== null) {
+            if (typeof prior !== "string" || prior.length > 40) return "INVALID";
+            record = prior.split(":");
+            if (record.length !== 4 || record[0] !== "1" || !/^[1-9][0-9]{0,8}$/.test(record[1]) ||
+                    !validPair(record[2], record[3])) return "INVALID";
+        }
+        if (request[0] === "R") return "READ:" + record.slice(1).join(":");
+        if (record[1] !== request[1] || record[1] === "999999999") return "STALE";
+
+        // Store both positions in one operation. A clear advances the revision
+        // too, so a delayed write from before the clear cannot revive its keys.
+        var next = [Number(record[1]) + 1, request[2], request[3]].join(":");
+        store.setItem(name, "1:" + next);
+        return store.getItem(name) === "1:" + next ? "ACK:" + next : "MISMATCH";
+    }
+
+    window.addEventListener("hashchange", function (event) {
+        if (event.newURL !== location.href) return;
+        var hash = location.hash;
+        if (!stripFragment()) return;
+        if (hash.length > 128) return;
+        var parts = hash.split(":");
+        if (parts[0] !== "#AMK1" || parts[1] !== challenge ||
+                !/^[0-9]{8}$/.test(parts[2]) || seen.has(parts[2]) ||
+                !/^[0-9a-f]{32}$/.test(parts[3]) || parts[4] !== "mantle") return;
+        seen.add(parts[2]);
+        var prefix = "AMK1:" + challenge + ":" + parts[2] + ":";
+        function reply(status) { document.title = prefix + status; }
+        function denied() { reply("DENIED"); }
+
+        var request = parts.slice(5);
+        var read = request.length === 1 && request[0] === "R";
+        var write = request.length === 4 && request[0] === "W" &&
+            /^(?:0|[1-9][0-9]{0,8})$/.test(request[1]) && validPair(request[2], request[3]);
+        if (!read && !write) return reply("INVALID");
+
+        var name = "amk.slots." + parts[3] + "." + parts[4];
+        try {
+            // The editor serializes requests. Where available also exclude
+            // other panels without leaving a queued write after a timeout.
+            var locks = window.navigator.locks;
+            if (!locks) return reply(exchange(name, request));
+            return locks.request(name, {ifAvailable: true}, function (lock) {
+                return lock ? exchange(name, request) : "STALE";
+            }).then(reply, denied);
+        } catch (_) { denied(); }
+    });
+    document.title = "AMK1:ready:" + challenge;
+})();
+</script>
+</body>
+</html>

@@ -147,8 +147,52 @@
         return extra;
     }
 
+// @memory
+    // A session can contain both restored labels and fresh requests.
+    // Only the latter carry forward the existing no-reader removal path.
+    var trustedName = "amk53_trusted";
+    function sessionRequests() {
+        var current = root.GetAttributeString(cache, "").split("|");
+        return root.GetAttributeString(trustedName, "").split("|").filter(function (key) {
+            return allowed(key) && current.indexOf(key) >= 0;
+        });
+    }
+
+    // Both dialogs reserve 16px below the fields. Keep this notice inside
+    // that space and out of hit testing, including on a second opening.
+    function slotNotice(fields) {
+        if (!fields) return;
+        var host = fields.GetParent();
+        if (!host || host.FindChild("AMKSlotNotice")) return;
+        try {
+            var note = $.CreatePanel("Label", host, "AMKSlotNotice");
+            note.hittest = false;
+            note.style.horizontalAlign = "center";
+            note.style.fontSize = "13px";
+            note.style.height = "16px";
+            note.style.marginTop = "-16px";
+            note.style.color = "#FFEFD7CC";
+            note.text = "Only assign unused keys. Console bindings can be hidden. " +
+                "Clearing a restored label may leave the key active.";
+            host.MoveChildAfter(note, fields);
+        } catch (_) {
+            if (note) note.visible = false;
+        }
+    }
+
+// @endmemory
     // Never combine partial observations into a pair the game didn't show.
     function bindings(row, report) {
+// @memory
+        // Hide the previous account's cache even between watcher ticks.
+        if (memorySession() === "!") return { keys: ["", ""], observed: "" };
+        // An explicit clear ("|") or a partial save in this session wins.
+        // Reading a record never populates the command request history.
+        if (!root.GetAttributeString(cache, "")) {
+            var remembered = memoryPair();
+            if (remembered) return { keys: remembered, observed: "" };
+        }
+// @endmemory
         var confirmed = compact(root.GetAttributeString(cache, "").split("|"));
         var state = { keys: confirmed, observed: "" };
         if (!row || !row.BHasClass("hasPrimaryBinding") ||
@@ -428,6 +472,10 @@
             }
         }
         var report = [];
+// @memory
+        // The old hover trace would include restored key names.
+        report = null;
+// @endmemory
         row.SetPanelEvent("onmouseover", function () {
             sync(report);
             if (report && report.length) report = null;
@@ -538,6 +586,11 @@
         opening = opening || bindings(row);
 // @guarded
         opening.edit = row && row.GetAttributeString("amk48_edit", "");
+// @memory
+        opening.session = memorySession();
+        opening.requests = sessionRequests();
+        slotNotice(find(layer ? "AMKRowBindings" : "BindingsContainer"));
+// @endmemory
 // @endguarded
         refreshRow(opening.keys);
         var draft = opening.keys.slice();
@@ -698,6 +751,18 @@
             confirm.enabled = valid && !capture && !pairChanged() && extraChanged() && ready;
             // Borrow the stock button's position while the extras need validation.
             var guard = !valid || extraChanged();
+// @memory
+            // A stale restored label can still be cleared. It must not
+            // disable an unrelated stock-only edit. Keep all vetoes on
+            // newly selected keys and on edits touching either extra.
+            if (guard && !recording && !extraChanged() && !blockedOriginal && !blocked.some(Boolean)) {
+                guard = pair.some(function (key, i) {
+                    return duplicates[i] && (key !== original[i] || pair[0] === pair[1]);
+                }) || draft.some(function (key, i) {
+                    return opening.requests.indexOf(key) >= 0 && hasConflict(i + 2);
+                });
+            }
+// @endmemory
             dialog.SetHasClass("AMKDuplicate", !recording && guard);
             return guard;
         }
@@ -914,6 +979,9 @@
         function watchOriginals() {
             var button = find("ConfirmBinding");
             button.SetPanelEvent("onactivate", function () {
+// @memory
+                if (opening.session === "!" || opening.session !== memorySession()) return;
+// @endmemory
                 if (recording || !activeDialog() || !button.enabled || !button.visible ||
                         draw() || recorders.some(invalid)) return;
                 $.DispatchEvent("CitadelConfirmKeyBind", button);
@@ -1173,6 +1241,21 @@
         });
         draw();
         dialog.AddClass("AMKJump");
+// @memory
+        // Close a stale Jump draft without dispatching either save path.
+        // The native recorder can outlive watchOriginals when borrowed.
+        function checkAccount() {
+            if (!activeDialog() || !row || !row.IsValid() ||
+                    opening.edit !== row.GetAttributeString("amk48_edit", "")) return;
+            if (opening.session === "!" || opening.session !== memorySession()) {
+                if (layer) dismiss();
+                else $.DispatchEvent("UIPopupButtonClicked", "");
+                return;
+            }
+            $.Schedule(0.25, checkAccount);
+        }
+        $.Schedule(0.25, checkAccount);
+// @endmemory
         if (!layer) watchOriginals();
         if (layer) {
             [1, 2].forEach(function (slot) {
@@ -1231,6 +1314,11 @@
                 else $.Msg("[Jump] The native keys did not load. Close Bind Hotkey and try again.");
                 return;
             }
+// @memory
+            // If only Settings can identify the player, leave the native
+            // two-field editor intact rather than showing another account.
+            if (memorySession() === "!") return;
+// @endmemory
             extendPopup(jump);
         } else if (attempt < 15) {
             $.Schedule(0.05, function () { init(attempt + 1); });

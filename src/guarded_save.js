@@ -11,10 +11,16 @@
         var visibleAtStart = settings.BHasClass("SettingsPopupVisible");
         var initial = opening.keys.slice(), desired = compact(draft);
         var startCache = root.GetAttributeString(cache, "");
+// @memory
+        var requests = opening.requests.slice();
+// @endmemory
         var pair = expected || original;
         var additions = desired.filter(function (k) { return allowed(k) && initial.indexOf(k) < 0; });
         var removals = initial.filter(function (k) { return allowed(k) && desired.indexOf(k) < 0; });
         function valid() {
+// @memory
+            if (opening.session === "!" || opening.session !== memorySession()) return false;
+// @endmemory
             return root.IsValid() && settings.IsValid() && settings.visible && !settings.BHasClass("Hidden") &&
                 (!visibleAtStart || settings.BHasClass("SettingsPopupVisible")) &&
                 !settings.BHasClass("lookingAtUnitSpecificBinds") && row.IsValid() && row.enabled &&
@@ -59,6 +65,11 @@
             // another action. Forget that slot without unbinding its new owner.
             if (pair.indexOf(key) >= 0 || nativeKeys(row).used[key] || before === "other" ||
                 (owners[key] && !owners[key].jump)) return !add;
+// @memory
+            // A remembered label alone can be forgotten, never unbound.
+            // Reordering it or saving a different slot grants no authority.
+            if (!add && before !== "jump" && requests.indexOf(key) < 0) return true;
+// @endmemory
             // A reader that cannot confirm ownership is different from an
             // engine with no reader. Never clear a key on an ambiguous read.
             if (!add && before && before !== "jump") return false;
@@ -70,6 +81,11 @@
 // @persistence
             dispatched = true;
 // @endpersistence
+// @memory
+            // Only keys still present in the accepted progress below
+            // survive. A key skipped because it already worked is excluded.
+            if (add) requests.push(key);
+// @endmemory
             var after = live([key])[key];
             if (!Object.keys(prior).length && !after) return true;
             return add ? after === "jump" : after === "absent" && before === "jump";
@@ -111,16 +127,35 @@
                 if (valid() && matches(pair) && (complete || values.join("|") !== initial.join("|"))) {
                     root.SetAttributeString(beforeSave, opening.observed);
                     root.SetAttributeString(cache, values.join("|"));
+// @memory
+                    root.SetAttributeString(trustedName, values.filter(function (key) {
+                        return requests.indexOf(key) >= 0;
+                    }).join("|"));
+                    if (complete && values.join("|") !== initial.join("|") &&
+                            root.GetAttributeString(cache, "") === values.join("|")) {
+                        try { memoryConfirm(values.slice()); }
+                        catch (_) { uiLog("save=memory-unavailable"); }
+                    }
+// @endmemory
                     refreshRow(values);
                 }
             }
         }
+// @memory
+        function markWaiting(on) {
+            if (row.IsValid() && row.GetAttributeString("amk48_edit", "") === opening.edit)
+                row.SetAttributeString("amk53_wait", on ? opening.edit : "");
+        }
+// @endmemory
         var polls = 0;
         function wait() {
             try {
                 if (valid() && unchanged()) {
                     if (matches(expected)) {
                         waitingForNative = false;
+// @memory
+                        markWaiting(false);
+// @endmemory
                         apply();
                         return;
                     }
@@ -132,18 +167,27 @@
                 uiLog("save=native-unverified");
             } catch (_) { uiLog("save=interrupted"); }
             waitingForNative = false;
+// @memory
+            markWaiting(false);
+// @endmemory
         }
         try {
             if (!valid() || !matches(original) || !unchanged()) return false;
             if (!expected) return apply();
             if (!nativeButton || !nativeButton.enabled || expected.indexOf("?") >= 0) return false;
             waitingForNative = true;
+// @memory
+            markWaiting(true);
+// @endmemory
             $.DispatchEvent("CitadelConfirmKeyBind", nativeButton);
             // The popup can already be gone. Only the Settings row can
             // acknowledge the requested pair, including an explicitly cleared slot.
             wait();
         } catch (_) {
             waitingForNative = false;
+// @memory
+            markWaiting(false);
+// @endmemory
             uiLog("save=interrupted");
         }
         // Native confirmation owns dismissal. Never submit or close it twice.

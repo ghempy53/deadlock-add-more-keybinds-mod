@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Add More Keybinds is a Deadlock (Valve, Source 2) Panorama UI mod that ships as one VPK. It gives **Jump / mantle** four key slots in **Settings → Keybinds**. Slots 1–2 are Deadlock's native bindings. Slots 3–4 are console binds written as `bind "<key>" "+in_mantle"`. After a restart, previous Windows tests showed blank extra fields even when the console binds worked. The [J48 Windows test](docs/history.md#windows-test-after-pr-48) completed the J46 diagnostic without finding a reader. The [J49 Windows runs](docs/history.md#windows-test-after-pr-52) reached the map but failed calibration. The [J51 Windows run](docs/history.md#j51-on-windows) confirmed that both extra keys assigned in J50 survived a restart. The Settings row omitted their labels. [J52 tests slot memory](docs/slot-memory.md) with sample data. Start with [the current scope](docs/README.md), [the review follow-up](docs/review.md#follow-up-after-the-review) and [the evidence](docs/diagnostic-audit.md).
+Add More Keybinds is a Deadlock (Valve, Source 2) Panorama UI mod that ships as one VPK. It gives **Jump / mantle** four key slots in **Settings → Keybinds**. Slots 1–2 are Deadlock's native bindings. Slots 3–4 are console binds written as `bind "<key>" "+in_mantle"`. After a restart, previous Windows tests showed blank extra fields even when the console binds worked. The [J48 Windows test](docs/history.md#windows-test-after-pr-48) completed the J46 diagnostic without finding a reader. The [J49 Windows runs](docs/history.md#windows-test-after-pr-52) reached the map but failed calibration. The [J51 Windows run](docs/history.md#j51-on-windows) confirmed that both extra keys assigned in J50 survived a restart. The Settings row omitted their labels. [J52 passed](docs/history.md#j52-on-windows) with sample data on HTTPS. [J53 tests local storage](docs/confirmed-slots.md) for real confirmed assignments. Start with [the current scope](docs/README.md), [the review follow-up](docs/review.md#follow-up-after-the-review) and [the evidence](docs/diagnostic-audit.md).
 
 ## Layout
 
@@ -8,8 +8,9 @@ Add More Keybinds is a Deadlock (Valve, Source 2) Panorama UI mod that ships as 
 - `src/jump-row.xml`, `row-editor.xml`, `editor.xml`: templates that `tools/build.py` splices into Valve's stock layouts.
 - `src/native_*.js`, `src/binding_context.js`: the native diagnostic used in J46 and J48.
 - Archived J50 loads `src/live_map.js` only in the native Keybind Map popup. Keep this read-only observer isolated from the editor, Settings Share and all binding writes.
-- J52 and archived J48–J51 use `src/shared/`, `src/binding_owners.js`, `src/owner_guard.js` and `src/guarded_save.js` for the common readers and save checks.
-- J52 runs `src/slot_probe.js` when Settings becomes visible. It tests native storage, bundled `src/amk-j52.html` and, only if needed, the same page at the single approved GitHub Pages address. Only synthetic numbers belong in this test. Keep it separate from the session cache and all gameplay commands.
+- J53 and archived J48–J52 use `src/shared/`, `src/binding_owners.js`, `src/owner_guard.js` and `src/guarded_save.js` for the common readers and save checks.
+- J53 uses the local page only. Keep remembered labels separate from session requests. A missing account disables storage. Preserve the original J52 page.
+- Archived J52 runs `src/slot_probe.js` when Settings becomes visible. It tests native storage, bundled `src/amk-j52.html` and, only if needed, the same page at the single approved GitHub Pages address. Only synthetic numbers belong in this test. Keep it separate from the session cache and all gameplay commands.
 - `src/discovery_*.js`, `*_check.js`, `*_sources.js`, `jump_tables.js`, `indexed_jump.js`, `windows_check.js`, `vcfg_reader.js`: earlier experiments, kept so archived VPKs rebuild. Both archived and current builds include named modules from `src/shared/`.
 - `src/*.lua`: the J30–J32 Lua handshake. Only `tests/vcfg_reader.lua` uses it; no build includes it.
 - `tools/build.py`: the only build entry point. `tools/audit_binding_sources.py` audits an unpacked GameTracking snapshot offline.
@@ -17,7 +18,7 @@ Add More Keybinds is a Deadlock (Valve, Source 2) Panorama UI mod that ships as 
   - `tests/test_build.py` checks layout patches, the assembled scripts and the VPK contents without Modlock.
   - `tests/build-digests.json` pins the reviewed SHA-256 of every assembled input and every VPK.
 - **No CI/CD.** The maintainer decided this repository will never use it. Don't add or propose workflows, GitHub Actions or release automation. Run the test commands below locally instead.
-- `add-more-keybinds-jump-slot-memory.vpk` is the only VPK at the root. [Earlier packages and flags](archive/README.md) include J51 (`--persistence-check`), J50 (`--map-controls`), J49 (`--map-check`) and J48 (`--guarded-check`).
+- `add-more-keybinds-jump-labels.vpk` is the only VPK at the root. [Earlier packages and flags](archive/README.md) include J52 (`--slot-probe`), J51 (`--persistence-check`), J50 (`--map-controls`), J49 (`--map-check`) and J48 (`--guarded-check`).
 - `docs/`:
   - player docs: `download.md`, `usage.md`
   - development guide: `README.md`, the place to resume
@@ -53,13 +54,13 @@ Use `build.discovery_hud(protected=True, live=True)` for the Hideout script. Use
 ## How the build works
 
 - `build.py` is not a bundler. It fetches Valve's layouts at the pinned GameTracking `REV`, checks their SHA-256 (`LAYOUTS`, `pinned_resource`), and inserts templates at exact string markers. `insert_after` and `replace_once` raise unless a marker occurs exactly once. It then compiles with Modlock, decompiles, and checks the package against an independent path allow-list (`verify`).
-- J52 has eight resources. [Build checks](docs/build.md#rebuild-and-review-a-change) verify three layouts, two compiled scripts, the stylesheet, the calibration file and one raw HTML page.
+- J53 has eight resources. [Build checks](docs/build.md#rebuild-and-review-a-change) verify three layouts, two compiled scripts, the stylesheet, the calibration file and one raw HTML page.
 - One source file can hold two variants:
   - `// @guarded` … `// @original` … `// @endguarded` blocks are selected by `protected=True`.
   - Only `live=51` includes the `// @persistence` … `// @endpersistence` sections.
   - `// @shared <name>` includes `src/shared/<name>.js`.
   - Malformed or unclosed markers raise.
-- For the editor and Hideout, `current_version()` first produces J48. With `live=True`, `tools/live_version.py` applies J52 prefixes and uses `src/live_targets.js` for fixed ownership checks. Map controls are excluded from these readers. **Review the assembled output** and the packaged scripts.
+- For the editor and Hideout, `current_version()` first produces J48. With `live=True`, `tools/live_version.py` applies J53 prefixes and uses `src/live_targets.js` for fixed ownership checks. Map controls are excluded from these readers. **Review the assembled output** and the packaged scripts.
 - Any change to shipped output changes `tests/build-digests.json`, and `tests/test_build.py` fails until the snapshot is updated. Follow [the snapshot steps](docs/build.md#rebuild-and-review-a-change):
   - write a candidate to `build/` with `--snapshot`
   - `diff` it against the checked-in file
@@ -81,7 +82,7 @@ Do not break these without calling it out in the PR.
 - Keep exactly one VPK at the root. A new test build means:
   - move the old VPK into `archive/` with a row and rebuild flag in `archive/README.md`
   - update `DEST`, `docs/download.md`, `docs/build.md` and the relevant Windows check for the new hypothesis
-- Use the next J-number for each experiment. The current build uses `[Jump] J52` and `amk52_`. GitHub assigns PR numbers separately.
+- Use the next J-number for each experiment. The current build uses `[Jump] J53` and `amk53_`. GitHub assigns PR numbers separately.
 - No player files, raw F7 logs or player identifiers in commits.
 
 ## Code style

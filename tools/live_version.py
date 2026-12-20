@@ -33,6 +33,10 @@ def live_version(script, version):
                'function log(line) { if (line === "loaded") $.Msg("[Jump] J49 hud loaded"); }')
         change('        if (!last) start("initial", [], active, function (result) { log("initial=" + result); });\n', '')
     else:
+        if version == 53:
+            memory = "\n".join((SOURCE / name).read_text(encoding="utf-8")
+                               for name in ("slot_account.js", "slot_memory.js"))
+            change('    "use strict";', '    "use strict";\n' + indent(memory, "    "))
         if version == 52:
             # Run only in the attached Settings row. Bind Hotkey shares this script.
             probe = (SOURCE / "slot_probe.js").read_text(encoding="utf-8")

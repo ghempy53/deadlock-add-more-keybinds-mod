@@ -15,12 +15,12 @@ Never invent these values. Read each one.
 2. **Commit.** The VPK must be committed and pushed. Get the commit with `git log -1 --format=%H -- <vpk>`.
 3. **Size and hash.** Get the size with `stat -c %s <vpk>` (`stat -f %z` on macOS). Get the hash with `sha256sum <vpk>` (`shasum -a 256` on macOS). Write the size with thousands separators.
 4. **Repository.** Take `owner/repo` from `git remote get-url origin`.
-5. **Experiment tag.** Check the assembled editor and Hideout script for the current `[Jump] J51` prefix.
+5. **Experiment tag.** Check the assembled editor and Hideout script for the current `[Jump] J53` prefix.
    ```sh
    python3 -B -c "from tools import build; import sys; sys.stdout.buffer.write(build.script_source(live=True) + build.discovery_hud(live=True))" | grep -o '\[Jump\] J[0-9]*' | sort -u
    ```
-   Use the variant built by `DEST`. J51 uses `live=True`. The [build tests](../../../tests/test_build.py) compare both scripts with the packaged bytes.
-6. **Steps.** Skip completed checks. Only ask for a new observation that can settle a specific uncertainty. Use the [current Windows check](../../../docs/binding-research.md#one-windows-check). For J51, preserve any current [post-restart evidence](../../../docs/persistence-files.md) before installation.
+   Use the variant built by `DEST`. J53 uses `live=True`. The [build tests](../../../tests/test_build.py) compare both scripts with the packaged bytes.
+6. **Steps.** Skip completed checks. Only ask for a new observation that can settle a specific uncertainty. Use the [current Windows check](../../../docs/binding-research.md#one-windows-check). For J53, use the [read-only first visit](../../../docs/confirmed-slots.md#first-windows-check). Do not edit or repeat J52.
 
 ## 2. Draft the PR section
 

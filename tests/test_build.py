@@ -28,14 +28,14 @@ def assembly():
         (stage / build.POPUPS).mkdir(parents=True)
         build.add_hideout_check(stage, None, build.DISCOVERY_SCRIPT, protected=True, live=True)
         return {
-            "popup_settings.xml": build.patch("popup_settings").encode(),
+            "popup_settings.xml": build.patch("popup_settings", memory=True).encode(),
             "citadel_popup_keybind.xml": build.patch("citadel_popup_keybind").encode(),
             "hud_hideout.xml": (stage / (build.HIDEOUT + ".xml")).read_bytes(),
             "amk_discovery.js": (stage / (build.DISCOVERY_SCRIPT + ".js")).read_bytes(),
             "extra_jump.js": build.script_source(protected=True, live=True),
             "extra_jump.css": (build.SOURCE / "extra_jump.css").read_bytes(),
             "amk_j44_control.vcfg": build.PROFILE_MARKER,
-            "amk-j52.html": (build.SOURCE / "amk-j52.html").read_bytes(),
+            "amk-v1.html": (build.SOURCE / "amk-v1.html").read_bytes(),
         }
 
 
@@ -138,9 +138,9 @@ class BuildTests(unittest.TestCase):
                 build.replace_count("marker" * count, "marker", "new", 2)
         for name in ("amk_discovery.js", "extra_jump.js"):
             script = self.files[name]
-            self.assertIn(b"[Jump] J52 ", script, name)
+            self.assertIn(b"[Jump] J53 ", script, name)
             self.assertNotIn(b"// @", script, name)
-            for version in (46, 48, 49, 50, 51):
+            for version in (46, 48, 49, 50, 51, 52):
                 self.assertNotIn(f"J{version} ".encode(), script, name)
                 self.assertNotIn(f"amk{version}_".encode(), script, name)
 
@@ -202,21 +202,59 @@ class BuildTests(unittest.TestCase):
             "panorama/scripts/extra_jump.vjs_c",
             "panorama/scripts/amk_discovery.vjs_c",
             "cfg/amk_j44_control.vcfg",
-            "panorama/amk-j52.html",
+            "panorama/amk-v1.html",
         })
-        self.assertEqual(resources["panorama/amk-j52.html"], self.files["amk-j52.html"])
+        self.assertEqual(resources["panorama/amk-v1.html"], self.files["amk-v1.html"])
         self.assertEqual(resources["cfg/amk_j44_control.vcfg"], self.files["amk_j44_control.vcfg"])
         for name in ("extra_jump", "amk_discovery"):
             packaged = script_data(resources[f"panorama/scripts/{name}.vjs_c"])
             subprocess.run(["node", "--check"], input=packaged, check=True)
             self.assertTrue(packaged == self.files[name + ".js"], f"Rebuild stale {name}.vjs_c")
 
-    def test_slot_probe_is_confined_to_settings(self):
+    def test_local_memory_is_confined_to_settings(self):
+        editor = self.files["extra_jump.js"]
+        hud = self.files["amk_discovery.js"]
+        self.assertEqual(editor.count(b"memoryWatch(row, layer, sync, editing);"), 1)
+        self.assertEqual(editor.count(b"file:///panorama/amk-v1.html"), 1)
+        for token in (b"jumpSlotProbe", b"amk-j52.html", b"https://", b"http://", b"javascript:"):
+            self.assertNotIn(token, editor)
+        for token in (b"memoryAccount", b"memoryWatch", b"amk-v1.html", b"CitadelHTMLPanel"):
+            self.assertNotIn(token, hud)
+        for name in ("slot_memory.js", "slot_account.js", "amk-v1.html"):
+            module = (build.SOURCE / name).read_bytes()
+            for token in (b"CitadelConCommand", b"DispatchEvent", b"+in_mantle", b"fetch(", b"XMLHttpRequest"):
+                self.assertNotIn(token, module)
+        settings = ET.fromstring(self.files["popup_settings.xml"])
+        owner = settings.find("PopupSettings")
+        anchors = owner.findall("./CitadelUserName[@id='AMKLocalAccount']")
+        self.assertEqual(len(anchors), 1)
+        anchor = anchors[0]
+        self.assertEqual(anchor.get("accountid"), "local")
+        for attr in ("hittest", "hittestchildren", "acceptsfocus"):
+            self.assertEqual(anchor.get(attr), "false")
+        self.assertIn("visibility: collapse", anchor.get("style"))
+        owner.remove(anchor)
+        self.assertEqual(build.structure(settings), build.structure(ET.fromstring(build.patch("popup_settings"))))
+
+    def test_archived_slot_probe_is_confined_to_settings(self):
+        archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-slot-memory.vpk").read_bytes())
+        current = unpack(build.DEST.read_bytes())
+        self.assertEqual(set(archived) - {"panorama/amk-j52.html"}, set(current) - {"panorama/amk-v1.html"})
+        for path, payload in archived.items():
+            if not path.endswith((".vjs_c", "popup_settings.vxml_c", ".html")):
+                self.assertTrue(payload == current[path], f"Changed J52 resource {path}")
+        self.assertEqual(archived["panorama/amk-j52.html"], (build.SOURCE / "amk-j52.html").read_bytes())
+        for name, source in (("extra_jump", build.script_source), ("amk_discovery", build.discovery_hud)):
+            packaged = script_data(archived[f"panorama/scripts/{name}.vjs_c"])
+            self.assertTrue(packaged == source(live=52), f"Archived J52 {name} changed")
+            self.assertEqual([line.strip() for line in packaged.splitlines() if b"CitadelConCommand" in line],
+                             [line.strip() for line in self.files[name + ".js"].splitlines() if b"CitadelConCommand" in line])
+
         def commands(js):
             return [line.strip() for line in js.splitlines() if b"CitadelConCommand" in line]
 
-        editor = self.files["extra_jump.js"]
-        hud = self.files["amk_discovery.js"]
+        editor = build.script_source(live=52)
+        hud = build.discovery_hud(live=52)
         self.assertEqual(editor.count(b"jumpSlotProbe(panel);"), 1)
         self.assertIn(b'Four-field editor attached to Jump / mantle.");\n        try { jumpSlotProbe(panel); }', editor)
         self.assertIn(b"s2r://panorama/amk-j52.html", editor)
@@ -225,7 +263,7 @@ class BuildTests(unittest.TestCase):
         probe = (build.SOURCE / "slot_probe.js").read_bytes()
         allowed = b'"https://ghempy53.github.io/deadlock-add-more-keybinds-mod/amk-j52.html"'
         self.assertEqual(probe.count(allowed), 1)
-        for payload in (probe.replace(allowed, b""), self.files["amk-j52.html"]):
+        for payload in (probe.replace(allowed, b""), archived["panorama/amk-j52.html"]):
             for token in (b"CitadelConCommand", b"DispatchEvent", b"amk_jump_keys", b"+in_mantle",
                           b"http://", b"https://", b"javascript:", b"fetch(", b"XMLHttpRequest"):
                 self.assertNotIn(token, payload)
@@ -239,7 +277,7 @@ class BuildTests(unittest.TestCase):
 
     def test_archived_persistence_trace_is_read_only(self):
         archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-persistence.vpk").read_bytes())
-        current = unpack(build.DEST.read_bytes())
+        current = unpack((build.ARCHIVE / "add-more-keybinds-jump-slot-memory.vpk").read_bytes())
         self.assertEqual(set(archived), set(current) - {"panorama/amk-j52.html"})
         for path, data in archived.items():
             if not path.endswith(".vjs_c"):
@@ -283,7 +321,7 @@ class BuildTests(unittest.TestCase):
 
     def test_guarded_archive_and_unchanged_ui(self):
         previous = unpack((build.ARCHIVE / "add-more-keybinds-jump-guarded.vpk").read_bytes())
-        current = unpack(build.DEST.read_bytes())
+        current = unpack((build.ARCHIVE / "add-more-keybinds-jump-slot-memory.vpk").read_bytes())
         self.assertEqual(set(previous), set(current) - {"panorama/amk-j52.html"})
         for name, source in (("extra_jump", build.script_source), ("amk_discovery", build.discovery_hud)):
             packaged = script_data(previous[f"panorama/scripts/{name}.vjs_c"])

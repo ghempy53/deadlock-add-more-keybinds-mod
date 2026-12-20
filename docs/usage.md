@@ -1,8 +1,8 @@
 # Jump with four keys
 
-**Testing J52?** Follow the [slot memory check](slot-memory.md) and leave your bindings alone. The first time Settings appears, the test uses two sample numbers. It does not restore key labels yet.
+**Testing J53?** Start with the [read-only Windows check](confirmed-slots.md#first-windows-check). No editing is needed. Earlier assignments have no stored slot order and will not be imported. Do not reassign them to make the labels appear.
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. The editor remembers keys you confirm during the current session. **A blank field can still have a working console binding.** In the [Windows test](history.md#j51-on-windows), all six Jump keys worked after relaunch, even though the row showed only Space and J. Leave working keys as they are.
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J53 also tries to remember newly confirmed extra labels on this device if the local browser and account are available. **A blank field can still have a working console binding.** In the [Windows test](history.md#j51-on-windows), all six Jump keys worked after relaunch, even though the row showed only Space and J. Leave working keys as they are.
 
 | Keys shown | What to expect |
 | --- | --- |
@@ -15,6 +15,10 @@ Across **Settings → Keybinds**, assigned keys are gray at rest. Only the key u
 
 Only Jump has four slots. Its row hides Reset while it shows fewer than four keys. Click an original key to access Deadlock’s Reset inside Bind Hotkey.
 
+## Remembered keys
+
+Both dialogs use the same remembered order. No binding commands run on restore. After restarting, clearing, replacing or resetting a remembered slot can remove its label while leaving the old key active. The editor needs independent evidence of ownership to unbind it safely. A key saved in the current session uses the existing guarded removal path.
+
 ## Detected keys in the test build
 
 The [J48 Windows test](history.md#windows-test-after-pr-48) showed no detected keys. In simulations, detected assignments appeared in the same gray keycaps. If only **Bind Hotkey** can read them, they can first appear on the row after you click **Cancel**. Reopen the editor to see them. This keeps the fields stable while you edit.
@@ -24,7 +28,7 @@ Detected keys are a preview. You can select a field, try edits and cancel. Confi
 ## Set extra keys
 
 1. Click **+** and wait for the green outline in **Bind Hotkey**.
-2. Press a free key. Its label should appear in the selected field.
+2. Press a key you have independently verified is unused. Its label should appear in the selected field.
 3. Choose **Confirm** to apply the change or **Cancel** to discard it.
 
 The **+** opens a four-field editor that accepts letters, digits, Space and Backspace. You can select all four fields here. Changes to the first two are previews and block Confirm until those keys match the originals. To save a change to slot 1 or 2, open Jump through an original key. Empty extra fields stay blank when you move between them.

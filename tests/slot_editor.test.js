@@ -6,7 +6,7 @@ const {execFileSync} = require("node:child_process");
 const {ui} = require("./panorama.js");
 
 const editor = execFileSync("python3", ["-B", "-c",
-    "import build,sys;sys.stdout.buffer.write(build.script_source(live=True))"
+    "import build,sys;sys.stdout.buffer.write(build.script_source(live=52))"
 ], {cwd: __dirname + "/../tools", encoding: "utf8"});
 
 function session(getItem, Input) {
