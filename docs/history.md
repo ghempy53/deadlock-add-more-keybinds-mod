@@ -1,6 +1,6 @@
 # Four keys for Jump
 
-[Latest Windows result](#j54-on-windows) · [Current scope and open questions](README.md)
+[Latest Windows result](#j55-on-windows) · [Current scope and open questions](README.md)
 
 Earlier “next check” notes describe the investigation at that point. The results below cover one setup. Screenshots document what the player saw and may include other mods.
 
@@ -415,7 +415,21 @@ After [PR #58](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/5
 
 The [pinned glyph style](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/citadel_ui_keyboard_glyph.css#L443-L456) paints custom keys green inside the glyph layout. This is a likely explanation for the idle color despite the [Jump rule](../src/extra_jump.css#L125-L148). J55 sets the background on the main keyboard face in the native Jump dialog, preserves the original flags and releases the color for conflicts and borrowed recorders. The existing popup watcher follows focus and glyph replacements. The save path and storage page are unchanged.
 
-[Simulations](../tests/native_tint.test.js) cover the keycap overrides and immediate duplicate feedback. [Storage tests](../tests/slot_memory.test.js) cover compatibility in both directions and cancelling a reordered pair after restart. The [Windows check](usage.md#j55-windows-check) will establish how the game renders the inactive J.
+[Simulations](../tests/native_tint.test.js) cover the keycap overrides and immediate duplicate feedback. [Storage tests](../tests/slot_memory.test.js) cover compatibility in both directions and cancelling a reordered pair after restart. The [Windows result](#j55-on-windows) exposed a gap in this model.
+
+## J55 on Windows
+
+After [PR #59](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/59), the player reported installing J55 and launching Deadlock. The single root VPK at `5d711233` and the download from main matched the reviewed 529,906-byte package. The installed bytes were not independently checked. The J55 watcher started, the four-field editor attached and F7 reported `https=FOUND account=READY` on build 10973, revision 11359858, server 6916. The supplied log showed no Jump script exception, new assignment or label save.
+
+**The color check failed.** The screenshot showed Space, J, Y and H in order in both places. The row showed gray J. In the native dialog Space alone had the outline and cursor, but J was bright green. The player reported that J remained green when switching slots. The log confirms the storage read and cannot tell which panel painted J.
+
+## J56 on Mac
+
+The J55 simulation assumed a direct child named `KeyboardKey`. In a [regression test](../tests/native_idle.test.js), adding a wrapper leaves J readable but defeats the direct lookup. The live hierarchy and possible repainting remain unknown.
+
+For letters, digits, Space and Backspace, J56 displays the existing noninteractive `AMKPrimary` or `AMKSecondary` panel in an idle native Jump field. The [scoped style](../src/idle_keys.css) makes only the native glyph transparent while the copy is visible. The original field handles clicks. Focus, conflicts, icons, mouse inputs and chords retain native rendering. Borrowing a recorder releases the idle display before the extra editor updates its own copies. No layouts, assignment commands or stored records changed.
+
+The [restart simulation](../tests/slot_memory.test.js) opens a J54 record through Space in J56, verifies the four labels and cancels without another save. After a brief delay the native popup logs one pair of display states. For the [Windows check](usage.md#j56-windows-check), `[Jump] J56 popup=active,copy` means the first field has focus and the second requested its copy. It contains no key names and cannot confirm the rendered color.
 
 ## What remains open
 

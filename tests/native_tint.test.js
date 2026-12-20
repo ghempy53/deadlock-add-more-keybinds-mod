@@ -1,3 +1,4 @@
+// Archived J55 painted the engine-owned face. See native_idle.test.js for J56.
 // Model the nested keyboard label that the native popup instantiates. The
 // game paints custom bindings green inside that layout. These checks cover
 // direct panel overrides, not the final color composited by Panorama.
@@ -7,7 +8,7 @@ const {execFileSync} = require("node:child_process");
 const {ui, Panel} = require("./panorama");
 
 const script = execFileSync("python3", ["-B", "-c",
-    "import build,sys;sys.stdout.buffer.write(build.script_source(live=True))"
+    "import build,sys;sys.stdout.buffer.write(build.script_source(live=55))"
 ], {cwd: __dirname + "/../tools", encoding: "utf8"});
 const gray = "#ACA395", green = "#5FE69E";
 const glyph = (d, name) => d.find(name + "DisplayGlyph");

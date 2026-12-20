@@ -722,7 +722,11 @@
                 cap.SetHasClass("AMKConflictKey", conflict);
 // @tint
                 // Let the stock red state take effect in this same draw.
+// @idle
+                if (recorder && !recording) showIdleKey(recorder, pair[n]);
+// @direct
                 if (recorder && !recording) tintNativeKey(recorder);
+// @endidle
 // @endtint
             });
 
@@ -951,6 +955,51 @@
         }
 
 // @tint
+// @idle
+        // Reuse the non-interactive siblings already present for borrowed
+        // recorders. The live glyph remains the source of every draft value.
+        function clearNativeTint(r) {
+            if (!r.idleKey) return;
+            if (r.field.IsValid()) r.field.RemoveClass("AMKIdleKey");
+            r.idleKey = "";
+        }
+
+        // Game snippets can coexist while the displayed key changes.
+        function visiblePart(glyph, part) {
+            while (part && part !== glyph) {
+                if (part.visible === false || part.BHasClass("Hide")) return false;
+                part = part.GetParent();
+            }
+            return part === glyph;
+        }
+
+        function showIdleKey(r, key) {
+            var copy = r.glyph === primary ? copies[0] : copies[1];
+            if (!copy || !/^(?:[a-z0-9]|space|backspace)$/.test(key) ||
+                    active(r) || invalid(r) || occupied(r) || r.glyph.BHasClass("Hide") ||
+                    r.glyph.BHasClass("AMKConflictKey") || r.glyph.BHasClass("AlreadyBound") ||
+                    r.glyph.BHasClass("BindKeyLeftUnbound") || r.glyph.BHasClass("BindKeyKeepsOtherBind")) {
+                return clearNativeTint(r);
+            }
+            var main = r.glyph.FindChildTraverse("MainGlyph") || r.glyph;
+            if (main.BHasClass("AlreadyBound") ||
+                    !visiblePart(r.glyph, main.FindChildTraverse("KeyboardLetter")) ||
+                    visiblePart(r.glyph, main.FindChildTraverse("KeyboardButtonImage"))) return clearNativeTint(r);
+            if (r.idleKey === key) return;
+            copy.hittestchildren = false;
+            copy.AddClass("light");
+            setGlyph(copy, key);
+            r.idleKey = key;
+            r.field.AddClass("AMKIdleKey");
+        }
+
+        // One developer observation after the popup settles. No key names.
+        var faceSamples = 0;
+        function describeFace(r) {
+            if (r.field.BHasClass("AMKIdleKey")) return "copy";
+            return active(r) ? "active" : "native";
+        }
+// @direct
         // The native glyph loads its own customBinding color. Only override
         // the main letter face. Leave the cursor, border and conflicts to
         // the existing controls.
@@ -975,6 +1024,7 @@
             r.tinted = face;
             r.tintColor = color;
         }
+// @endidle
 
 // @endtint
         function invalid(r) {
@@ -1047,7 +1097,13 @@
 // @tint
                 // Switching directly between native fields leaves some(active)
                 // true. A new snippet can also carry the same text.
+// @idle
+                showIdleKey(recorders[0], state[0]);
+                showIdleKey(recorders[1], state[1]);
+                if (++faceSamples === 7) $.Msg("[Jump] J48 popup=" + recorders.map(describeFace).join(","));
+// @direct
                 recorders.forEach(tintNativeKey);
+// @endidle
 // @endtint
                 last = state;
                 $.Schedule(1 / 30, sample);

@@ -1,16 +1,16 @@
 {
   "assembly": {
     "amk-v1.html": "2d509dc024453ee5c33e0e82680756e5a3c9e720efb464e6d807b5f0b5f2dfda",
-    "amk_discovery.js": "6e9dfbf34ad87334ccdc10b9be67bf77b5e02be055eb82c26d95373b1848b23b",
+    "amk_discovery.js": "71d0b5de4edef20cc8866b4b73ee44b8c0302acf7b382b56b3e95ea064391040",
     "amk_j44_control.vcfg": "fc8c949572e3d612b7c0c3ebdf076e8ccff86afe75fc0c88dc2527961a3d91c6",
     "citadel_popup_keybind.xml": "a52c4424bf04cfd187ebc0004c948064e9c474e0208994a8f2e70d3382bf0c67",
-    "extra_jump.css": "0a27fcd060512a5241bb2a2c9d13b78e5e85a482cec994baa8d4bf0ea1135183",
-    "extra_jump.js": "d5270512d20de646f3879b9c5ad7f0203f5499ba6cb39301a0b4b4e9aab8bcbc",
+    "extra_jump.css": "45e45e3f67d327172056a1790b2a52a7ee456ac9d6fd9e9995444ac969be7a8d",
+    "extra_jump.js": "b5d14a4d2597a266517a6673166d4a71b998aaddf98c896d068f5f834a6ee4c2",
     "hud_hideout.xml": "9e1517c12fc4851c6b6d47f0f9a7d3b96c395a94cf31249fb4682290ec53024b",
     "popup_settings.xml": "87f00aac648a2e4137129d898fa6b81f4ebdde43821922f5194aa7ca606e01d1"
   },
   "packages": {
-    "add-more-keybinds-jump-tint.vpk": "d5779d2f7fd465ceadf59200ecae36045602948354728739f966b24080704651",
+    "add-more-keybinds-jump-idle.vpk": "436e45f53999c3cea72b07e77fab5efc8ced7f098b4c99db346dae4a5b37fd8b",
     "archive/add-more-keybinds-jump-check.vpk": "7ce20deaf6e801a8678b9cf5f751f7ded1f676803e635c40ec8d3c29d68fd5a1",
     "archive/add-more-keybinds-jump-controls.vpk": "463e82d1c320913750cd80bbe6b61848b5e341ac374a3b94fe78e66019cc3e8d",
     "archive/add-more-keybinds-jump-discovery.vpk": "3ec96adfb89f874a1409cdb6dffc5ff7b583cc4c0e683c152cfde9a8f107759e",
@@ -27,6 +27,7 @@
     "archive/add-more-keybinds-jump-persistence.vpk": "5a492e34801d2a31354b53a97e60ba63f904552d95493479c1cd161b5ccb57ad",
     "archive/add-more-keybinds-jump-profile.vpk": "4f5e5cfd56f4bc00448029182219312b34225be30bebd2692241e5d4c3f02ab3",
     "archive/add-more-keybinds-jump-slot-memory.vpk": "069d9fa19cb96baee1f6d8372f8e3a0bae4991b34ddd80499345331c0f3a401d",
+    "archive/add-more-keybinds-jump-tint.vpk": "d5779d2f7fd465ceadf59200ecae36045602948354728739f966b24080704651",
     "archive/add-more-keybinds-jump-tokens.vpk": "a76ab2647aaa1a0b6521b6ae5da2a90d4345263ad3c50b64a6f7de3478299666",
     "archive/add-more-keybinds-jump.vpk": "091ca1dad05586c0c866d3b89966bb4d6802a69f33bdbc9b487c74a0a8be32d9"
   }
