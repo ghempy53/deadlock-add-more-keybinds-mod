@@ -27,14 +27,11 @@ def assembly():
         (stage / build.DISCOVERY_SCRIPT).parent.mkdir(parents=True)
         (stage / build.POPUPS).mkdir(parents=True)
         build.add_hideout_check(stage, None, build.DISCOVERY_SCRIPT, protected=True, live=True)
-        build.add_map_check(stage)
         return {
             "popup_settings.xml": build.patch("popup_settings").encode(),
             "citadel_popup_keybind.xml": build.patch("citadel_popup_keybind").encode(),
             "hud_hideout.xml": (stage / (build.HIDEOUT + ".xml")).read_bytes(),
             "amk_discovery.js": (stage / (build.DISCOVERY_SCRIPT + ".js")).read_bytes(),
-            "popup_keybind_map.xml": (stage / (build.MAP_POPUP + ".xml")).read_bytes(),
-            "amk_live_map.js": (stage / (build.MAP_SCRIPT + ".js")).read_bytes(),
             "extra_jump.js": build.script_source(protected=True, live=True),
             "extra_jump.css": (build.SOURCE / "extra_jump.css").read_bytes(),
             "amk_j44_control.vcfg": build.PROFILE_MARKER,
@@ -138,10 +135,10 @@ class BuildTests(unittest.TestCase):
         for count in (0, 1, 3):
             with self.subTest(count=count), self.assertRaises(ValueError):
                 build.replace_count("marker" * count, "marker", "new", 2)
-        for name in ("amk_discovery.js", "extra_jump.js", "amk_live_map.js"):
+        for name in ("amk_discovery.js", "extra_jump.js"):
             script = self.files[name]
-            self.assertIn(b"[Jump] J50 ", script, name)
-            for token in (b"J46 ", b"amk46_", b"J48 ", b"amk48_", b"J49 ", b"amk49_", b"// @"):
+            self.assertIn(b"[Jump] J51 ", script, name)
+            for token in (b"J46 ", b"amk46_", b"J48 ", b"amk48_", b"J49 ", b"amk49_", b"J50 ", b"amk50_", b"// @"):
                 self.assertNotIn(token, script, name)
 
     def test_resource_in_existing_directory(self):
@@ -168,8 +165,14 @@ class BuildTests(unittest.TestCase):
         root.remove(root.find("scripts"))
         self.assertEqual(build.structure(root), build.structure(ET.fromstring(build.hideout_source())))
 
-    def test_map_only_adds_the_observer(self):
-        xml = self.files["popup_keybind_map.xml"]
+    def test_archived_map_only_adds_the_observer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            stage = Path(directory)
+            (stage / build.MAP_POPUP).parent.mkdir(parents=True)
+            (stage / build.MAP_SCRIPT).parent.mkdir(parents=True)
+            build.add_map_check(stage, live=50)
+            xml = (stage / (build.MAP_POPUP + ".xml")).read_bytes()
+            observer = (stage / (build.MAP_SCRIPT + ".js")).read_bytes()
         build.verify_map_layout(xml)
         root = ET.fromstring(xml)
         self.assertEqual([n.get("src") for n in root.findall(".//scripts/include")],
@@ -180,7 +183,6 @@ class BuildTests(unittest.TestCase):
         for change in (b"amk_live_map", b"UIPopupButtonClicked", b"KeyboardShapeControls"):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 build.verify_map_layout(xml.replace(change, b"wrong"))
-        observer = self.files["amk_live_map.js"]
         self.assertEqual(observer, (build.SOURCE / "live_map.js").read_bytes())
         for forbidden in (b"DispatchEvent", b"CitadelConCommand", b"SetPanelEvent", b"CreatePanel",
                           b"SetAttribute", b"SetHasClass", b"AddClass", b"RemoveClass", b"SetFocus"):
@@ -196,19 +198,34 @@ class BuildTests(unittest.TestCase):
             "panorama/styles/extra_jump.vcss_c",
             "panorama/scripts/extra_jump.vjs_c",
             "panorama/scripts/amk_discovery.vjs_c",
-            "panorama/layout/popups/popup_keybind_map.vxml_c",
-            "panorama/scripts/amk_live_map.vjs_c",
             "cfg/amk_j44_control.vcfg",
         })
         self.assertEqual(resources["cfg/amk_j44_control.vcfg"], self.files["amk_j44_control.vcfg"])
-        for name in ("extra_jump", "amk_discovery", "amk_live_map"):
+        for name in ("extra_jump", "amk_discovery"):
             packaged = script_data(resources[f"panorama/scripts/{name}.vjs_c"])
             subprocess.run(["node", "--check"], input=packaged, check=True)
             self.assertTrue(packaged == self.files[name + ".js"], f"Rebuild stale {name}.vjs_c")
 
+    def test_persistence_trace_is_read_only(self):
+        for name in ("extra_jump.js", "amk_discovery.js"):
+            script = self.files[name]
+            for forbidden in (b"host_writeconfig", b"writekeybindings", b"mapAtSample", b"KeybindMapView"):
+                self.assertNotIn(forbidden, script, name)
+            commands = [line.strip() for line in script.splitlines() if b"CitadelConCommand" in line]
+            self.assertEqual(commands[:3], [
+                b'$.DispatchEvent("CitadelConCommand", tag + "_BEGIN");',
+                b'$.DispatchEvent("CitadelConCommand", "key_findbinding +in_mantle");',
+                b'$.DispatchEvent("CitadelConCommand", tag + "_END");',
+            ])
+            original = build.script_source(live=50) if name == "extra_jump.js" else build.discovery_hud(live=50)
+            self.assertEqual(commands[3:], [line.strip() for line in original.splitlines()
+                                            if b"CitadelConCommand" in line])
+        with self.assertRaises(ValueError):
+            build.map_script(True)
+
     def test_archived_map_and_unchanged_editor(self):
         previous = unpack((build.ARCHIVE / "add-more-keybinds-jump-map.vpk").read_bytes())
-        current = unpack(build.DEST.read_bytes())
+        current = unpack((build.ARCHIVE / "add-more-keybinds-jump-map-controls.vpk").read_bytes())
         self.assertEqual(set(previous), set(current))
         for path, payload in previous.items():
             if not path.endswith(".vjs_c"):
@@ -218,7 +235,9 @@ class BuildTests(unittest.TestCase):
             self.assertIn(b"[Jump] J49 ", packaged)
             self.assertTrue(packaged == source(live=49), f"Archived J49 {name} assembly changed")
             updated = packaged.replace(b"J49 ", b"J50 ").replace(b"amk49_", b"amk50_")
-            self.assertTrue(updated == self.files[name + ".js"], f"Unexpected changes to {name}")
+            archived = script_data(current[f"panorama/scripts/{name}.vjs_c"])
+            self.assertTrue(updated == archived == source(live=50), f"Archived J50 {name} changed")
+        self.assertTrue(script_data(current["panorama/scripts/amk_live_map.vjs_c"]) == build.map_script(50))
         observer = script_data(previous["panorama/scripts/amk_live_map.vjs_c"])
         self.assertTrue(observer == build.map_script(49), "Archived J49 observer changed")
         with self.assertRaises(ValueError):
@@ -227,9 +246,7 @@ class BuildTests(unittest.TestCase):
     def test_guarded_archive_and_unchanged_ui(self):
         previous = unpack((build.ARCHIVE / "add-more-keybinds-jump-guarded.vpk").read_bytes())
         current = unpack(build.DEST.read_bytes())
-        self.assertEqual(set(previous), set(current) - {
-            "panorama/layout/popups/popup_keybind_map.vxml_c", "panorama/scripts/amk_live_map.vjs_c",
-        })
+        self.assertEqual(set(previous), set(current))
         for name, source in (("extra_jump", build.script_source), ("amk_discovery", build.discovery_hud)):
             packaged = script_data(previous[f"panorama/scripts/{name}.vjs_c"])
             self.assertIn(b"[Jump] J48 ", packaged)

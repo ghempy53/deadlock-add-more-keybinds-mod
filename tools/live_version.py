@@ -1,4 +1,4 @@
-"""Assemble the map experiments without changing the archived J48 inputs."""
+"""Assemble the guarded editor experiments without changing archived inputs."""
 from pathlib import Path
 from textwrap import indent
 
@@ -18,11 +18,16 @@ def live_version(script, version):
     old = (SOURCE / "native_surfaces.js").read_text()
     new = (SOURCE / "live_targets.js").read_text()
     change(indent(old, "    "), indent(new, "    "))
+    # Map panels stay out of the owner checks. J51 omits the map entirely.
+    status = ('if (row) log("mapAtSample=" + (!manager ? "manager-missing" :\n'
+              '            child(manager, "KeybindMapView") ? "present" :\n'
+              '            child(manager, "PreviewKeybindMap") ? "share-only" : "missing"));')
     change('var map = add("map", child(manager, "KeybindMapView"));\n'
            '        add("mapKeys", child(map, "KeybindMapKeyboard"));',
-           'if (row) log("mapAtSample=" + (!manager ? "manager-missing" :\n'
-           '            child(manager, "KeybindMapView") ? "present" :\n'
-           '            child(manager, "PreviewKeybindMap") ? "share-only" : "missing"));')
+           status if version in (49, 50) else "")
+    if version == 51:
+        trace = (SOURCE / "persistence.js").read_text(encoding="utf-8")
+        change('    "use strict";', '    "use strict";\n' + indent(trace, "    "))
     if "[Jump] J48 hud " in script:
         change('function log(line) { $.Msg("[Jump] J48 hud " + line); }',
                'function log(line) { if (line === "loaded") $.Msg("[Jump] J49 hud loaded"); }')
@@ -30,13 +35,15 @@ def live_version(script, version):
     else:
         change('function log(s) { $.Msg("[Jump] J48 popup " + s); }',
                'function log(s) { if (/^failure=/.test(s)) $.Msg("[Jump] J49 popup " + s); }')
+        map_log = ('var lastMapStatus;\n'
+                   '    function uiLog(line) {\n'
+                   '        if (/^mapAtSample=/.test(line) && lastMapStatus !== line) lastMapStatus = line;\n'
+                   '        else if')
+        log = map_log if version in (49, 50) else 'function uiLog(line) {\n        if'
         change('function uiLog(line) { $.Msg("[Jump] J48 ui " + line); }',
-               'var lastMapStatus;\n'
-               '    function uiLog(line) {\n'
-               '        if (/^mapAtSample=/.test(line) && lastMapStatus !== line) lastMapStatus = line;\n'
-               '        else if (!/^(watch=ready|save=|failure=|owners=partial)/.test(line)) return;\n'
+               log + ' (!/^(watch=ready|save=|failure=|owners=partial)/.test(line)) return;\n'
                '        $.Msg("[Jump] J49 ui " + line);\n'
                '    }')
-    # Only the experiment tag and private attribute namespace change outside the map.
+    # Keep panel attributes scoped to the selected experiment.
     return (script.replace("J48 ", f"J{version} ").replace("J49 ", f"J{version} ")
             .replace("amk48_", f"amk{version}_"))

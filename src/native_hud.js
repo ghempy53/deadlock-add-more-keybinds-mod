@@ -32,6 +32,28 @@
                     .concat(jumpContext(panel, top, null, trace));
             }, pair, valid, done);
         }
+// @persistence
+        // The editor may be destroyed on exit. The existing bounded Hideout
+        // watch can still observe Settings closing. Coalesce repeated saves.
+        var settings, batch, canCheckClose = true;
+        function checkClose() {
+            var latest = top.GetAttributeString("amk51_batch", "");
+            if (latest !== batch) {
+                batch = latest;
+                // A missed traversal or a fast exit cannot prove closure.
+                // Observe the exact, still-visible popup before tracking it.
+                var matches = top.FindChildrenWithClassTraverse("SettingsPopupVisible").filter(function (p) {
+                    return p.IsValid() && p.visible && !p.BHasClass("Hidden") &&
+                        p.GetAttributeString("amk51_batch", "") === batch;
+                });
+                settings = matches.length === 1 ? matches[0] : null;
+                if (!settings) $.Msg("[Jump] J51 incomplete=CLOSED");
+            }
+            if (!settings || (settings.IsValid() && settings.BHasClass("SettingsPopupVisible"))) return;
+            settings = null;
+            jumpCheckpoint("CLOSED");
+        }
+// @endpersistence
         function watch() {
             if (!active() || !remaining--) {
                 stopped = true;
@@ -47,6 +69,15 @@
                 }
                 return log("stop=" + (remaining < 0 ? "expired" : "inactive"));
             }
+// @persistence
+            if (canCheckClose) {
+                try { checkClose(); }
+                catch (_) {
+                    canCheckClose = false;
+                    $.Msg("[Jump] J51 incomplete=CLOSED");
+                }
+            }
+// @endpersistence
             var raw = top.GetAttributeString("amk46_request", "");
             if (raw !== last && /^[1-9][0-9]{0,8}:[a-z0-9]{1,10}\|[a-z0-9]{1,10}$/.test(raw)) {
                 last = raw;
@@ -72,6 +103,11 @@
             }
             $.Schedule(0.25, watch);
         }
+// @persistence
+        try { batch = top.GetAttributeString("amk51_batch", ""); }
+        catch (_) { canCheckClose = false; }
+        jumpCheckpoint("HIDEOUT");
+// @endpersistence
         top.SetAttributeString("amk46_live", "1");
         log("start depth=" + depth + " own=" + (top.GetAttributeString("amk46_live", "") === "1"));
         watch();

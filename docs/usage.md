@@ -1,6 +1,6 @@
 # Jump with four keys
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. The editor remembers keys you confirm during the current session. **A blank field can still have a working console binding.** In [Windows testing](history.md#windows-test-after-pr-13), both extra keys worked after restarting and neither appeared in Settings. Keys that were already bound before a test cannot prove that a new assignment was saved.
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. The editor remembers keys you confirm during the current session. **A blank field can still have a working console binding.** In [Windows testing](history.md#windows-test-after-pr-13), both extra keys worked after restarting and neither appeared in Settings. In a [later test](history.md#j50-windows-save-in-the-hideout), the player reported losing two newly assigned keys after restarting. Check gameplay before changing a blank field.
 
 | Keys shown | What to expect |
 | --- | --- |
@@ -57,4 +57,4 @@ If you already have two original keys, open Jump through the second one. Without
 
 Replace the previous VPK and launch Deadlock with only one copy of the mod enabled. Check that the main menu loads before opening Settings. After a restart, [previously assigned keys](history.md) may still work even when slots 3 and 4 look empty. You can check them without changing any bindings.
 
-For a save test, use a free key in a private match. Confirm one extra key, verify Jump on each assigned key, then reopen Settings and check the labels. Removing just the new key should leave the other bindings intact.
+If a binding seems to have disappeared, leave the keys untouched and follow the [read-only check](persistence-files.md). For the J51 experiment use the [Windows check](binding-research.md#one-windows-check).

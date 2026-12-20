@@ -6,7 +6,7 @@ const {execFileSync} = require("node:child_process");
 const {ui, hideout, Panel, glyph} = require("./panorama.js");
 const [editor, hud] = JSON.parse(execFileSync("python3", ["-B", "-c", [
     "import build,json",
-    "print(json.dumps([f(protected=True, live=True).decode() for f in (build.script_source, build.discovery_hud)]))"
+    "print(json.dumps([f(protected=True, live=50).decode() for f in (build.script_source, build.discovery_hud)]))"
 ].join("\n")], {cwd: __dirname + "/../tools", encoding: "utf8"}));
 
 function reader(keys = {}) {

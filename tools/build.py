@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src"
 BUILD = ROOT / "build"
-DEST = ROOT / "add-more-keybinds-jump-map-controls.vpk"
+DEST = ROOT / "add-more-keybinds-jump-persistence.vpk"
 ARCHIVE = ROOT / "archive"
 DISCOVERY_SCRIPT = "panorama/scripts/amk_discovery"
 REV = "f01138fa6ce761352d3e3cc76661d6b9731602ad"
@@ -165,19 +165,19 @@ def replace_count(text, old, new, count):
     return text.replace(old, new)
 
 
-def select_variant(text, protected):
+def select_variant(text, protected, marker="guarded"):
     """Keep explicit guarded blocks or their original lines, never both."""
     result = []
     mode = None
     for line in text.splitlines(keepends=True):
         tag = line.strip()
-        if tag == "// @guarded" and mode is None:
+        if tag == "// @" + marker and mode is None:
             mode = True
         elif tag == "// @original" and mode is True:
             mode = False
-        elif tag == "// @endguarded" and mode is not None:
+        elif tag == "// @end" + marker and mode is not None:
             mode = None
-        elif tag in ("// @guarded", "// @original", "// @endguarded"):
+        elif tag in ("// @" + marker, "// @original", "// @end" + marker):
             raise ValueError(f"Unexpected variant marker {tag}")
         elif mode is None or mode == protected:
             result.append(line)
@@ -191,8 +191,10 @@ def shared(name, protected=False):
     return select_variant(module, protected).rstrip("\n") + "\n\n"
 
 
-def module_source(filename, protected=False):
+def module_source(filename, protected=False, *, persistence=False):
     text = select_variant((SOURCE / filename).read_text(encoding="utf-8"), protected)
+    if "// @persistence" in text or "// @endpersistence" in text:
+        text = select_variant(text, persistence, "persistence")
     for name in re.findall(r"^// @shared ([a-z_]+)$", text, re.MULTILINE):
         text = replace_once(text, f"// @shared {name}\n", shared(name, protected))
     if "// @shared" in text:
@@ -246,7 +248,8 @@ def discovery_reader(native=False, *, protected=False):
 def discovery_hud(native=False, *, protected=False, live=False):
     protected = protected or bool(live)
     native = native or protected
-    hud = module_source("native_hud.js" if native else "discovery_hud.js", protected)
+    hud = module_source("native_hud.js" if native else "discovery_hud.js", protected,
+                        persistence=live is True)
     modules = discovery_reader(native, protected=protected)
     if not native:
         modules += (SOURCE / "discovery_scan.js").read_text(encoding="utf-8")
@@ -254,13 +257,13 @@ def discovery_hud(native=False, *, protected=False, live=False):
     return (current_version(script, live=live) if protected else script).encode()
 
 
-def map_revision(live):
+def live_revision(live):
     """Keep live=True for the current experiment and pin archived checks by number."""
     if live is True:
-        return 50
-    if live == 49:
-        return 49
-    raise ValueError(f"Unsupported map revision {live!r}")
+        return 51
+    if live in (49, 50):
+        return live
+    raise ValueError(f"Unsupported live revision {live!r}")
 
 
 def current_version(script, *, live=False):
@@ -272,7 +275,7 @@ def current_version(script, *, live=False):
             from .live_version import live_version
         else:
             from live_version import live_version
-        return live_version(text, map_revision(live))
+        return live_version(text, live_revision(live))
     return text
 
 
@@ -311,7 +314,8 @@ def script_source(binding_check=False, *, replay_32=False, discovery=False, nati
     protected = protected or bool(live)
     code = module_source("extra_jump.js", protected)
     if protected:
-        code = replace_once(code, "    // @save", module_source("guarded_save.js").rstrip())
+        save = module_source("guarded_save.js", persistence=live is True)
+        code = replace_once(code, "    // @save", save.rstrip())
         code = replace_once(code, "    // @guard", textwrap.indent(module_source("owner_guard.js").rstrip(), "    "))
         return current_version(discovery_editor(code, native=True, protected=True), live=live).encode()
     if discovery or native:
@@ -442,7 +446,9 @@ def map_source():
 
 
 def map_script(live):
-    version = map_revision(live)
+    version = live_revision(live)
+    if version not in (49, 50):
+        raise ValueError(f"No map observer for J{version}")
     folder = SOURCE / "j49" if version == 49 else SOURCE
     script = (folder / "live_map.js").read_bytes()
     if f"[Jump] J{version} map ".encode() not in script:
@@ -450,7 +456,7 @@ def map_script(live):
     return script
 
 
-def add_map_check(stage, *, live=True):
+def add_map_check(stage, *, live):
     # The view itself is also used by Settings Share. Only override the live popup.
     script = map_script(live)
     subprocess.run(["node", "--check"], input=script, check=True)
@@ -523,7 +529,7 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
         "panorama/scripts/extra_jump.vjs_c",
         "panorama/styles/extra_jump.vcss_c",
     ]
-    if live:
+    if live in (49, 50):
         files.extend(["panorama/layout/popups/popup_keybind_map.vxml_c", "panorama/scripts/amk_live_map.vjs_c"])
         verify_map_layout(decompile(MAP_POPUP + ".vxml_c"))
         if decompile(MAP_SCRIPT + ".vjs_c").rstrip(b"\n") != map_script(live).rstrip(b"\n"):
@@ -662,6 +668,7 @@ def main():
     variants.add_argument("--native-check", action="store_true", help="Rebuild the archived J46 native probe")
     variants.add_argument("--guarded-check", action="store_true", help="Rebuild the archived J48 guarded editor")
     variants.add_argument("--map-check", action="store_true", help="Rebuild the archived J49 Keybind Map observer")
+    variants.add_argument("--map-controls", action="store_true", help="Rebuild the archived J50 map controls")
     args = parser.parse_args()
     # Only the current test belongs at the root. Rebuilding an older variant
     # must never overwrite it or populate the root with competing downloads.
@@ -669,9 +676,9 @@ def main():
                 "control_check": "-controls", "engine_check": "-engine", "hud_check": "-hud",
                 "token_check": "-tokens", "lookup_check": "-lookup", "profile_check": "-profile",
                 "discovery_check": "-discovery", "native_check": "-native", "guarded_check": "-guarded",
-                "map_check": "-map"}
+                "map_check": "-map", "map_controls": "-map-controls"}
     suffix = next((suffixes[k] for k, enabled in vars(args).items() if enabled), None)
-    live = 49 if args.map_check else suffix is None
+    live = {"-map": 49, "-map-controls": 50}.get(suffix, suffix is None)
     protected = bool(live) or args.guarded_check
     native = protected or args.native_check
     discovery = native or args.discovery_check
@@ -696,7 +703,7 @@ def main():
             add_control_check(stage, layouts)
         if args.engine_check:
             add_engine_check(stage, layouts)
-        if live:
+        if live in (49, 50):
             add_map_check(stage, live=live)
         if discovery:
             add_hideout_check(stage, None, DISCOVERY_SCRIPT, native=native, protected=protected, live=live)
