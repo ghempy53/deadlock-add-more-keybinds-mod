@@ -16,7 +16,8 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src"
 BUILD = ROOT / "build"
-DEST = ROOT / "add-more-keybinds-jump-persistence.vpk"
+DEST = ROOT / "add-more-keybinds-jump-slot-memory.vpk"
+SLOT_PAGE = "panorama/amk-j52.html"
 ARCHIVE = ROOT / "archive"
 DISCOVERY_SCRIPT = "panorama/scripts/amk_discovery"
 REV = "f01138fa6ce761352d3e3cc76661d6b9731602ad"
@@ -249,7 +250,7 @@ def discovery_hud(native=False, *, protected=False, live=False):
     protected = protected or bool(live)
     native = native or protected
     hud = module_source("native_hud.js" if native else "discovery_hud.js", protected,
-                        persistence=live is True)
+                        persistence=live == 51)
     modules = discovery_reader(native, protected=protected)
     if not native:
         modules += (SOURCE / "discovery_scan.js").read_text(encoding="utf-8")
@@ -260,8 +261,8 @@ def discovery_hud(native=False, *, protected=False, live=False):
 def live_revision(live):
     """Keep live=True for the current experiment and pin archived checks by number."""
     if live is True:
-        return 51
-    if live in (49, 50):
+        return 52
+    if live in (49, 50, 51):
         return live
     raise ValueError(f"Unsupported live revision {live!r}")
 
@@ -314,7 +315,7 @@ def script_source(binding_check=False, *, replay_32=False, discovery=False, nati
     protected = protected or bool(live)
     code = module_source("extra_jump.js", protected)
     if protected:
-        save = module_source("guarded_save.js", persistence=live is True)
+        save = module_source("guarded_save.js", persistence=live == 51)
         code = replace_once(code, "    // @save", save.rstrip())
         code = replace_once(code, "    // @guard", textwrap.indent(module_source("owner_guard.js").rstrip(), "    "))
         return current_version(discovery_editor(code, native=True, protected=True), live=live).encode()
@@ -534,6 +535,12 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
         verify_map_layout(decompile(MAP_POPUP + ".vxml_c"))
         if decompile(MAP_SCRIPT + ".vjs_c").rstrip(b"\n") != map_script(live).rstrip(b"\n"):
             raise ValueError("Keybind Map script changed during compilation")
+    if live is True:
+        files.append(SLOT_PAGE)
+        with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+            run("vpk", "unpack", archive, tmp, SLOT_PAGE)
+            if (Path(tmp) / SLOT_PAGE).read_bytes() != (SOURCE / Path(SLOT_PAGE).name).read_bytes():
+                raise ValueError("Missing or incorrect slot memory test page")
     if file_check:
         files.extend([CONTROL, DASHBOARD + ".vxml_c", FILE_SCRIPT + ".vjs_c"])
         dashboard = ET.fromstring(decompile(DASHBOARD + ".vxml_c"))
@@ -669,6 +676,7 @@ def main():
     variants.add_argument("--guarded-check", action="store_true", help="Rebuild the archived J48 guarded editor")
     variants.add_argument("--map-check", action="store_true", help="Rebuild the archived J49 Keybind Map observer")
     variants.add_argument("--map-controls", action="store_true", help="Rebuild the archived J50 map controls")
+    variants.add_argument("--persistence-check", action="store_true", help="Rebuild the archived J51 save trace")
     args = parser.parse_args()
     # Only the current test belongs at the root. Rebuilding an older variant
     # must never overwrite it or populate the root with competing downloads.
@@ -676,9 +684,9 @@ def main():
                 "control_check": "-controls", "engine_check": "-engine", "hud_check": "-hud",
                 "token_check": "-tokens", "lookup_check": "-lookup", "profile_check": "-profile",
                 "discovery_check": "-discovery", "native_check": "-native", "guarded_check": "-guarded",
-                "map_check": "-map", "map_controls": "-map-controls"}
+                "map_check": "-map", "map_controls": "-map-controls", "persistence_check": "-persistence"}
     suffix = next((suffixes[k] for k, enabled in vars(args).items() if enabled), None)
-    live = {"-map": 49, "-map-controls": 50}.get(suffix, suffix is None)
+    live = {"-map": 49, "-map-controls": 50, "-persistence": 51}.get(suffix, suffix is None)
     protected = bool(live) or args.guarded_check
     native = protected or args.native_check
     discovery = native or args.discovery_check
@@ -726,6 +734,8 @@ def main():
             pack_resource(archive, PROFILE_CONTROL, PROFILE_MARKER)
         if args.token_check:
             pack_resource(archive, TOKEN_FILE, token_file())
+        if live is True:
+            pack_resource(archive, SLOT_PAGE, (SOURCE / Path(SLOT_PAGE).name).read_bytes())
         verify(archive, layouts, code, args.binding_check, file_check=args.file_check,
                control_check=args.control_check, engine_check=args.engine_check, hud_check=args.hud_check,
                token_check=args.token_check, lookup_check=args.lookup_check, profile_check=args.profile_check,

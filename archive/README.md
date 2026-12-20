@@ -19,7 +19,8 @@ J49 contains the [first map observer](../src/j49/live_map.js). Its full-keyboard
 | [Guarded Jump editor](add-more-keybinds-jump-guarded.vpk?raw=true) | [J48 Windows result](../docs/history.md#windows-test-after-pr-48) | `--guarded-check` |
 | [Live Keybind Map](add-more-keybinds-jump-map.vpk?raw=true) | [J49 Windows result](../docs/history.md#windows-test-after-pr-52) | `--map-check` |
 | [Keybind Map controls](add-more-keybinds-jump-map-controls.vpk?raw=true) | [J50 Windows result](../docs/history.md#windows-test-after-pr-53) | `--map-controls` |
+| [Jump save and restart trace](add-more-keybinds-jump-persistence.vpk?raw=true) | [J51 Windows result](../docs/history.md#j51-on-windows) | `--persistence-check` |
 
-Use `python3 tools/build.py --map-controls` for J50, `--map-check` for J49, `--guarded-check` for J48, `--standard` for the standard editor or another flag from the table. These commands write to this folder. The [default build](../docs/build.md) writes `add-more-keybinds-jump-persistence.vpk` to the repository root. The [package checks](../tests/build-digests.json) track each archive by its SHA-256 digest.
+Run `python3 tools/build.py --persistence-check` for J51, `--standard` for the standard editor or another flag from the table. These commands write to this folder. The [default build](../docs/build.md) writes `add-more-keybinds-jump-slot-memory.vpk` to the repository root for the [J52 storage test](../docs/slot-memory.md). The [package checks](../tests/build-digests.json) track each archive by its SHA-256 digest.
 
 The two [J32 XML snippets](j32/) are retained for research. No package uses them.

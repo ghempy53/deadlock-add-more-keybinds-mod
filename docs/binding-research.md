@@ -21,11 +21,9 @@ The [startup audit](../tools/audit_binding_sources.py) covered 63 files in the p
 
 ## One Windows check
 
-**Preserve the current evidence first.** If the game is still open after losing keys, follow the [read-only comparison](persistence-files.md) before another exit. Do not reassign those keys.
+The current [J52 test](slot-memory.md) checks only whether two synthetic values survive a restart. Leave the bindings alone.
 
-1. Once that evidence is safe, [install J51](download.md) from main after merge. Enter the Hideout and wait five seconds without opening Settings.
-2. Check F7 for `AMK51_HIDEOUT_BEGIN` through `AMK51_HIDEOUT_END`. Note only the player number and keys assigned to exactly `+in_mantle`. Omit unrelated commands. Close F7 and check Jump on the original key and each reported missing key.
-3. **Stop here.** Report the keys that jumped and the keys the engine listed. If the markers or a known positive control are missing, report that gap. Do not infer that any key is free.
+**J51 is complete.** On the [Windows run](history.md#j51-on-windows), the Hideout query reported the four console keys and all six Jump keys worked. The Settings row still omitted O and U. The archived trace below is useful only if gameplay persistence fails in the future.
 
 ### Interpreting later saves
 
