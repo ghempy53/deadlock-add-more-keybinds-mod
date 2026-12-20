@@ -1,7 +1,21 @@
+// @guarded
+function popupTargets(dialog, row) {
+    var targets = [{id: "popup", obj: dialog}, {id: "window", obj: root}, {id: "binder", obj: row}];
+    ["BindingsContainer", "PrimaryBindingContainer", "SecondaryBindingContainer",
+        "PrimaryBinding", "SecondaryBinding", "PrimaryDisplayGlyph", "SecondaryDisplayGlyph",
+        "PrimaryDupeDisplayGlyph", "SecondaryDupeDisplayGlyph", "ConfirmBinding"].forEach(function (id) {
+        targets.push({id: id, obj: dialog.FindChildTraverse(id)});
+    });
+    return targets;
+}
+// @endguarded
 // Probe live native controls only on the Jump path. The + editor is a
 // different object and must never stand in for a PopupKeybind sample.
 function inspectNativePopup(dialog, row, original) {
     function log(s) { $.Msg("[Jump] J46 popup " + s); }
+// @guarded
+    function targets() { return popupTargets(dialog, row); }
+// @original
     function targets() {
         var targets = [{id: "popup", obj: dialog}, {id: "window", obj: root}, {id: "binder", obj: row}];
         ["BindingsContainer", "PrimaryBindingContainer", "SecondaryBindingContainer",
@@ -11,6 +25,7 @@ function inspectNativePopup(dialog, row, original) {
         });
         return targets;
     }
+// @endguarded
     try {
         var session = row && row.GetAttributeString("amk46_visit", "");
         var edit = row && row.GetAttributeString("amk46_edit", "");
@@ -40,7 +55,12 @@ function inspectNativePopup(dialog, row, original) {
             if (!session && row && pristine()) session = row.GetAttributeString("amk46_visit", "");
             makeJumpReader(log).twice(targets, original, active, finish);
         }
+// @guarded
+        function finish(status, map) {
+            if (session && active()) rememberOwners(row, session, map);
+// @original
         function finish(status) {
+// @endguarded
             // No refresh of the current editor. A single reply may be read
             // back by the same Settings visit after the popup is dismissed.
             var linked = session && active() && pristine() && session === row.GetAttributeString("amk46_visit", "") &&
@@ -67,7 +87,11 @@ function watchSavedKeys(row, layer, sync) {
     function nativePair() {
         if (!panel.visible || panel.BHasClass("Hidden") || !panel.BHasClass("SettingsPopupVisible")) return "";
         if (panel.BHasClass("lookingAtUnitSpecificBinds")) return "hero";
+// @guarded
+        // A manual session disables preview, but still needs fresh ownership checks.
+// @original
         if (root.GetAttributeString(cache, "")) return "session";
+// @endguarded
         if (panel.FindChildTraverse("MantleBinder") !== row) return "replaced";
         if (!row.enabled || !row.BHasClass("hasPrimaryBinding") || !row.BHasClass("hasSecondaryBinding")) return "incomplete";
         var a = read(row.FindChildTraverse("keyboardMainGlyph"));
@@ -90,7 +114,11 @@ function watchSavedKeys(row, layer, sync) {
     }
     function release(v) {
         if (root.GetAttributeString("amk46_request", "") !== v.request) return;
+// @guarded
+        ["request", "ack", "reply", "occupied"].forEach(function (attr) { root.SetAttributeString("amk46_" + attr, ""); });
+// @original
         ["request", "ack", "reply"].forEach(function (attr) { root.SetAttributeString("amk46_" + attr, ""); });
+// @endguarded
     }
     function render(v) {
         var status;
@@ -119,6 +147,10 @@ function watchSavedKeys(row, layer, sync) {
         var v = visit = {id: id, pair: pair, request: id + ":" + pair, waits: 0};
         root.SetAttributeString("amk46_sequence", id);
         row.SetAttributeString("amk46_visit", id);
+// @guarded
+        row.SetAttributeString("amk48_occupied", "");
+        root.SetAttributeString("amk48_occupied", "");
+// @endguarded
         if (row.GetAttributeString("amk46_visit", "") !== id || root.GetAttributeString("amk46_sequence", "") !== id) {
             blocked = pair;
             visit = null;
@@ -136,8 +168,15 @@ function watchSavedKeys(row, layer, sync) {
                 {id: "secondary", obj: row.FindChildTraverse("keyboardSecondaryGlyph")}]
                 .concat(jumpContext(panel, root, row, uiLog));
         }
+// @guarded
+        jumpReader.twice(targets, pair.split("|"), function () { return valid(v); }, function (result, map) {
+            if (!valid(v)) return;
+            rememberOwners(row, id, map);
+            v.local = result;
+// @original
         jumpReader.twice(targets, pair.split("|"), function () { return valid(v); }, function (result) {
             if (valid(v)) v.local = result;
+// @endguarded
         });
     }
     function collect(v) {
@@ -158,6 +197,9 @@ function watchSavedKeys(row, layer, sync) {
             uiLog("visit=" + v.id + " local=" + v.local + " hud=" + channel +
                 " hudLive=" + live);
             v.finished = v.dirty = true;
+// @guarded
+            if (v.remote) rememberOwners(row, v.id, hudOwners(row));
+// @endguarded
             release(v);
         }
         var raw = row.GetAttributeString("amk46_popup", "");
@@ -190,6 +232,9 @@ function watchSavedKeys(row, layer, sync) {
             release(visit);
             visit = null;
             row.SetAttributeString("amk46_visit", "");
+// @guarded
+            row.SetAttributeString("amk48_occupied", "");
+// @endguarded
             row.SetAttributeString("amk46_popup", "");
             if (row.GetAttributeString(previewName, "")) {
                 row.SetAttributeString(previewName, "");

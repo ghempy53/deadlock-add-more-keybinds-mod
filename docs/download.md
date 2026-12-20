@@ -1,8 +1,8 @@
 # Download
 
-[**Download add-more-keybinds-jump-native.vpk**](../add-more-keybinds-jump-native.vpk?raw=true)
+[**Download add-more-keybinds-jump-guarded.vpk**](../add-more-keybinds-jump-guarded.vpk?raw=true)
 
-This is the current Windows test for Deadlock client 6913. It checks whether the game exposes existing console assignments for **Jump / mantle** and can preview them in slots 3 and 4. Automatic detection still needs in-game verification. A blank slot can have a working key.
+This J48 test build uses the layouts from Deadlock client 6913. It checks for known conflicts again before saving. It checks whether the game exposes existing console assignments for **Jump / mantle** and can preview them in slots 3 and 4. Automatic detection still needs in-game verification. A blank slot can have a working key.
 
 ## Install the test build
 

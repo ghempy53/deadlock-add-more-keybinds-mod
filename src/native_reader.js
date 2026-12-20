@@ -2,11 +2,17 @@
 // The HUD, Settings and the active native dialog each have their own JS scope.
 function makeJumpReader(log) {
     // Include profile helpers.
+    // @guarded
+    // @owners
+    // @endguarded
 
     // These are separate namespaces. A binding function may accept arrow
     // names for controls and scancode strings alone for letter keys.
     function byName(obj, fn, reverse, pair, trace) {
         var calls = 0, mapped = 0, conflicts = 0;
+        // @guarded
+        var current, explicit, invalid;
+        // @endguarded
         var scan = Object.create(null);
         Object.keys(aliases).forEach(function (k) {
             if (/^scancode/.test(k)) scan[aliases[k]] = k;
@@ -14,13 +20,29 @@ function makeJumpReader(log) {
         function query(key) {
             calls++;
             var result = fn.call(obj, key);
+            // @guarded
+            if (result !== undefined) explicit = true;
+            // @endguarded
             if (result == null || result === false || result === "") return "";
             if (typeof result !== "string" || result.length > 1024 || /[\x00-\x1f]/.test(result)) throw Error();
             mapped++;
             return result.trim().toLowerCase();
         }
+        // @guarded
+        function checked(alias) {
+            try { return query(alias); }
+            catch (error) {
+                if (!current) throw error; // Calibration must never mask an error.
+                invalid = true;
+                return "";
+            }
+        }
+        function both(name) {
+            var a = checked(name), b = checked(name.toUpperCase());
+        // @original
         function both(name) {
             var a = query(name), b = query(name.toUpperCase());
+        // @endguarded
             if (a && b && a !== b) conflicts++;
             return a || b;
         }
@@ -41,7 +63,23 @@ function makeJumpReader(log) {
             var table = Object.create(null), overlap = 0, scanOnly = 0;
             var order = reverse ? keys.slice().reverse() : keys;
             for (var i = 0; i < order.length; ++i) {
+                // @guarded
+                if (ownerScan && ownerScan.keys.indexOf(order[i]) < 0) continue;
+                current = order[i];
+                invalid = explicit = false;
+                // @endguarded
                 var key = order[i], a = both(key), b = scan[key] ? both(scan[key]) : "";
+                // @guarded
+                // Keep a positive veto even if an alternate spelling throws.
+                if (conflicts || (a && a !== "+in_mantle") || (b && b !== "+in_mantle")) observeOwner(key, "other");
+                else if (invalid || !explicit) observeUnknown(key);
+                else observeOwner(key, a || b);
+                if (ownerScan && ownerScan.refresh) {
+                    conflicts = 0;
+                    continue;
+                }
+                if (invalid) return "error";
+                // @endguarded
                 if (conflicts || (a && b && a !== b)) return "ambiguous";
                 if (!a && b) scanOnly++;
                 var value = a || b;
@@ -103,9 +141,18 @@ function makeJumpReader(log) {
     }
 
     function probe(getPanels, pair, reverse) {
+        // @guarded
+        var found = ownerScan.refresh ? jumpSurfaces(jumpServices(), getPanels()) : inventory(getPanels(), reverse);
+        // @original
         var found = inventory(getPanels(), reverse);
+        // @endguarded
         var owners = found.owners.filter(function (o) { return !o.steam; });
+        // @guarded
+        var out = ownerScan.liveOnly ? Object.create(null) :
+            sample(found.owners.filter(function (o) { return !o.panel; }), reverse);
+        // @original
         var out = sample(found.owners.filter(function (o) { return !o.panel; }), reverse);
+        // @endguarded
         var jobs = sdkJobs(owners, reverse);
         jobs.forEach(function (job) {
             var read = job.run;
@@ -125,8 +172,14 @@ function makeJumpReader(log) {
         owners.forEach(function (o) {
             // Some services expose an already loaded config in their wrapper.
             // Only inspect this fixed data property, never the document tree.
+            // @guarded
+            if (!ownerScan.liveOnly && (
+                /(^|\.)(Input|InputAPI|InputSystem|KeyBindings|KeyBindingManager|CitadelKeyBindingManager)$/.test(o.id) ||
+                (o.panel && /\.InputService$/.test(o.id)))) {
+            // @original
             if (/(^|\.)(Input|InputAPI|InputSystem|KeyBindings|KeyBindingManager|CitadelKeyBindingManager)$/.test(o.id) ||
                 (o.panel && /\.InputService$/.test(o.id))) {
+            // @endguarded
                 try {
                     var cfg = field(o.obj, "config");
                     if (record(cfg) && Object.getOwnPropertyDescriptor(cfg, "bindings"))
@@ -162,22 +215,42 @@ function makeJumpReader(log) {
 
     function twice(getPanels, pair, valid, done) {
         var first;
+        // @guarded
+        var observations = Object.create(null);
+        function fail(stage) { log("failure=" + stage); done("inconclusive", observations); }
+        // @original
         function fail(stage) { log("failure=" + stage); done("inconclusive"); }
+        // @endguarded
         try {
             if (!controls()) return fail("controls");
+            // @guarded
+            first = observeProbe(observations, getPanels, pair, false);
+            // @original
             first = probe(getPanels, pair, false);
+            // @endguarded
         } catch (_) { return fail("first"); }
         $.Schedule(0.5, function () {
             var result;
             try {
                 if (!valid()) return log("stop=inactive-before-repeat");
+                // @guarded
+                result = compare(first, observeProbe(observations, getPanels, pair, true));
+                // @original
                 result = compare(first, probe(getPanels, pair, true));
+                // @endguarded
             } catch (_) { return fail("repeat"); }
+            // @guarded
+            if (valid()) done(result, observations);
+            // @original
             if (valid()) done(result);
+            // @endguarded
             else log("stop=inactive-after-repeat");
         });
     }
     return {
+        // @guarded
+        owners: readOwners,
+        // @endguarded
         twice: twice,
         safeFileReader: function () { return typeof lookup($, "LoadKeyValuesFile") === "function"; }
     };

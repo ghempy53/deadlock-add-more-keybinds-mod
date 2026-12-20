@@ -17,9 +17,9 @@ Never invent these values. Read each one.
 4. **Repository.** Take `owner/repo` from `git remote get-url origin`.
 5. **Experiment tag.** Find the new `[Jump] Jxx` prefix in the assembled scripts, not only in `src/`:
    ```sh
-   cd tools && python3 -B -c "import build,sys; sys.stdout.buffer.write(build.script_source(native=True)+build.discovery_hud(native=True))" | grep -o '\[Jump\] J[0-9]*' | sort -u
+   cd tools && python3 -B -c "import build,sys; sys.stdout.buffer.write(build.script_source(protected=True)+build.discovery_hud(protected=True))" | grep -o '\[Jump\] J[0-9]*' | sort -u
    ```
-   Change `native=True` to match the variant that `DEST` builds.
+   Change `protected=True` to match the variant that `DEST` builds.
 6. **Steps.** Base the steps on the "One Windows check" section of `docs/binding-research.md`, which must already describe this build. Note which context runs the test (Hideout, Settings, Bind Hotkey) and any waits.
 
 ## 2. Draft the PR section
