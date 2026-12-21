@@ -1,8 +1,10 @@
 # Add More Keybinds development
 
-**[J58 is ready for the Windows Confirm check](usage.md#j58-windows-check).** Open Jump through Space, select J, Y and H with the mouse and watch Confirm. It should stay green. Cancel without editing. [Install and rollback](download.md)
+**[J59 is ready for the second Reset click check](usage.md#j59-windows-check).** Start only if the row shows Space, J, Y and H. Cancel without saving. [Install and rollback](download.md)
 
 ## Resume here
+
+**[J58 on Windows](history.md#j58-on-windows)** passed the Confirm color, unchanged Confirm, conflict and single-slot clear checks. Reset inside the extra editor cleared only slots 3 and 4. Clicking the gray Reset again closed the popup. The saved state after that click is unknown. [J59](history.md#j59-on-mac) adds a click target behind the disabled button.
 
 **[J57 on Windows](history.md#j57-on-windows)** passed the Space color check and the Hideout check after cleanup. Confirm still changed color between the original and extra fields. [J58](history.md#j58-on-mac) keeps Confirm available on an unchanged draft.
 
@@ -33,7 +35,7 @@ The [J50 Windows run](history.md#windows-test-after-pr-53) finished the map inve
 
 ## What remains unverified
 
-The [J53–J58 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
+The [J53–J59 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
 
 The [guarded save](../src/guarded_save.js) waits for a changed native pair before requesting extra edits. [Simulations](../tests/guarded_save.test.js) cover failures and partial changes. Changing an original key and an extra in one confirmation remains unverified on Windows. The successful restart test covered an edit to the extras alone.
 

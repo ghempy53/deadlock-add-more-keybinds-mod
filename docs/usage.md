@@ -1,10 +1,16 @@
 # Jump with four keys
 
+## J59 Windows check
+
+After the merge, [install J59 from main](download.md). Leave the row’s Reset and the popup’s **Confirm** untouched.
+
+1. In **Settings → Keybinds → Movement**, wait up to 15 seconds for **Jump / mantle** to show **Space, J, Y, H** in order. If the order differs or a key is missing, stop. Otherwise click **Y** in slot 3.
+2. In the popup, click the circular **Reset** arrow immediately left of **Cancel**. Space and J should stay, slots 3 and 4 should be empty, Reset should turn gray and Confirm should stay green. If anything differs, cancel if possible and stop.
+3. Click the gray **Reset** again. Does the popup stay open with the same fields and buttons? If it stays open, click **Cancel** without saving. Stop here.
+
 ## J58 Windows check
 
-1. Open **Base Settings → Keybinds → Movement**. Wait up to 15 seconds for **Space, J, Y, H** in order on **Jump / mantle**. If any key is missing or out of order, stop without editing.
-2. Click **Space**. In **Bind Hotkey**, click **J**, **Y** and **H** in turn with the mouse. With no binding conflict, **Confirm** should stay green across all four slots.
-3. Click **Cancel** without typing or saving. Stop here and report whether Confirm turned gray on any slot.
+[Clearing Y left H in slot 4 until Cancel](history.md#j58-on-windows). In a separate check, Reset cleared both extra fields and turned gray. Clicking it again closed the popup. Whether anything was saved is unknown.
 
 ## J57 Windows check
 
@@ -12,7 +18,7 @@ The [J57 color check passed on Windows](history.md#j57-on-windows). Opening Jump
 
 ## Open the editor
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J58 uses the same browser storage as J54 through J57 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J59 uses the same browser storage as J54 through J58 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
 
 Earlier console assignments without a saved slot order won’t appear automatically. **A blank field can still have a working console binding.** In the [Windows test](history.md#j51-on-windows), all six Jump keys worked after relaunch, even though the row showed only Space and J. Leave working keys as they are.
 

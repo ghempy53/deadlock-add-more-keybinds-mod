@@ -1461,6 +1461,15 @@
                 find("AMKClear" + slot).enabled = false;
                 find("AMKField" + slot).SetPanelEvent("onactivate", function () { start(slot - 1); });
             });
+// @reset
+            // Leave Reset disabled when empty. Catch clicks that skip a
+            // disabled button here, before they reach the dismissing backdrop.
+            if (resetExtras) {
+                var footer = resetExtras.GetParent();
+                footer.hittest = true;
+                footer.SetPanelEvent("onactivate", function () {});
+            }
+// @endreset
             // Only the extra slots belong to this editor. Their default is
             // empty. Stage the change like the trash buttons until Confirm.
             if (resetExtras) resetExtras.SetPanelEvent("onactivate", function () {

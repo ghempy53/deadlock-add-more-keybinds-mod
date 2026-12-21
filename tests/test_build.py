@@ -166,9 +166,9 @@ class BuildTests(unittest.TestCase):
                 build.replace_count("marker" * count, "marker", "new", 2)
         for name in ("amk_discovery.js", "extra_jump.js"):
             script = self.files[name]
-            self.assertIn(b"[Jump] J58 ", script, name)
+            self.assertIn(b"[Jump] J59 ", script, name)
             self.assertNotIn(b"// @", script, name)
-            for version in (46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57):
+            for version in (46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58):
                 self.assertNotIn(f"J{version} ".encode(), script, name)
                 self.assertNotIn(f"amk{version}_".encode(), script, name)
 
@@ -296,14 +296,14 @@ class BuildTests(unittest.TestCase):
 
     def test_focus_rollback_and_confirm_style(self):
         focus = unpack((build.ARCHIVE / "add-more-keybinds-jump-focus.vpk").read_bytes())
-        current = unpack(build.DEST.read_bytes())
+        current = unpack((build.ARCHIVE / "add-more-keybinds-jump-confirm.vpk").read_bytes())
         style = "panorama/styles/extra_jump.vcss_c"
         self.assertEqual(set(focus), set(current))
         for path, data in focus.items():
             if path != style and not path.endswith(".vjs_c"):
                 self.assertTrue(data == current[path], f"Changed J57 resource {path}")
 
-        self.assertEqual(self.files["extra_jump.css"],
+        self.assertEqual(build.style_source(live=58),
                          build.style_source(live=57) + (build.SOURCE / "confirm.css").read_bytes())
         self.assertNotIn(b".AMKConfirmReady", script_data(focus[style]))
         css = script_data(current[style])
@@ -316,7 +316,32 @@ class BuildTests(unittest.TestCase):
         # The new Confirm behavior belongs exclusively to the editor.
         hud = script_data(focus["panorama/scripts/amk_discovery.vjs_c"])
         expected = hud.replace(b"J57", b"J58").replace(b"amk57_", b"amk58_")
-        self.assertTrue(self.files["amk_discovery.js"] == expected, "Unexpected J58 HUD change")
+        self.assertTrue(script_data(current["panorama/scripts/amk_discovery.vjs_c"]) == expected,
+                        "Unexpected J58 HUD change")
+
+    def test_confirm_rollback_and_reset_only_change(self):
+        confirm = unpack((build.ARCHIVE / "add-more-keybinds-jump-confirm.vpk").read_bytes())
+        current = unpack(build.DEST.read_bytes())
+        self.assertEqual(set(confirm), set(current))
+        self.assertEqual(self.files["extra_jump.css"], build.style_source(live=58))
+        for path, data in confirm.items():
+            if not path.endswith(".vjs_c"):
+                self.assertTrue(data == current[path], f"Changed J58 resource {path}")
+
+        module = build.module_source
+
+        def without_reset(*args, **kwargs):
+            return module(*args, **dict(kwargs, reset=False))
+
+        for name, source in (("extra_jump", build.script_source), ("amk_discovery", build.discovery_hud)):
+            path = f"panorama/scripts/{name}.vjs_c"
+            prior = script_data(confirm[path])
+            self.assertTrue(prior == source(live=58), f"Archived J58 {name} changed")
+            expected = prior.replace(b"J58", b"J59").replace(
+                b"amk58_", b"amk59_").replace(b"AMK58Storage", b"AMK59Storage")
+            with patch.object(build, "module_source", side_effect=without_reset):
+                self.assertTrue(source(live=59) == expected, f"J59 changed {name} outside Reset blocks")
+            self.assertEqual(script_data(current[path]) != expected, name == "extra_jump")
 
     def test_local_labels_rollback_and_unchanged_resources(self):
         archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-labels.vpk").read_bytes())
