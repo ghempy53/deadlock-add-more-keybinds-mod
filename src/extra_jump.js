@@ -236,8 +236,15 @@
         var text = cap.FindChild("AMKText");
         var icon = cap.FindChild("AMKMouse");
         var cls = Object.keys(mouse).find(function (name) { return mouse[name] === key; });
+// @capture
+        // A redraw can reuse the visible face while the recorder changes.
+        // Only collapse a face when switching kinds or clearing the key.
+        if (text && (!key || cls)) text.visible = false;
+        if (icon && !cls) icon.visible = false;
+// @legacyCapture
         if (text) text.visible = false;
         if (icon) icon.visible = false;
+// @endcapture
         if (!key) return;
         if (cls) {
             if (!icon) {
@@ -248,15 +255,26 @@
             }
             var image = icon.FindChild("MouseButtonImage");
             Object.keys(mouse).forEach(function (name) { image.SetHasClass(name, name === cls); });
+// @capture
+            if (!icon.visible) icon.visible = true;
+// @legacyCapture
             icon.visible = true;
+// @endcapture
         } else {
             if (!text) {
                 text = $.CreatePanel("Panel", cap, "AMKText");
                 text.AddClass("KeyboardKeyGlyphContainer");
                 $.CreatePanel("Label", text, "KeyboardLetter");
             }
+// @capture
+            var letter = text.FindChild("KeyboardLetter");
+            var label = keyLabel(key);
+            if (letter.text !== label) letter.text = label;
+            if (!text.visible) text.visible = true;
+// @legacyCapture
             text.FindChild("KeyboardLetter").text = keyLabel(key);
             text.visible = true;
+// @endcapture
         }
     }
 
@@ -577,9 +595,26 @@
 
     function extendPopup(row, layer, requested, opening) {
         var dialog = layer || panel;
+// @capture
+        // The native popup, paper and shadow have entrance animations.
+        // Keep editor classes and temporary controls inside PopupContent.
+        if (!layer) {
+            var bindingsPanel = panel.FindChildTraverse("BindingsContainer");
+            var content = bindingsPanel && bindingsPanel.GetParent();
+            if (content && content.BHasClass("PopupContent") &&
+                    content.FindChildTraverse("AMKConfirm") && content.FindChildTraverse("ConfirmBinding")) {
+                dialog = content;
+            }
+        }
+// @endcapture
         var closed = false;
         function find(id) { return dialog.FindChildTraverse(id); }
         function activeDialog() {
+// @capture
+            // A replacement can open before the previous panel disappears.
+            // Ignore delayed focus, input and recorder work from the old edit.
+            if (row && (!row.IsValid() || row.GetAttributeString("amk48_edit", "") !== opening.edit)) return false;
+// @endcapture
             return !closed && panel.IsValid() && !panel.BHasClass("Hidden") &&
                 (layer ? layer.BHasClass("AMKEditing") : isJump());
         }
@@ -622,8 +657,12 @@
 // @confirm
         var refreshNative = false;
         function canConfirm() {
+// @capture
+            return activeDialog() && opening.session !== "!" && opening.session === memorySession();
+// @legacyCapture
             if (!activeDialog() || opening.session === "!" || opening.session !== memorySession()) return false;
             return !row || (row.IsValid() && row.GetAttributeString("amk48_edit", "") === opening.edit);
+// @endcapture
         }
 // @endconfirm
 
@@ -831,8 +870,13 @@
                 hit.AddClass("AMKReturn");
                 hit.SetPanelEvent("onactivate", function () { start(n); });
             });
+// @capture
+            dialog.SetHasClass("AMKKeepSecondary", !!original[1]);
+            dialog.AddClass("AMKRecording");
+// @legacyCapture
             panel.SetHasClass("AMKKeepSecondary", !!original[1]);
             panel.AddClass("AMKRecording");
+// @endcapture
 // @tint
             recorders.forEach(clearNativeTint);
 // @endtint
@@ -841,10 +885,17 @@
             return true;
         }
 
+// @capture
+        function stop(keepSelection) {
+// @legacyCapture
         function stop() {
+// @endcapture
             capture = null;
             if (entry) entry.visible = false;
             for (var n = 0; n < 4; ++n) {
+// @capture
+                if (n === keepSelection) continue;
+// @endcapture
                 if (recorders[n]) recorders[n].group.RemoveClass("AMKSelected");
                 else {
                     find("AMKBinding" + (n + 1)).RemoveClass("Active");
@@ -929,11 +980,26 @@
             function blurEntry() {
                 var prior = capture;
                 if (!prior || !prior.input) return;
+// @capture
+                function finishBlur() {
+                    if (capture !== prior || !activeDialog() || (entry.BHasKeyFocus && entry.BHasKeyFocus())) return;
+                    // A press on the blinking extra field can blur TextEntry
+                    // before activation requests mouse and wheel capture.
+                    if (prior.press) {
+                        prior.press.blurred = finishBlur;
+                        return;
+                    }
+                    stop();
+                    draw();
+                }
+                $.Schedule(0, finishBlur);
+// @legacyCapture
                 $.Schedule(0, function () {
                     if (capture !== prior || !panel.IsValid() || (entry.BHasKeyFocus && entry.BHasKeyFocus())) return;
                     stop();
                     draw();
                 });
+// @endcapture
             }
             try { entry.SetPanelEvent("onblur", blurEntry); } catch (_) {}
         }
@@ -1192,8 +1258,13 @@
         // save path is disarmed. The visible pair and saved keys stay intact.
         function prepareRecorder(request, ready) {
             function settle() {
+// @capture
+                if (capture !== request || !canConfirm() || !recording ||
+                        !dialog.BHasClass("AMKRecording") || find("ConfirmBinding").visible) return;
+// @legacyCapture
                 if (capture !== request || !activeDialog() || !recording ||
                         !panel.BHasClass("AMKRecording") || find("ConfirmBinding").visible) return;
+// @endcapture
                 var n = read(secondary) ? 1 : read(primary) ? 0 : -1;
                 if (pendingClear && !read(recorders[pendingClear.index].glyph)) pendingClear = null;
                 if (n < 0) return ready();
@@ -1214,9 +1285,17 @@
         }
 
         function start(i) {
+// @capture
+            if (!canConfirm() || !editExtras()) return;
+            var previousRecorder = capture && capture.recorder;
+            // Invalidate the old listener, but keep an already selected extra
+            // lit while the native drafts clear. A new field waits for readiness.
+            stop(!layer && i >= 2 && capture && capture.index === i ? i : -1);
+// @legacyCapture
             if (!editExtras()) return;
             var previousRecorder = capture && capture.recorder;
             stop();
+// @endcapture
             // An earlier Confirm may still be checking a removal. Editing
             // again invalidates it even if the same value is re-entered.
             draft = draft.slice();
@@ -1242,7 +1321,11 @@
             // Clicking Space or J may already have started capture. Asking for
             // it again can stop it. Watch both fields even after switching slots.
             function sample(attempt) {
+// @capture
+                if (capture !== request || !activeDialog()) return;
+// @legacyCapture
                 if (capture !== request || !panel.IsValid() || panel.BHasClass("Hidden") || !isJump()) return;
+// @endcapture
                 var listener = recorders.findIndex(active);
                 if (listener >= 0) request.recorder = listener;
                 var current = recorders.map(function (r, n) {
@@ -1309,6 +1392,9 @@
                 }
                 if (lastActive < 0 && (attempt === 0 || attempt === 6) && !recorders.some(active)) {
                     var index = 0;
+// @capture
+                    if (!canConfirm()) return;
+// @endcapture
                     var field = recorders[index].field;
                     try {
                         if (attempt === 0) $.DispatchEvent("CitadelCaptureBinding", field, index);
@@ -1369,6 +1455,19 @@
             if (!layer) field.SetPanelEvent("onmousedown", function () {
                 if (recording || !activeDialog()) return;
                 press = {};
+// @capture
+                if (capture && capture.input && capture.ready && capture.index === i + 2) {
+                    var current = capture, held = press;
+                    current.press = held;
+                    // A drag out of the field can blur without activating.
+                    $.Schedule(0.5, function () {
+                        if (capture !== current || current.press !== held) return;
+                        current.press = null;
+                        if (held.blurred) held.blurred();
+                    });
+                    return;
+                }
+// @endcapture
                 if (capture || !recorders.some(active)) return;
                 ensureEntry();
                 entry.visible = true;

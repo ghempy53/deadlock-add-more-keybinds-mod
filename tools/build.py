@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src"
 BUILD = ROOT / "build"
-DEST = ROOT / "add-more-keybinds-jump-reset.vpk"
+DEST = ROOT / "add-more-keybinds-jump-capture.vpk"
 SLOT_PAGE = "panorama/amk-v1.html"
 PROBE_PAGE = "panorama/amk-j52.html"
 ARCHIVE = ROOT / "archive"
@@ -199,7 +199,7 @@ def shared(name, protected=False):
 
 
 def module_source(filename, protected=False, *, persistence=False, memory=False,
-                  tint=False, idle=False, focus=False, confirm=False, reset=False):
+                  tint=False, idle=False, focus=False, confirm=False, reset=False, capture=False):
     text = select_variant((SOURCE / filename).read_text(encoding="utf-8"), protected)
     if "// @memory" in text or "// @endmemory" in text:
         text = select_variant(text, memory, "memory")
@@ -213,6 +213,8 @@ def module_source(filename, protected=False, *, persistence=False, memory=False,
         text = select_variant(text, confirm, "confirm", "// @unconfirmed")
     if "// @reset" in text or "// @endreset" in text:
         text = select_variant(text, reset, "reset")
+    if "// @capture" in text or "// @legacyCapture" in text or "// @endcapture" in text:
+        text = select_variant(text, capture, "capture", "// @legacyCapture")
     if "// @persistence" in text or "// @endpersistence" in text:
         text = select_variant(text, persistence, "persistence")
     for name in re.findall(r"^// @shared ([a-z_]+)$", text, re.MULTILINE):
@@ -280,8 +282,8 @@ def discovery_hud(native=False, *, protected=False, live=False):
 def live_revision(live):
     """Keep live=True for the current experiment and pin archived checks by number."""
     if live is True:
-        return 59
-    if live in (49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59):
+        return 60
+    if live in (49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60):
         return live
     raise ValueError(f"Unsupported live revision {live!r}")
 
@@ -311,11 +313,11 @@ def current_version(script, *, live=False):
     return text
 
 
-def discovery_editor(code, native=False, *, protected=False, memory=False, confirm=False):
+def discovery_editor(code, native=False, *, protected=False, memory=False, confirm=False, capture=False):
     if native:
         preview = replace_once(shared("preview", protected), "J45 ", "J46 ")
         preview = replace_count(preview, "amk45_", "amk46_", 3)
-        editor = preview + module_source("native_editor.js", protected, memory=memory)
+        editor = preview + module_source("native_editor.js", protected, memory=memory, capture=capture)
     else:
         editor = module_source("discovery_editor.js")
     modules = discovery_reader(native, protected=protected) + editor
@@ -349,13 +351,15 @@ def script_source(binding_check=False, *, replay_32=False, discovery=False, nati
     revision = live_revision(live) if live else 0
     memory = revision >= 53
     confirm = revision >= 58
+    capture = revision >= 60
     code = module_source("extra_jump.js", protected, memory=memory, tint=revision >= 55,
-                         idle=revision >= 56, focus=revision >= 57, confirm=confirm, reset=revision >= 59)
+                         idle=revision >= 56, focus=revision >= 57, confirm=confirm,
+                         reset=revision >= 59, capture=capture)
     if protected:
         save = module_source("guarded_save.js", persistence=live == 51, memory=memory)
         code = replace_once(code, "    // @save", save.rstrip())
         code = replace_once(code, "    // @guard", textwrap.indent(module_source("owner_guard.js").rstrip(), "    "))
-        code = discovery_editor(code, native=True, protected=True, memory=memory, confirm=confirm)
+        code = discovery_editor(code, native=True, protected=True, memory=memory, confirm=confirm, capture=capture)
         if memory:
             account = (SOURCE / "slot_account.js").read_text(encoding="utf-8")
             storage = (SOURCE / "slot_memory.js").read_text(encoding="utf-8")
@@ -735,6 +739,7 @@ def main():
     variants.add_argument("--idle", action="store_true", help="Rebuild the archived J56 idle keycap test")
     variants.add_argument("--focus", action="store_true", help="Rebuild the archived J57 focused Space test")
     variants.add_argument("--confirm", action="store_true", help="Rebuild the archived J58 Confirm test")
+    variants.add_argument("--reset", action="store_true", help="Rebuild the archived J59 Reset test")
     args = parser.parse_args()
     # Only the current test belongs at the root. Rebuilding an older variant
     # must never overwrite it or populate the root with competing downloads.
@@ -744,11 +749,11 @@ def main():
                 "discovery_check": "-discovery", "native_check": "-native", "guarded_check": "-guarded",
                 "map_check": "-map", "map_controls": "-map-controls", "persistence_check": "-persistence",
                 "slot_probe": "-slot-memory", "local_labels": "-labels", "https_labels": "-https",
-                "tint": "-tint", "idle": "-idle", "focus": "-focus", "confirm": "-confirm"}
+                "tint": "-tint", "idle": "-idle", "focus": "-focus", "confirm": "-confirm", "reset": "-reset"}
     suffix = next((suffixes[k] for k, enabled in vars(args).items() if enabled), None)
     live = {"-map": 49, "-map-controls": 50, "-persistence": 51, "-slot-memory": 52,
             "-labels": 53, "-https": 54, "-tint": 55, "-idle": 56, "-focus": 57,
-            "-confirm": 58}.get(suffix, suffix is None)
+            "-confirm": 58, "-reset": 59}.get(suffix, suffix is None)
     protected = bool(live) or args.guarded_check
     native = protected or args.native_check
     discovery = native or args.discovery_check

@@ -1,6 +1,6 @@
 # Four keys for Jump
 
-[Latest Windows result](#j58-on-windows) · [Current scope and open questions](README.md)
+[Latest Windows result](#j59-on-windows) · [Current scope and open questions](README.md)
 
 Earlier “next check” notes describe the investigation at that point. The results below cover one setup. Screenshots document what the player saw and may include other mods.
 
@@ -477,7 +477,23 @@ In the extra editor opened through Y, clicking the circular Reset beside Cancel 
 
 The extra editor already ignores activations of a disabled Reset. A pointer click that skips the button could reach the full-screen backdrop, which dismisses the editor. J59 gives the footer a passive click handler. Reset stays disabled until there is an extra key or warning to clear. Cancel and the backdrop still dismiss the editor. The native popup and the Settings row retain their own Reset behavior.
 
-The [regression test](../tests/slot_memory.test.js) models that click path with restored Y and H. The simulated second click closed J58 and left J59 open. Cancel retained both labels without issuing commands or writing to storage. The compiled layouts and stylesheet match J58. Only the [Windows check](usage.md#j59-windows-check) can establish what happens to a real click.
+The [regression test](../tests/slot_memory.test.js) models that click path with restored Y and H. The simulated second click closed J58 and left J59 open. Cancel retained both labels without issuing commands or writing to storage. The compiled layouts and stylesheet match J58. See [J59 on Windows](#j59-on-windows) for the result with a real click.
+
+## J59 on Windows
+
+After [PR #63](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/63) merged, the player reported installing the new VPK and launching Deadlock. The single root VPK at `d610956` and the main download matched the reviewed 534,665-byte J59 package. The installed bytes were not independently checked. The player opened Jump through Y and clicked the popup Reset twice. The second click left the popup open with Space and J unchanged, slots 3 and 4 empty, Reset gray and Confirm green. Cancel restored the original view. This passes the repeated Reset check. The exact path of the click inside the game remains unknown.
+
+The player then opened Jump through H and used its trash button. Only slot 4 became empty. Clicking the dimmed background closed the popup and the row again showed Space, J, Y and H in order. The player chose to keep background clicks equivalent to Cancel in the extra editor.
+
+The player opened Jump through J, clicked H in slot 4 and clicked it again while the cursor was blinking. They noticed a brief flash on the second click, possibly across the whole popup. Scrolling down then showed a wheel-down icon and a conflict with **Move Hideout Camera Out**. Space, J and Y were unchanged. Cancel restored the normal view. This checks capture and a known conflict. No wheel assignment was saved.
+
+## J60 on Mac
+
+The [pinned popup styles](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/popups/citadel_popup_keybind.css#L89-L142) animate the outer panel, its background and shadow on opening. J59 changed classes on that outer panel when borrowing a native input field. In a replay of the packaged scripts, the first click released the native listener and each draft clear took 50 ms. On the second click, J59 briefly hid all four key labels and dropped the selected cursor while waiting for capture. J60 kept all four labels visible and the cursor active in the same replay. These changes are possible sources of the flash. The simulation cannot show whether the game replayed the opening animation.
+
+J60 keeps the changing classes and temporary controls inside the native popup’s content panel. It reuses visible key labels and preserves the selection when the player clicks the same extra field again. Moving to a different field still waits for a working listener. A delayed focus retry stops if a newer Jump popup has opened. The game still owns the original bindings and their validation. The extra editor retains background cancellation.
+
+The [popup tests](../tests/popup_capture.test.js) cover both original entry points, a delayed or refused capture, focus loss during a press, changing slots, replacing a popup, the wheel-down conflict, cancellation and confirmation. The [Windows check](usage.md#j60-windows-check) isolates the second click before any wheel input.
 
 ## What remains open
 
