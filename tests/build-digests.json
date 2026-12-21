@@ -1,17 +1,18 @@
 {
   "assembly": {
     "amk-v1.html": "2d509dc024453ee5c33e0e82680756e5a3c9e720efb464e6d807b5f0b5f2dfda",
-    "amk_discovery.js": "2378d8b19f143732c4b3d6243ae31e8301de5e8ce54e03cc37ba30ae8aeb90ad",
+    "amk_discovery.js": "ec3c3333e0e8e8927d05da9ccee6ffc2fd7cc035b15092a748a8ac6a77c371f9",
     "amk_j44_control.vcfg": "fc8c949572e3d612b7c0c3ebdf076e8ccff86afe75fc0c88dc2527961a3d91c6",
     "citadel_popup_keybind.xml": "a52c4424bf04cfd187ebc0004c948064e9c474e0208994a8f2e70d3382bf0c67",
     "extra_jump.css": "8eb77ee550949af6c43047335c55631a27236fdacfa9ee591a9027d01828732c",
-    "extra_jump.js": "80038b2967bd49527728171c464e63d932cc494a97a499779044c679f63daa05",
+    "extra_jump.js": "64f89b841924f3fdb53e2f6b3250cdd5dcaffa93d544dc470789a9f453a292e2",
     "hud_hideout.xml": "9e1517c12fc4851c6b6d47f0f9a7d3b96c395a94cf31249fb4682290ec53024b",
     "popup_settings.xml": "87f00aac648a2e4137129d898fa6b81f4ebdde43821922f5194aa7ca606e01d1"
   },
   "packages": {
-    "add-more-keybinds-jump-confirm.vpk": "b353f478a68c14e611af2914fa301107855f971a98617914f661e269511468aa",
+    "add-more-keybinds-jump-reset.vpk": "a5df3946721677acb23a11a39fc5c08cbdb2c75cf0ceef8b474b756ff1d2d63f",
     "archive/add-more-keybinds-jump-check.vpk": "7ce20deaf6e801a8678b9cf5f751f7ded1f676803e635c40ec8d3c29d68fd5a1",
+    "archive/add-more-keybinds-jump-confirm.vpk": "b353f478a68c14e611af2914fa301107855f971a98617914f661e269511468aa",
     "archive/add-more-keybinds-jump-controls.vpk": "463e82d1c320913750cd80bbe6b61848b5e341ac374a3b94fe78e66019cc3e8d",
     "archive/add-more-keybinds-jump-discovery.vpk": "3ec96adfb89f874a1409cdb6dffc5ff7b583cc4c0e683c152cfde9a8f107759e",
     "archive/add-more-keybinds-jump-engine.vpk": "b15f11f1cfddf86da2a15ec33141c05e41772f88a45b5f50bcd433fc1321493a",

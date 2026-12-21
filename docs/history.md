@@ -1,6 +1,6 @@
 # Four keys for Jump
 
-[Latest Windows result](#j57-on-windows) · [Current scope and open questions](README.md)
+[Latest Windows result](#j58-on-windows) · [Current scope and open questions](README.md)
 
 Earlier “next check” notes describe the investigation at that point. The results below cover one setup. Screenshots document what the player saw and may include other mods.
 
@@ -453,7 +453,31 @@ After relaunch, I, L, O and U produced no visible hero action in the Hideout. Th
 
 The native dialog contains two Confirm controls. J58 shows the existing green button from the extra editor while the visible keys are unchanged, including when the game disables its save button during capture. Confirm on an unchanged draft closes the dialog without submitting the original pair, sending commands or updating stored labels. Valid edits still use the existing native or guarded save path.
 
-The [Confirm simulations](../tests/confirm.test.js) cover both native entry points, switching to either extra slot, correction after a conflict, a rejection between samples and an older popup receiving a click. The [storage test](../tests/slot_memory.test.js) checks all four restored slots without additional writes. The [Windows check](usage.md#j58-windows-check) still needs to confirm the visible color.
+The [Confirm simulations](../tests/confirm.test.js) cover both native entry points, switching to either extra slot, correction after a conflict, a rejection between samples and an older popup receiving a click. The [storage test](../tests/slot_memory.test.js) checks all four restored slots without additional writes. See the [Windows result](#j58-on-windows) for the visible color.
+
+## J58 on Windows
+
+After [PR #62](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/62) merged, the player reported installing the new VPK and launching Deadlock. The single root VPK at `27d2958` and the download from main matched the reviewed 534,306-byte J58 build. The installed bytes were not independently checked. The player confirmed that Confirm stayed green across Space, J, Y and H when switching slots. This passes the color check. In the next check, the player opened Jump through J and clicked Confirm without editing. The popup closed and the row still showed Space, J, Y and H in order. This verifies the visible result.
+
+The player opened Y in slot 3 and pressed H, duplicating slot 4. Slot 3 showed a faint red H, slot 4 showed a solid red H and Confirm turned gray. The player clicked Cancel and reported that the row returned to normal.
+
+On the next attempt, the player resolved the duplicate by entering Y in slot 4. The draft showed Space, J, H and Y. Both red highlights cleared and Confirm turned green immediately. Cancel restored the normal view. This verified correction within the extra editor.
+
+Opening through J and pressing Y in the original second slot marked both Y keycaps red and turned Confirm gray. Space and H were unaffected. The player canceled and reported that the row returned to normal.
+
+Opening through Y and pressing J in slot 3 marked the original J solid red and the new J faint red. Confirm turned gray. Space and H were unaffected. The player clicked Cancel and reported that everything returned to normal. This covers the same pair in both directions.
+
+Opening through H and pressing W in slot 4 showed a faint red W, a warning naming Move forward and a gray Confirm button. Space, J and Y stayed unchanged. The player canceled and reported that the normal view returned. This covers a visible movement binding.
+
+After opening through Y and clicking its trash icon, the player saw an empty slot 3 with H still in slot 4. Space and J were unchanged and Confirm stayed green. Cancel restored the normal view. This covers a draft only.
+
+In the extra editor opened through Y, clicking the circular Reset beside Cancel left Space and J unchanged, emptied slots 3 and 4, kept Confirm green and turned Reset gray. A second click on the gray Reset closed the menu. The player did not report clicking Confirm. The row and saved state after closing are unverified.
+
+## J59 on Mac
+
+The extra editor already ignores activations of a disabled Reset. A pointer click that skips the button could reach the full-screen backdrop, which dismisses the editor. J59 gives the footer a passive click handler. Reset stays disabled until there is an extra key or warning to clear. Cancel and the backdrop still dismiss the editor. The native popup and the Settings row retain their own Reset behavior.
+
+The [regression test](../tests/slot_memory.test.js) models that click path with restored Y and H. The simulated second click closed J58 and left J59 open. Cancel retained both labels without issuing commands or writing to storage. The compiled layouts and stylesheet match J58. Only the [Windows check](usage.md#j59-windows-check) can establish what happens to a real click.
 
 ## What remains open
 
