@@ -854,6 +854,11 @@
             if (!activeDialog()) return false;
             if (recording) return true;
             if (nativeChanged()) return false;
+// @steady
+            // The popup is already open. Retire its entrance animation once,
+            // before changing controls or clearing the native recorder drafts.
+            if (dialog !== panel) panel.AddClass("AMKSteadyCapture");
+// @endsteady
             var nativeConfirm = find("ConfirmBinding");
             nativeConfirm.enabled = false;
             nativeConfirm.visible = false;

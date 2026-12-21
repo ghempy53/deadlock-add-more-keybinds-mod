@@ -1,10 +1,10 @@
 # Download and rollback
 
-After J60 merges, [**download add-more-keybinds-jump-capture.vpk from main**](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-capture.vpk).
+After J61 merges, [**download add-more-keybinds-jump-steady.vpk from main**](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-steady.vpk).
 
-[Check for flicker when you click H again](usage.md#j60-windows-check) and cancel without saving. Label storage needs access to [one static page](confirmed-slots.md#storage-and-privacy). Install only the VPK.
+[Preview wheel up in slot 3](usage.md#j61-windows-check) and cancel without saving. Label storage needs access to [one static page](confirmed-slots.md#storage-and-privacy). Install only the VPK.
 
-The root VPK is 536,996 bytes. Its SHA-256 is `72368952ad110eb4cafd5b65d335890a54308d5ce7750cc8586293a988e6e356`.
+The root VPK is 537,456 bytes. Its SHA-256 is `b3e06a8a690d52dd57e700e8b5ae1645daca0f79bbb43e1c57f0061d0d20adda`.
 
 ## Install one copy
 
@@ -14,8 +14,8 @@ The Keybind Map uses the stock layout again. Replacements for `hud_hideout.vxml_
 
 ## Roll back
 
-Close Deadlock and replace J60 with your last working copy or [archived J59](../archive/add-more-keybinds-jump-reset.vpk?raw=true). On [J59](history.md#j59-on-windows), the popup may flicker when you click the selected extra key again.
+Close Deadlock and replace J61 with your last working copy or [archived J60](../archive/add-more-keybinds-jump-capture.vpk?raw=true). On [J60](history.md#j60-on-windows), the popup flashed briefly when the player clicked H again. [J59](../archive/add-more-keybinds-jump-reset.vpk?raw=true) showed a similar issue.
 
-On [J58](../archive/add-more-keybinds-jump-confirm.vpk?raw=true), clicking the gray Reset a second time closed the extra editor. In [J57](../archive/add-more-keybinds-jump-focus.vpk?raw=true), Confirm can turn gray when you select an original key. In [J56](../archive/add-more-keybinds-jump-idle.vpk?raw=true), the selected Space keycap can appear gray behind the cursor. In [J55](../archive/add-more-keybinds-jump-tint.vpk?raw=true) and [J54](../archive/add-more-keybinds-jump-https.vpk?raw=true), an idle custom key can stay green. J54 through J60 use the same hosted page and saved label format.
+On [J58](../archive/add-more-keybinds-jump-confirm.vpk?raw=true), clicking the gray Reset a second time closed the extra editor. In [J57](../archive/add-more-keybinds-jump-focus.vpk?raw=true), Confirm can turn gray when you select an original key. In [J56](../archive/add-more-keybinds-jump-idle.vpk?raw=true), the selected Space keycap can appear gray behind the cursor. In [J55](../archive/add-more-keybinds-jump-tint.vpk?raw=true) and [J54](../archive/add-more-keybinds-jump-https.vpk?raw=true), an idle custom key can stay green. J54 through J61 use the same hosted page and saved label format.
 
 [Archived J53](../archive/add-more-keybinds-jump-labels.vpk?raw=true) avoids the hosted page. Its packaged page returned a blank navigation on Windows. [Archived J52](../archive/add-more-keybinds-jump-slot-memory.vpk?raw=true) tests synthetic data and can contact GitHub Pages. Other options include [archived J51](../archive/add-more-keybinds-jump-persistence.vpk?raw=true). [Archived J50](../archive/add-more-keybinds-jump-map-controls.vpk?raw=true) restores the previous map test. [Archived J49](../archive/add-more-keybinds-jump-map.vpk?raw=true) restores the first map experiment. [Archived J48](../archive/add-more-keybinds-jump-guarded.vpk?raw=true) keeps the guarded editor without overriding the map. The [archived standard editor](../archive/add-more-keybinds-jump.vpk?raw=true) omits the Hideout diagnostics and the newer save safeguards. Switching packages leaves saved assignments and browser records in place. See [changing or clearing a key](usage.md#change-or-remove-a-key).

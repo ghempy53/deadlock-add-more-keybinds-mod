@@ -1,0 +1,8 @@
+
+/* Only the native Jump popup borrowing a recorder. The stock masks and
+   Hidden transition remain in place, as do the field and cursor animations. */
+PopupKeybind.PopupPanel.AMKSteadyCapture,
+PopupKeybind.PopupPanel.AMKSteadyCapture .PopupBackground,
+PopupKeybind.PopupPanel.AMKSteadyCapture .PopupBackgroundShadow {
+    animation-name: none;
+}

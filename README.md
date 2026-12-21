@@ -6,12 +6,12 @@ Open **Settings → Keybinds → Movement** to assign up to **four keys to Jump 
 
 ## Install on Windows
 
-**J60 is a Windows test build.** [Check whether the popup stays steady when you click H again](docs/usage.md#j60-windows-check), then cancel without saving. J60 keeps the saved labels from J54 through J59. Clearing a restored label may leave the old key active when ownership is unknown.
+**J61 is a Windows test build.** [Preview wheel up in slot 3](docs/usage.md#j61-windows-check), then cancel without saving. J61 keeps the saved labels from J54 through J60. Clearing a restored label may leave the old key active when ownership is unknown.
 
 **Internet and privacy.** When the game identifies the local account, Settings loads a static page from GitHub Pages. GitHub receives a normal page request. Confirmed labels and a derived account code stay in the game browser on this computer. If the page is unavailable, labels may disappear after restarting. [Storage and privacy limits](docs/confirmed-slots.md#storage-and-privacy)
 
 1. Close Deadlock and move any previous Jump VPK outside the game folders.
-2. After J60 merges, download [`add-more-keybinds-jump-capture.vpk` from main](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-capture.vpk).
+2. After J61 merges, download [`add-more-keybinds-jump-steady.vpk` from main](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-steady.vpk).
 3. Copy it into `game\citadel\addons` under the previous Jump filename or a free numbered name such as `pak91_dir.vpk`. Keep only one copy.
 
 To uninstall, close the game and move that VPK out of the folder. Saved bindings remain active and browser data may remain.

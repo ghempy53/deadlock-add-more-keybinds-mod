@@ -9,6 +9,9 @@ const current = execFileSync("python3", ["-B", "-c",
     "import build,sys;sys.stdout.buffer.write(build.script_source(live=True))"
 ], {cwd: __dirname + "/../tools", encoding: "utf8"});
 
+const steady = "AMKSteadyCapture";
+const borrowed = [["PopupKeybind", "AddClass", steady]];
+
 function launch(keys = "y|h", setup) {
     const mutations = [];
     const u = ui(keys, "J", {setupDialog(dialog) {
@@ -37,16 +40,32 @@ function launch(keys = "y|h", setup) {
         for (const id of ["ResetBinding", "CancelBinding", "ConfirmBinding", "AMKConfirm"]) {
             dialog.FindChild(id).SetParent(footer);
         }
+        setup?.(dialog);
+        const confirm = footer.FindChild("ConfirmBinding");
+        const initiallyEnabled = confirm.enabled;
         // Record even transient changes that a final-state check would miss.
-        for (const p of [dialog, shadow, paper]) {
+        for (const p of [dialog, shadow, paper, content]) {
             for (const method of ["AddClass", "RemoveClass"]) {
                 p[method] = cls => {
-                    if (cls.startsWith("AMK")) mutations.push([p.id || [...p.classes][0], method, cls]);
+                    if (cls === steady || (p !== content && cls.startsWith("AMK"))) {
+                        mutations.push([p.id || [...p.classes][0], method, cls]);
+                    }
+                    if (cls === steady && method === "AddClass") {
+                        // The guard must precede the first changes to the native controls.
+                        assert.ok(dialog.IsValid() && confirm.visible);
+                        assert.equal(confirm.enabled, initiallyEnabled);
+                        assert.ok(!content.BHasClass("AMKRecording"));
+                        assert.ok(!fields.FindChildTraverse("AMKReturn1"));
+                        for (const id of ["ClearBinding1", "ClearBinding2", "AddSecondaryBindingPanel", "ResetBinding"]) {
+                            const control = content.FindChildTraverse(id);
+                            assert.notEqual(control.hittest, false, id);
+                            assert.notEqual(control.hittestchildren, false, id);
+                        }
+                    }
                     Panel.prototype[method].call(p, cls);
                 };
             }
         }
-        setup?.(dialog);
     }}, current);
     u.settings.AddClass("SettingsPopupVisible");
     u.tick(3);
@@ -73,9 +92,12 @@ function watchLetters(d) {
 
 for (const via of ["primary", "secondary"]) {
     for (const release of [true, false]) {
-        test(via + " to H twice keeps changes inside the popup content with the listener " +
+        test(via + " to H twice marks only the first native capture with the listener " +
                 (release ? "released" : "retained"), () => {
-            const u = launch();
+            const u = launch("y|h", dialog => {
+                // Deadlock can disable Confirm while listening for an original key.
+                if (!release) dialog.FindChildTraverse("ConfirmBinding").enabled = false;
+            });
             const owner = new Panel("CameraOutBinder", u.body);
             owner.AddClass("BindingRow");
             owner.AddClass("hasPrimaryBinding");
@@ -86,6 +108,7 @@ for (const via of ["primary", "secondary"]) {
             const content = d.find("BindingsContainer").GetParent();
             assert.ok(content.BHasClass("AMKJump") && content.BHasClass("AMKConfirmReady"));
             assert.equal(d.confirm.GetParent().GetParent(), content);
+            assert.deepEqual(u.mutations, []);
             d.dialog.collapseSecondary = true;
             const field = d.find("AMKField4");
             field.handlers.onmousedown();
@@ -93,12 +116,15 @@ for (const via of ["primary", "secondary"]) {
             d.select(4);
             u.tick(0.1);
             assert.equal(content.BHasClass("AMKRecording"), !release);
+            assert.deepEqual(u.mutations, release ? [] : borrowed);
             const hidden = watchLetters(d);
 
             field.handlers.onmousedown();
+            assert.deepEqual(u.mutations, release ? [] : borrowed);
             d.select(4);
             u.tick(0.1);
             assert.deepEqual(hidden, []);
+            assert.deepEqual(u.mutations, borrowed);
             assert.ok(content.BHasClass("AMKRecording") && content.BHasClass("AMKKeepSecondary"));
             assert.ok(!content.BHasClass("AMKConfirmReady"));
             assert.deepEqual(u.clearedDrafts, [1, 0]);
@@ -115,7 +141,7 @@ for (const via of ["primary", "secondary"]) {
             assert.ok(!d.dialog.closed);
             d.click("CancelBinding");
             u.tick(0.5);
-            assert.deepEqual(u.mutations, []);
+            assert.deepEqual(u.mutations, borrowed);
             assert.deepEqual([...u.nativeSaves, ...u.commands], []);
             assert.equal(u.root.GetAttributeString("amk_jump_keys", ""), "y|h");
         });
@@ -135,7 +161,7 @@ test("the nested footer submits an extra edit only on explicit Confirm", () => {
     assert.deepEqual(u.commands, ['bind "v" "+in_mantle"']);
     assert.deepEqual(u.nativeSaves, []);
     assert.equal(u.root.GetAttributeString("amk_jump_keys", ""), "y|v");
-    assert.deepEqual(u.mutations, []);
+    assert.deepEqual(u.mutations, borrowed);
 });
 
 test("a corrected original goes through native Confirm in the nested popup", () => {
@@ -174,7 +200,9 @@ test("the popup reader can preview an untouched pair but never a borrowed record
         const next = u.secondary.handlers.onactivate();
         assert.deepEqual([next.face(3), next.face(4)], borrow ? [undefined, undefined] : ["B", "V"]);
         next.click("CancelBinding");
-        assert.deepEqual([...u.nativeSaves, ...u.commands, ...u.mutations], []);
+        assert.deepEqual([...u.nativeSaves, ...u.commands], []);
+        assert.deepEqual(u.mutations, borrow ? borrowed : []);
+        assert.ok(!next.dialog.BHasClass(steady));
     }
 });
 
@@ -189,6 +217,31 @@ function selectH(release = true) {
     assert.ok(field.BHasClass("ShowCursor"));
     return {u, d, field};
 }
+
+test("a changed original keeps extra clicks on the text path without marking the popup", () => {
+    const u = launch();
+    const d = u.secondary.handlers.onactivate();
+    d.type("V");
+    d.select(4);
+    d.select(4);
+    u.tick(0.5);
+    assert.ok(d.find("AMKEntry").BHasKeyFocus());
+    d.click("CancelBinding");
+    assert.deepEqual([...u.mutations, ...u.clearedDrafts, ...u.requests, ...u.commands, ...u.nativeSaves], []);
+});
+
+test("a late second H activation cannot mark a cancelled or replaced popup", () => {
+    for (const replace of [false, true]) {
+        const {u, d, field} = selectH();
+        field.handlers.onmousedown();
+        assert.deepEqual(u.mutations, []);
+        if (replace) u.primary.handlers.onactivate();
+        else d.click("CancelBinding");
+        field.handlers.onactivate();
+        u.tick(1);
+        assert.deepEqual([...u.mutations, ...u.clearedDrafts, ...u.requests, ...u.commands, ...u.nativeSaves], []);
+    }
+});
 
 test("reselecting H never drops the active slot while waiting for native capture", () => {
     for (const route of ["retained", "released", "blurred"]) {
@@ -238,6 +291,7 @@ test("dragging off H after blur or timing out a capture releases the highlight",
         }
         u.tick(1);
         assert.equal(u.requests.length, activate ? 2 : 0);
+        assert.deepEqual(u.mutations, activate ? borrowed : []);
         assert.ok(!field.BHasClass("ShowCursor"));
         assert.ok(!d.find("AMKBinding4").BHasClass("Active"));
         assert.equal(d.face(4), "H");
@@ -267,6 +321,7 @@ test("changing slots or closing a pending recorder never reactivates H", () => {
             assert.deepEqual(u.requests, []);
             if (next) next.click("CancelBinding");
         }
+        assert.deepEqual(u.mutations, borrowed);
         assert.deepEqual([...u.commands, ...u.nativeSaves], []);
     }
 });
@@ -309,6 +364,6 @@ test("a superseded popup cannot reclaim focus on a press, retry or late text eve
         assert.equal(d.face(4), "H", phase);
         assert.ok(!d.confirm.focused);
         next.click("CancelBinding");
-        assert.deepEqual([...u.commands, ...u.requests, ...u.nativeSaves, ...u.clearedDrafts], []);
+        assert.deepEqual([...u.commands, ...u.requests, ...u.nativeSaves, ...u.clearedDrafts, ...u.mutations], []);
     }
 });

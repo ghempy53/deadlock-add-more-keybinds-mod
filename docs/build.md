@@ -1,6 +1,6 @@
 # Building the Jump prototype
 
-The J60 test build writes **`add-more-keybinds-jump-capture.vpk`** to the repository root. Run the commands below there. Use `--reset` to rebuild J59 in `archive/`. See [archived variants and flags](../archive/README.md) and the [earlier build notes](archived-builds.md) for older packages.
+The J61 test build writes **`add-more-keybinds-jump-steady.vpk`** to the repository root. Run the commands below there. Use `--capture` to rebuild J60 in `archive/`. See [archived variants and flags](../archive/README.md) and the [earlier build notes](archived-builds.md) for older packages.
 
 ## Test a checkout
 
@@ -18,7 +18,7 @@ These checks run locally. The repository uses no CI/CD, so run all three before 
 
 ## Inspect the assembled scripts
 
-Inspect the J60 editor, Hideout script and storage code below. Substitute `live=59` for the Reset test, `live=58` for the Confirm test, `live=57` for the selected Space test, `live=56` for the idle keycap test, `live=55` for the native tint test, `live=54` for the first HTTPS label build, `live=53` for the packaged page test, `live=52` for the archived synthetic check or omit `live=True` to inspect J48.
+Inspect the J61 editor, Hideout script and storage code below. Substitute `live=60` for the capture test, `live=59` for the Reset test, `live=58` for the Confirm test, `live=57` for the selected Space test, `live=56` for the idle keycap test, `live=55` for the native tint test, `live=54` for the first HTTPS label build, `live=53` for the packaged page test, `live=52` for the archived synthetic check or omit `live=True` to inspect J48.
 
 ```sh
 (cd tools && python3 -B -c 'import build, sys; sys.stdout.buffer.write(build.script_source(protected=True, live=True))')
@@ -28,15 +28,17 @@ cat src/slot_account.js src/slot_memory.js src/amk-v1.html
 
 ## Rebuild and review a change
 
-Install [Modlock v0.1.150](https://github.com/paralin/modlock/releases/tag/v0.1.150) on your PATH, set `MODLOCK` to its absolute path or place it at `.tools/modlock`. Run `python3 tools/build.py` to compile J60 and verify the decompiled resources.
+Install [Modlock v0.1.150](https://github.com/paralin/modlock/releases/tag/v0.1.150) on your PATH, set `MODLOCK` to its absolute path or place it at `.tools/modlock`. Run `python3 tools/build.py` to compile J61 and verify the decompiled resources.
 
-[The Python tests](../tests/test_build.py) check seven entries, their CRCs and the compiled script data. The three layouts, stylesheet and calibration file are unchanged from J59. Archive checks compare J46 and J48–J59 scripts with their assemblies. [The snapshot](../tests/build-digests.json) records the assembled inputs and every VPK.
+[The Python tests](../tests/test_build.py) check seven entries, their CRCs and the compiled script data. The three layouts and calibration file are unchanged from J60. Archive checks compare J46 and J48–J60 scripts with their assemblies. [The snapshot](../tests/build-digests.json) records the assembled inputs and every VPK.
 
-J60 selects the `// @capture` sections in [extra_jump.js](../src/extra_jump.js) and [native_editor.js](../src/native_editor.js). Earlier builds use `// @legacyCapture` where present. Each section ends at `// @endcapture`. J60 scopes editor styling to `PopupContent` in the native dialog, keeps the selected field highlighted as capture switches and avoids hiding unchanged keycaps. The [Windows check](usage.md#j60-windows-check) isolates the second click before any wheel input.
+J61 adds the `// @steady` through `// @endsteady` block. When an extra field first borrows the native recorder, the script marks only the native Jump popup with `AMKSteadyCapture`. The builder appends [steady_capture.css](../src/steady_capture.css) to disable the three entrance animations on that popup, its background and its shadow. Masks, the `Hidden` transition, focus and gameplay are unchanged. The visual effect remains unverified on Windows.
 
-J59 and J60 include the `// @reset` through `// @endreset` block. It enables hit testing on the [extra editor’s footer](../src/row-editor.xml) and adds a click handler that takes no action. [On J59](history.md#j59-on-windows), a second click on the disabled Reset left the popup open. Clicking outside the extra editor still cancels.
+J60 and J61 select the `// @capture` sections in [extra_jump.js](../src/extra_jump.js) and [native_editor.js](../src/native_editor.js). Earlier builds use `// @legacyCapture` where present. Each section ends at `// @endcapture`. The editor scopes styling to `PopupContent`, keeps the selected field highlighted during capture and avoids hiding unchanged keycaps.
 
-J58 through J60 use the `// @confirm` sections. Earlier builds use the `// @unconfirmed` alternatives where present. Each section ends at `// @endconfirm`. The builder appends [confirm.css](../src/confirm.css) after [idle_keys.css](../src/idle_keys.css) and [focus_key.css](../src/focus_key.css) in [the base stylesheet](../src/extra_jump.css). J57 retains the idle and focus rules. J56 retains only the idle rules.
+J59 through J61 include the `// @reset` through `// @endreset` block. It enables hit testing on the [extra editor’s footer](../src/row-editor.xml) and adds a click handler that takes no action. [On J59](history.md#j59-on-windows), a second click on the disabled Reset left the popup open. Clicking outside the extra editor still cancels.
+
+J58 through J61 use the `// @confirm` sections. Earlier builds use the `// @unconfirmed` alternatives where present. Each section ends at `// @endconfirm`. The builder appends [confirm.css](../src/confirm.css) after [idle_keys.css](../src/idle_keys.css) and [focus_key.css](../src/focus_key.css) in [the base stylesheet](../src/extra_jump.css). J57 retains the idle and focus rules. J56 retains only the idle rules.
 
 After an intentional change, rebuild first. Generate a candidate snapshot and review it before replacing the checked-in one.
 
@@ -49,7 +51,7 @@ Investigate unexpected changes, especially to archived packages. When the differ
 
 ## Slot memory experiment
 
-J55 through J60 retain the [J54 account and storage design](confirmed-slots.md). These builds request the [hosted page](confirmed-slots.md#storage-and-privacy) only after resolving the account and use the same saved records. J53 packages the HTML. Run the slot and page tests with the full Node suite.
+J55 through J61 retain the [J54 account and storage design](confirmed-slots.md). These builds request the [hosted page](confirmed-slots.md#storage-and-privacy) only after resolving the account and use the same saved records. J53 packages the HTML. Run the slot and page tests with the full Node suite.
 
 The [reviewed HTML](../src/amk-v1.html) has a hash-pinned inline script. Preserve the page bytes for J53 rollback. Review any future page change, including the content security policy, separately from the package build. Compare the served bytes with the reviewed source before a handoff. The builder performs no deployment.
 
@@ -67,7 +69,7 @@ In J50 the [observer](../src/live_map.js) loads only in `popup_keybind_map.xml`.
 
 [The builder](../tools/build.py) composes the editor and Hideout scripts from named [shared modules](../src/shared/) for profile parsing, input services, engine lookups and previews. `// @shared` includes expand at build time. Sections marked `// @guarded` select current code, with optional `// @original` alternatives for archived builds. Both branches end at `// @endguarded`.
 
-After the J48 assembly step, [live_version](../tools/live_version.py) applies the J60 prefixes and substitutes [fixed targets](../src/live_targets.js) for the broad interface inventory. The [reader](../src/native_reader.js) retains the guarded checks in the [Hideout](../src/native_hud.js), [Settings and Bind Hotkey](../src/native_editor.js). The map stays outside editor lookups. The Hideout runs its check on request. [Owner checks](../src/binding_owners.js) and [save guards](../src/guarded_save.js) still apply.
+After the J48 assembly step, [live_version](../tools/live_version.py) applies the J61 prefixes and substitutes [fixed targets](../src/live_targets.js) for the broad interface inventory. The [reader](../src/native_reader.js) retains the guarded checks in the [Hideout](../src/native_hud.js), [Settings and Bind Hotkey](../src/native_editor.js). The map stays outside editor lookups. The Hideout runs its check on request. [Owner checks](../src/binding_owners.js) and [save guards](../src/guarded_save.js) still apply.
 
 Run `node --test tests/binding_owners.test.js tests/guarded_save.test.js` for the J48 safeguards. Run `node --test tests/native*.test.js tests/binding_context.test.js` to compare with J46. The [J48 Windows result](history.md#windows-test-after-pr-48) covers the read-only paths. The [diagnostic audit](diagnostic-audit.md) rules out repeating this scan without new evidence.
 

@@ -1,8 +1,10 @@
 # Add More Keybinds development
 
-**[J60 is ready for the popup flicker check](usage.md#j60-windows-check).** Open through J and select H twice. Pause before any wheel input and cancel without saving. [Install and rollback](download.md)
+**[J61 continues mouse input checks](usage.md#j61-windows-check).** Preview wheel up in slot 3 and cancel without saving. [Install and rollback](download.md)
 
 ## Resume here
+
+**[J60 on Windows](history.md#j60-on-windows)** confirmed a brief flash across the whole popup before scrolling. This closes dedicated Windows testing for flicker. [J61](history.md#j61-on-mac) makes one final adjustment to the native opening animation. Its visual effect is unverified. Continue Jump validation without another flicker test.
 
 **[J59 on Windows](history.md#j59-on-windows)** passed repeated Reset, outside-click cancellation and wheel-down conflict detection. Keep background clicks equivalent to Cancel. The player noticed a possible flash across the popup when selecting H again. [J60](history.md#j60-on-mac) changes where the mod applies its styles and keeps the selected field highlighted during the switch to mouse capture.
 
@@ -37,7 +39,7 @@ The [J50 Windows run](history.md#windows-test-after-pr-53) finished the map inve
 
 ## What remains unverified
 
-The [J53–J60 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
+The [J53–J61 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
 
 The [guarded save](../src/guarded_save.js) waits for a changed native pair before requesting extra edits. [Simulations](../tests/guarded_save.test.js) cover failures and partial changes. Changing an original key and an extra in one confirmation remains unverified on Windows. The successful restart test covered an edit to the extras alone.
 
