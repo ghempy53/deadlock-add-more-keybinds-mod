@@ -11,7 +11,13 @@ function popupTargets(dialog, row) {
 // @endguarded
 // Probe live native controls only on the Jump path. The + editor is a
 // different object and must never stand in for a PopupKeybind sample.
+// @capture
+function inspectNativePopup(content, row, original) {
+    // Native ownership and lifecycle belong to PopupKeybind itself.
+    var dialog = panel;
+// @legacyCapture
 function inspectNativePopup(dialog, row, original) {
+// @endcapture
     function log(s) { $.Msg("[Jump] J46 popup " + s); }
 // @guarded
     function targets() { return popupTargets(dialog, row); }
@@ -35,7 +41,11 @@ function inspectNativePopup(dialog, row, original) {
                 (!row || (row.IsValid() && row.GetAttributeString("amk46_edit", "") === edit));
         }
         function pristine() {
+// @capture
+            return !content.BHasClass("AMKRecording") && !root.GetAttributeString(cache, "") &&
+// @legacyCapture
             return !dialog.BHasClass("AMKRecording") && !root.GetAttributeString(cache, "") &&
+// @endcapture
                 read(find("PrimaryDisplayGlyph")) === original[0] &&
                 read(find("SecondaryDisplayGlyph")) === original[1];
         }

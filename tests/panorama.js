@@ -198,6 +198,12 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
         entry.handlers.ontextentrychange();
         tick();
     }
+    function recording(popup) {
+        // Earlier builds marked PopupKeybind. The nested fixture also models
+        // its separate content panel, the parent of the four binding fields.
+        const fields = popup.FindChildTraverse("BindingsContainer");
+        return popup.BHasClass("AMKRecording") || !!fields?.GetParent().BHasClass("AMKRecording");
+    }
     function load(panel) {
         vm.runInNewContext(source, { ...globals, $: {
             GetContextPanel: () => panel,
@@ -218,14 +224,14 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
                     if (!panel.ignoreRequest) panel.record(index);
                 } else if (event === "CitadelClearSingleKeybinding") {
                     assert.equal(target.id, "ClearBinding" + (index + 1));
-                    assert.equal(target.GetParent(), panel);
-                    assert.ok(panel.BHasClass("AMKRecording"));
-                    assert.equal(panel.FindChild("ConfirmBinding").visible, false);
+                    assert.equal(target, panel.FindChildTraverse("ClearBinding" + (index + 1)));
+                    assert.ok(recording(panel));
+                    assert.equal(panel.FindChildTraverse("ConfirmBinding").visible, false);
                     clearedDrafts.push(index);
                     panel.clearDraft(index);
                 } else if (event === "CitadelConfirmKeyBind") {
-                    assert.equal(target, panel.FindChild("ConfirmBinding"));
-                    assert.ok(target.enabled && target.visible && !panel.BHasClass("AMKRecording"));
+                    assert.equal(target, panel.FindChildTraverse("ConfirmBinding"));
+                    assert.ok(target.enabled && target.visible && !recording(panel));
                     panel.confirmBinding();
                 } else if (event === "Activated") {
                     assert.equal(index, "mouse");
@@ -287,7 +293,7 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
         native.SetPanelEvent("onactivate", dialog.confirmBinding);
         new Panel("CancelBinding", dialog).SetPanelEvent("onactivate", dialog.close);
         dialog.record = index => {
-            assert.equal(native.visible, !dialog.BHasClass("AMKRecording"), "native Confirm belongs only to original edits");
+            assert.equal(native.visible, !recording(dialog), "native Confirm belongs only to original edits");
             assert.ok(!groups.some(g => g.BHasClass("Active")), "do not restart a live recorder");
             groups[index].AddClass("Active");
             fields[index].AddClass("ShowCursor");

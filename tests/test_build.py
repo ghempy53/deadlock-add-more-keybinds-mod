@@ -123,6 +123,16 @@ class BuildTests(unittest.TestCase):
         for name in ("PrimaryBinding", "SecondaryBinding", "AMKField3", "AMKField4"):
             self.assertIsNotNone(bindings.find(f".//*[@id='{name}']"), name)
 
+    def test_native_capture_scope_includes_fields_and_buttons(self):
+        popup = ET.fromstring(self.files["citadel_popup_keybind.xml"])
+        self.assertEqual(len(popup.findall(".//*[@id='BindingsContainer']")), 1)
+        content = popup.find(".//*[@id='BindingsContainer']/..")
+        self.assertIn("PopupContent", content.get("class", "").split())
+        for name in ("CancelBinding", "ConfirmBinding", "AMKConfirm"):
+            buttons = popup.findall(f".//*[@id='{name}']")
+            self.assertEqual(len(buttons), 1, name)
+            self.assertEqual(content.findall(f".//CitadelButton[@id='{name}']"), buttons, name)
+
     def test_native_idle_copies_keep_capture_and_cursor_in_place(self):
         popup = ET.fromstring(self.files["citadel_popup_keybind.xml"])
         for index, name in enumerate(("Primary", "Secondary")):
@@ -166,9 +176,9 @@ class BuildTests(unittest.TestCase):
                 build.replace_count("marker" * count, "marker", "new", 2)
         for name in ("amk_discovery.js", "extra_jump.js"):
             script = self.files[name]
-            self.assertIn(b"[Jump] J59 ", script, name)
+            self.assertIn(b"[Jump] J60 ", script, name)
             self.assertNotIn(b"// @", script, name)
-            for version in (46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58):
+            for version in (46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59):
                 self.assertNotIn(f"J{version} ".encode(), script, name)
                 self.assertNotIn(f"amk{version}_".encode(), script, name)
 
@@ -319,29 +329,42 @@ class BuildTests(unittest.TestCase):
         self.assertTrue(script_data(current["panorama/scripts/amk_discovery.vjs_c"]) == expected,
                         "Unexpected J58 HUD change")
 
-    def test_confirm_rollback_and_reset_only_change(self):
-        confirm = unpack((build.ARCHIVE / "add-more-keybinds-jump-confirm.vpk").read_bytes())
-        current = unpack(build.DEST.read_bytes())
-        self.assertEqual(set(confirm), set(current))
-        self.assertEqual(self.files["extra_jump.css"], build.style_source(live=58))
-        for path, data in confirm.items():
+    def assert_editor_only_change(self, previous, package, version, feature):
+        before = unpack(previous.read_bytes())
+        after = unpack(package.read_bytes())
+        self.assertEqual(set(before), set(after))
+        prior_version = version - 1
+        self.assertEqual(build.style_source(live=version), build.style_source(live=prior_version))
+        for path, data in before.items():
             if not path.endswith(".vjs_c"):
-                self.assertTrue(data == current[path], f"Changed J58 resource {path}")
+                self.assertTrue(data == after[path], f"Changed J{prior_version} resource {path}")
 
         module = build.module_source
 
-        def without_reset(*args, **kwargs):
-            return module(*args, **dict(kwargs, reset=False))
+        def without_feature(*args, **kwargs):
+            kwargs[feature] = False
+            return module(*args, **kwargs)
 
         for name, source in (("extra_jump", build.script_source), ("amk_discovery", build.discovery_hud)):
             path = f"panorama/scripts/{name}.vjs_c"
-            prior = script_data(confirm[path])
-            self.assertTrue(prior == source(live=58), f"Archived J58 {name} changed")
-            expected = prior.replace(b"J58", b"J59").replace(
-                b"amk58_", b"amk59_").replace(b"AMK58Storage", b"AMK59Storage")
-            with patch.object(build, "module_source", side_effect=without_reset):
-                self.assertTrue(source(live=59) == expected, f"J59 changed {name} outside Reset blocks")
-            self.assertEqual(script_data(current[path]) != expected, name == "extra_jump")
+            prior = script_data(before[path])
+            current = script_data(after[path])
+            self.assertTrue(prior == source(live=prior_version), f"Archived J{prior_version} {name} changed")
+            self.assertTrue(current == source(live=version), f"Stale J{version} {name}")
+            expected = prior
+            for pattern in ("J{}", "amk{}_", "AMK{}Storage"):
+                expected = expected.replace(pattern.format(prior_version).encode(), pattern.format(version).encode())
+            with patch.object(build, "module_source", side_effect=without_feature):
+                self.assertTrue(source(live=version) == expected, f"J{version} changed {name} outside {feature} blocks")
+            self.assertEqual(current != expected, name == "extra_jump")
+
+    def test_confirm_rollback_and_reset_only_change(self):
+        self.assert_editor_only_change(build.ARCHIVE / "add-more-keybinds-jump-confirm.vpk",
+                                       build.ARCHIVE / "add-more-keybinds-jump-reset.vpk", 59, "reset")
+
+    def test_reset_rollback_and_capture_only_change(self):
+        self.assert_editor_only_change(build.ARCHIVE / "add-more-keybinds-jump-reset.vpk",
+                                       build.DEST, 60, "capture")
 
     def test_local_labels_rollback_and_unchanged_resources(self):
         archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-labels.vpk").read_bytes())

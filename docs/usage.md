@@ -1,12 +1,16 @@
 # Jump with four keys
 
+## J60 Windows check
+
+After the merge, [install J60 from main](download.md). Leave **Confirm** untouched.
+
+1. In **Settings → Keybinds → Movement**, check that **Jump / mantle** shows **Space, J, Y, H** in order. If a key is missing or out of order, stop. Otherwise click **J**.
+2. Click **H** in slot 4. If the cursor doesn’t blink there, click **Cancel** and stop. While it blinks, click **H** again.
+3. Pause without scrolling or pressing a key. Did the popup stay steady on the second click? Click **Cancel** without saving.
+
 ## J59 Windows check
 
-After the merge, [install J59 from main](download.md). Leave the row’s Reset and the popup’s **Confirm** untouched.
-
-1. In **Settings → Keybinds → Movement**, wait up to 15 seconds for **Jump / mantle** to show **Space, J, Y, H** in order. If the order differs or a key is missing, stop. Otherwise click **Y** in slot 3.
-2. In the popup, click the circular **Reset** arrow immediately left of **Cancel**. Space and J should stay, slots 3 and 4 should be empty, Reset should turn gray and Confirm should stay green. If anything differs, cancel if possible and stop.
-3. Click the gray **Reset** again. Does the popup stay open with the same fields and buttons? If it stays open, click **Cancel** without saving. Stop here.
+[Reset and outside-click cancellation passed](history.md#j59-on-windows). The player opened the popup through J and reported that the whole popup may have flickered when they clicked H a second time. Scrolling down then showed the wheel-down icon and a **Move Hideout Camera Out** conflict. Cancel restored the normal view.
 
 ## J58 Windows check
 
@@ -18,7 +22,7 @@ The [J57 color check passed on Windows](history.md#j57-on-windows). Opening Jump
 
 ## Open the editor
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J59 uses the same browser storage as J54 through J58 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J60 uses the same browser storage as J54 through J59 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
 
 Earlier console assignments without a saved slot order won’t appear automatically. **A blank field can still have a working console binding.** In the [Windows test](history.md#j51-on-windows), all six Jump keys worked after relaunch, even though the row showed only Space and J. Leave working keys as they are.
 
@@ -59,7 +63,7 @@ When another action conflicts, its name appears below the red key if available. 
 
 If the editor receives a key it can't use, **Unsupported key** appears under that field. **Confirm** stays disabled until you replace or clear every rejected selection. The **+** editor only sees typed characters. Keys that produce no text may give no feedback there.
 
-In this editor, **Reset** clears the visible extra fields and any warnings for review. **Cancel** discards the change. **Confirm** requests removal of the displayed extras and leaves the first two keys alone. The editor skips removal for known conflicts and for restored labels without independent ownership evidence.
+In this editor, **Reset** clears the visible extra fields and any warnings for review. **Cancel** or a click on the dimmed background discards the draft. **Confirm** requests removal of the displayed extras and leaves the first two keys alone. The editor skips removal for known conflicts and for restored labels without independent ownership evidence.
 
 Click either original key to open Deadlock’s binding dialog. You can switch back and forth between the original and extra fields. To record a mouse button (3–5) or wheel direction in an extra field, click that field again while the cursor is blinking, before changing the original keys.
 

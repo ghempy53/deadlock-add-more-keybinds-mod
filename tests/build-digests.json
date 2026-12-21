@@ -1,16 +1,16 @@
 {
   "assembly": {
     "amk-v1.html": "2d509dc024453ee5c33e0e82680756e5a3c9e720efb464e6d807b5f0b5f2dfda",
-    "amk_discovery.js": "ec3c3333e0e8e8927d05da9ccee6ffc2fd7cc035b15092a748a8ac6a77c371f9",
+    "amk_discovery.js": "9be27764e6c04e571dc7fc1d28ca37fe25a95e51876751e3af735fe5ce524eba",
     "amk_j44_control.vcfg": "fc8c949572e3d612b7c0c3ebdf076e8ccff86afe75fc0c88dc2527961a3d91c6",
     "citadel_popup_keybind.xml": "a52c4424bf04cfd187ebc0004c948064e9c474e0208994a8f2e70d3382bf0c67",
     "extra_jump.css": "8eb77ee550949af6c43047335c55631a27236fdacfa9ee591a9027d01828732c",
-    "extra_jump.js": "64f89b841924f3fdb53e2f6b3250cdd5dcaffa93d544dc470789a9f453a292e2",
+    "extra_jump.js": "2b2da269603427680f0379c4862f5aad37f5ca28088b9e0bbb015efb772ac749",
     "hud_hideout.xml": "9e1517c12fc4851c6b6d47f0f9a7d3b96c395a94cf31249fb4682290ec53024b",
     "popup_settings.xml": "87f00aac648a2e4137129d898fa6b81f4ebdde43821922f5194aa7ca606e01d1"
   },
   "packages": {
-    "add-more-keybinds-jump-reset.vpk": "a5df3946721677acb23a11a39fc5c08cbdb2c75cf0ceef8b474b756ff1d2d63f",
+    "add-more-keybinds-jump-capture.vpk": "72368952ad110eb4cafd5b65d335890a54308d5ce7750cc8586293a988e6e356",
     "archive/add-more-keybinds-jump-check.vpk": "7ce20deaf6e801a8678b9cf5f751f7ded1f676803e635c40ec8d3c29d68fd5a1",
     "archive/add-more-keybinds-jump-confirm.vpk": "b353f478a68c14e611af2914fa301107855f971a98617914f661e269511468aa",
     "archive/add-more-keybinds-jump-controls.vpk": "463e82d1c320913750cd80bbe6b61848b5e341ac374a3b94fe78e66019cc3e8d",
@@ -29,6 +29,7 @@
     "archive/add-more-keybinds-jump-native.vpk": "dba1203f85240359149b692c8b90b13d27d788488a0ab5e49eaf2d3420a37b05",
     "archive/add-more-keybinds-jump-persistence.vpk": "5a492e34801d2a31354b53a97e60ba63f904552d95493479c1cd161b5ccb57ad",
     "archive/add-more-keybinds-jump-profile.vpk": "4f5e5cfd56f4bc00448029182219312b34225be30bebd2692241e5d4c3f02ab3",
+    "archive/add-more-keybinds-jump-reset.vpk": "a5df3946721677acb23a11a39fc5c08cbdb2c75cf0ceef8b474b756ff1d2d63f",
     "archive/add-more-keybinds-jump-slot-memory.vpk": "069d9fa19cb96baee1f6d8372f8e3a0bae4991b34ddd80499345331c0f3a401d",
     "archive/add-more-keybinds-jump-tint.vpk": "d5779d2f7fd465ceadf59200ecae36045602948354728739f966b24080704651",
     "archive/add-more-keybinds-jump-tokens.vpk": "a76ab2647aaa1a0b6521b6ae5da2a90d4345263ad3c50b64a6f7de3478299666",
