@@ -1,6 +1,6 @@
 # Four keys for Jump
 
-[Latest Windows result](#j59-on-windows) · [Current scope and open questions](README.md)
+[Latest Windows result](#j60-on-windows) · [Current scope and open questions](README.md)
 
 Earlier “next check” notes describe the investigation at that point. The results below cover one setup. Screenshots document what the player saw and may include other mods.
 
@@ -494,6 +494,18 @@ The [pinned popup styles](https://github.com/SteamTracking/GameTracking-Deadlock
 J60 keeps the changing classes and temporary controls inside the native popup’s content panel. It reuses visible key labels and preserves the selection when the player clicks the same extra field again. Moving to a different field still waits for a working listener. A delayed focus retry stops if a newer Jump popup has opened. The game still owns the original bindings and their validation. The extra editor retains background cancellation.
 
 The [popup tests](../tests/popup_capture.test.js) cover both original entry points, a delayed or refused capture, focus loss during a press, changing slots, replacing a popup, the wheel-down conflict, cancellation and confirmation. The [Windows check](usage.md#j60-windows-check) isolates the second click before any wheel input.
+
+## J60 on Windows
+
+[PR #64](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/64) merged at `869dc97`. The main download matched the reviewed J60 package. On build 10973, revision 11359858, the player reported a very brief flash across the whole popup on the second click on H after opening through J. The flash came before any wheel input. This was the final dedicated Windows flicker check.
+
+F7 showed the J60 watcher, editor attachment, an HTTPS record found for a ready account, then `popup=copy,active` and one listening message for slot 4. Replaying the packaged script produced that sequence when the original listener released on the first click and the second click requested native capture. Keeping the listener active produced two listening messages. The log supports the first sequence but cannot establish what the game rendered.
+
+## J61 on Mac
+
+The [native style](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/popups/citadel_popup_keybind.css#L89-L142) applies a 0.25-second opening animation to the popup, its paper and shadow. When the native Jump popup first lends a field to the extra slots, J61 [disables that animation](../src/steady_capture.css) on those three panels before the controls change. Ordinary opening, field highlights, closing transitions and the separate extra editor keep their existing styles. An immediate switch during opening could shorten the reveal.
+
+[Popup tests](../tests/popup_capture.test.js) check when the marker takes effect. [Package tests](../tests/test_build.py) compare the compiled rules and scripts to J60. The cause and visual outcome remain unverified. This is the final flicker adjustment. Continue with [wheel-up capture](usage.md#j61-windows-check) and Cancel.
 
 ## What remains open
 

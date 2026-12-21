@@ -1,12 +1,16 @@
 # Jump with four keys
 
+## J61 Windows check
+
+After the merge, [install J61 from main](download.md). Leave **Confirm** untouched.
+
+1. In **Settings → Keybinds → Movement**, check that **Jump / mantle** shows **Space, J, Y, H** in order. If a key is missing or out of order, stop. Otherwise click **Space**.
+2. Click **Y** in slot 3. If the cursor doesn’t blink there, click **Cancel** and stop. While it blinks, click **Y** again.
+3. Scroll **up** one notch. Note what appears in slot 3, including any conflict warning. Click **Cancel** without saving and stop.
+
 ## J60 Windows check
 
-After the merge, [install J60 from main](download.md). Leave **Confirm** untouched.
-
-1. In **Settings → Keybinds → Movement**, check that **Jump / mantle** shows **Space, J, Y, H** in order. If a key is missing or out of order, stop. Otherwise click **J**.
-2. Click **H** in slot 4. If the cursor doesn’t blink there, click **Cancel** and stop. While it blinks, click **H** again.
-3. Pause without scrolling or pressing a key. Did the popup stay steady on the second click? Click **Cancel** without saving.
+[On J60](history.md#j60-on-windows), the whole popup flashed briefly when the player opened through J and clicked H a second time, before any wheel input. This was the last dedicated flicker check.
 
 ## J59 Windows check
 
@@ -22,7 +26,7 @@ The [J57 color check passed on Windows](history.md#j57-on-windows). Opening Jump
 
 ## Open the editor
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J60 uses the same browser storage as J54 through J59 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J61 uses the same browser storage as J54 through J60 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
 
 Earlier console assignments without a saved slot order won’t appear automatically. **A blank field can still have a working console binding.** In the [Windows test](history.md#j51-on-windows), all six Jump keys worked after relaunch, even though the row showed only Space and J. Leave working keys as they are.
 

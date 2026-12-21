@@ -176,9 +176,9 @@ class BuildTests(unittest.TestCase):
                 build.replace_count("marker" * count, "marker", "new", 2)
         for name in ("amk_discovery.js", "extra_jump.js"):
             script = self.files[name]
-            self.assertIn(b"[Jump] J60 ", script, name)
+            self.assertIn(b"[Jump] J61 ", script, name)
             self.assertNotIn(b"// @", script, name)
-            for version in (46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59):
+            for version in (46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60):
                 self.assertNotIn(f"J{version} ".encode(), script, name)
                 self.assertNotIn(f"amk{version}_".encode(), script, name)
 
@@ -329,13 +329,17 @@ class BuildTests(unittest.TestCase):
         self.assertTrue(script_data(current["panorama/scripts/amk_discovery.vjs_c"]) == expected,
                         "Unexpected J58 HUD change")
 
-    def assert_editor_only_change(self, previous, package, version, feature):
+    def assert_editor_only_change(self, previous, package, version, feature, *, stylesheet=None):
         before = unpack(previous.read_bytes())
         after = unpack(package.read_bytes())
         self.assertEqual(set(before), set(after))
         prior_version = version - 1
-        self.assertEqual(build.style_source(live=version), build.style_source(live=prior_version))
+        prior_css = build.style_source(live=prior_version)
+        extra_css = (build.SOURCE / stylesheet).read_bytes() if stylesheet else b""
+        self.assertEqual(build.style_source(live=version), prior_css + extra_css)
         for path, data in before.items():
+            if stylesheet and path == "panorama/styles/extra_jump.vcss_c":
+                continue
             if not path.endswith(".vjs_c"):
                 self.assertTrue(data == after[path], f"Changed J{prior_version} resource {path}")
 
@@ -364,7 +368,29 @@ class BuildTests(unittest.TestCase):
 
     def test_reset_rollback_and_capture_only_change(self):
         self.assert_editor_only_change(build.ARCHIVE / "add-more-keybinds-jump-reset.vpk",
-                                       build.DEST, 60, "capture")
+                                       build.ARCHIVE / "add-more-keybinds-jump-capture.vpk", 60, "capture")
+
+    def test_capture_rollback_and_scoped_popup_animation(self):
+        previous = build.ARCHIVE / "add-more-keybinds-jump-capture.vpk"
+        self.assert_editor_only_change(previous, build.DEST, 61, "steady", stylesheet="steady_capture.css")
+        layout = ET.fromstring(self.files["citadel_popup_keybind.xml"])
+        popup = layout.find("PopupKeybind")
+        self.assertIn("PopupPanel", popup.get("class", "").split())
+        for name in ("PopupBackground", "PopupBackgroundShadow", "PopupContent"):
+            self.assertEqual(len(popup.findall(f"./Panel[@class='{name}']")), 1)
+        styles = [node.get("src") for node in layout.findall("./styles/include")]
+        self.assertEqual(styles[-2:], ["s2r://panorama/styles/popups/citadel_popup_keybind.vcss",
+                                       "s2r://panorama/styles/extra_jump.vcss"])
+
+        # The first four bytes of each compiled stylesheet DATA block vary
+        # with the contents. Compare the complete rule text after that prefix.
+        path = "panorama/styles/extra_jump.vcss_c"
+        before = script_data(unpack(previous.read_bytes())[path])[4:]
+        after = script_data(unpack(build.DEST.read_bytes())[path])[4:]
+        scope = b"PopupKeybind.PopupPanel.AMKSteadyCapture"
+        selectors = [scope, scope + b" .PopupBackground", scope + b" .PopupBackgroundShadow"]
+        self.assertNotIn(b"AMKSteadyCapture", before)
+        self.assertEqual(after, before + b",".join(selectors) + b"{animation-name: none;}")
 
     def test_local_labels_rollback_and_unchanged_resources(self):
         archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-labels.vpk").read_bytes())
