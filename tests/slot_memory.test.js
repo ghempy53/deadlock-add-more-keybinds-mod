@@ -25,7 +25,8 @@ function fixture(revision, endpoint, live) {
 }
 
 const rollback = fixture(53, local, 53);
-const current = fixture(63, hosted, "True");
+const warning = "Editing extra keys may overwrite or remove existing console bindings.";
+const current = fixture(64, hosted, "True");
 function both(name, run) {
     for (const build of [rollback, current]) test("J" + build.revision + " " + name, () => run(build));
 }
@@ -187,7 +188,7 @@ test("a second Reset click stays inside the extra editor and Cancel preserves re
     assert.deepEqual(writes(u.disk), ["1:1:y:h"]);
 });
 
-both("reorders untrusted labels, replaces, compacts, preserves provenance, and clears", ({launch, populated, trusted}) => {
+both("reorders untrusted labels, replaces, compacts, preserves provenance, and clears", ({launch, populated, trusted, revision}) => {
     const u = launch(populated());
     const d = extra(u, 3);
     d.type("b");
@@ -215,11 +216,12 @@ both("reorders untrusted labels, replaces, compacts, preserves provenance, and c
     reset.click("AMKConfirm");
     again.tick(1);
     assert.deepEqual(writes(u.disk), ["1:1:v:b", "1:2:b:v", "1:3:n:v", "1:4:v:-", "1:5:-:-"]);
-    assert.deepEqual([...u.commands, ...again.commands], ['bind "n" "+in_mantle"', 'unbind "n"']);
+    assert.deepEqual([...u.commands, ...again.commands], revision >= 64 ?
+        ['bind "n" "+in_mantle"', 'unbind "b"', 'unbind "n"', 'unbind "v"'] : ['bind "n" "+in_mantle"', 'unbind "n"']);
     assert.deepEqual(labels(launch(u.disk)), ["", ""]);
 });
 
-both("restores mouse and wheel glyphs and replaces slot four alone", ({launch}) => {
+both("restores mouse and wheel glyphs and replaces slot four alone", ({launch, revision}) => {
     const u = launch();
     const d = u.primary.handlers.onactivate();
     d.press(3, "MouseButton4");
@@ -235,7 +237,8 @@ both("restores mouse and wheel glyphs and replaces slot four alone", ({launch}) 
     edit.press(4, "MouseWheelUp");
     edit.click("AMKConfirm");
     again.tick(1);
-    assert.deepEqual(again.commands, ['bind "mwheelup" "+in_mantle"']);
+    assert.deepEqual(again.commands, revision >= 64 ?
+        ['bind "mwheelup" "+in_mantle"', 'unbind "mwheeldown"'] : ['bind "mwheelup" "+in_mantle"']);
     assert.deepEqual(writes(u.disk), ["1:1:mouse4:mwheeldown", "1:2:mouse4:mwheelup"]);
 });
 
@@ -374,7 +377,7 @@ both("does not publish an interrupted batch or a known foreign owner", ({launch,
     assert.deepEqual(writes(v.disk), ["1:1:v:b"]);
 });
 
-both("mixed saves require native acknowledgement before publishing extras", ({launch, populated}) => {
+both("mixed saves require native acknowledgement before publishing extras", ({launch, populated, revision}) => {
     for (const accepted of [false, true]) {
         const u = launch(populated());
         const d = u.open();
@@ -385,7 +388,7 @@ both("mixed saves require native acknowledgement before publishing extras", ({la
         assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
         if (accepted) u.row.FindChildTraverse("keyboardSecondaryGlyph").FindChildTraverse("KeyboardLetter").text = "X";
         u.tick(2);
-        assert.deepEqual(u.commands, []);
+        assert.deepEqual(u.commands, accepted && revision >= 64 ? ['unbind "b"'] : []);
         assert.equal(writes(u.disk).length, accepted ? 2 : 1);
         if (accepted) assert.deepEqual(labels(launch(u.disk)), ["V", ""]);
     }
@@ -426,7 +429,7 @@ both("native-only controls survive disagreement between popup and Settings conte
     assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
 });
 
-for (const revision of [54, 55, 56, 57, 58, 59, 60, 61, 62]) test("J63 reads J" + revision + " labels and rolls back without replaying binds", () => {
+for (const revision of [54, 55, 56, 57, 58, 59, 60, 61, 62, 63]) test("J64 reads J" + revision + " labels and rolls back without replaying binds", () => {
     const previous = fixture(revision, hosted, revision);
     const disk = previous.populated();
     const u = current.launch(disk);
@@ -445,7 +448,7 @@ for (const revision of [54, 55, 56, 57, 58, 59, 60, 61, 62]) test("J63 reads J" 
     assert.deepEqual(writes(disk), ["1:1:v:b", "1:2:b:v"]);
 });
 
-test("J63 sends only the fixed address before the fragment and logs only storage status", () => {
+test("J64 sends only the fixed address before the fragment and logs only storage status", () => {
     const u = current.launch(storage(), {account: 123456789});
     add(u);
     u.tick(1);
@@ -458,15 +461,15 @@ test("J63 sends only the fixed address before the fragment and logs only storage
     assert.equal(read[1], write[1]);
     assert.notEqual(read[2], write[2]);
     assert.equal(read[3], write[3]);
-    assert.deepEqual(u.messages.filter(line => line.includes("[Jump] J63 https=")),
+    assert.deepEqual(u.messages.filter(line => line.includes("[Jump] J64 https=")),
         [current.status("EMPTY"), current.status("SAVED")]);
     for (const value of [read[1], read[3], hosted, "123456789"])
         assert.equal(u.messages.some(line => line.includes(value)), false);
 });
 
-test("J63 waits for a stable account before requesting the page and makes no guest record", () => {
+test("J64 waits for a stable account before requesting the page and makes no guest record", () => {
     const u = current.launch(storage(), {account: "local", wait: 1.75});
-    const skip = "[Jump] J63 https=SKIPPED account=UNAVAILABLE";
+    const skip = "[Jump] J64 https=SKIPPED account=UNAVAILABLE";
     assert.equal(u.messages.includes(skip), false);
     u.tick(0.25);
     assert.ok(u.messages.includes(skip));
@@ -484,7 +487,7 @@ test("J63 waits for a stable account before requesting the page and makes no gue
     assert.deepEqual(writes(u.disk), []);
 });
 
-test("J63 rejects a delayed page handshake after account loss, closure or the 12-second deadline", () => {
+test("J64 rejects a delayed page handshake after account loss, closure or the 12-second deadline", () => {
     for (const mode of ["lost", "closed", "expired", "delayed"]) {
         const u = current.launch(storage(), {hold: "ready", wait: 0.5});
         assert.deepEqual(u.urls, [hosted]);
@@ -506,7 +509,7 @@ test("J63 rejects a delayed page handshake after account loss, closure or the 12
     }
 });
 
-test("J63 abandons an unanswered read after four seconds and ignores its late response", () => {
+test("J64 abandons an unanswered read after four seconds and ignores its late response", () => {
     const u = current.launch(current.populated(), {hold: "READ", wait: 0.5});
     u.tick(3.75);
     assert.equal(u.messages.includes(current.status("NO_REPLY")), false);
@@ -558,7 +561,7 @@ test("restored Jump through Space shows the idle J beside Y and H, then cancels 
     assert.deepEqual([d.find("AMKPrimary").FindChildTraverse("KeyboardLetter").text,
         d.find("AMKSecondary").FindChildTraverse("KeyboardLetter").text, d.face(3), d.face(4)],
         ["SPACE", "J", "Y", "H"]);
-    assert.deepEqual(u.messages.filter(line => line.includes("J63 popup=")), ["[Jump] J63 popup=focus,copy"]);
+    assert.deepEqual(u.messages.filter(line => line.includes("J64 popup=")), ["[Jump] J64 popup=focus,copy"]);
     d.click("CancelBinding");
     reopen(u);
     assert.deepEqual(labels(u), ["Y", "H"]);
@@ -591,21 +594,21 @@ test("one shared notice follows add, reset, reorder and replacement without gran
     const u = current.launch(current.populated());
     const d = extra(u, 3);
     const note = d.find("AMKSlotNotice");
-    assert.match(note.text, /original key for mouse or wheel/);
+    assert.equal(note.text, warning);
     d.click("AMKReset");
-    assert.match(note.text, /V, B may still trigger Jump/);
+    assert.equal(note.text, warning);
     d.select(3);
     d.type("b");
     d.select(4);
     d.type("v");
-    assert.match(note.text, /change order without rebinding/);
+    assert.equal(note.text, warning);
     d.select(4);
     d.type("x");
-    assert.match(note.text, /X can replace console bindings.*V may still trigger Jump/);
+    assert.equal(note.text, warning);
     d.click("AMKCancel");
     assert.deepEqual(u.commands, []);
     assert.deepEqual(labels(u), ["V", "B"]);
-    assert.match(extra(u, 4).find("AMKSlotNotice").text, /original key for mouse or wheel/);
+    assert.equal(extra(u, 4).find("AMKSlotNotice").text, warning);
 });
 
 test("a partial batch identifies both attempted keys and never replays or crosses accounts", () => {
@@ -640,7 +643,7 @@ test("a fresh clear warns about a newer console binding and protects a known lat
     u.tick(1);
     const d = extra(u, 3);
     d.click("AMKClear3");
-    assert.match(d.find("AMKSlotNotice").text, /Clearing V may erase newer binds/);
+    assert.equal(d.find("AMKSlotNotice").text, warning);
     const other = new Panel("OtherBinder", u.body);
     other.AddClass("BindingRow");
     other.AddClass("hasPrimaryBinding");
@@ -649,4 +652,150 @@ test("a fresh clear warns about a newer console binding and protects a known lat
     u.tick(1);
     assert.deepEqual(u.commands, ['bind "v" "+in_mantle"', 'bind "b" "+in_mantle"']);
     assert.deepEqual(labels(u), ["B", ""]);
+});
+
+for (const via of ["primary", "secondary", "extra"]) {
+    test("restored Jump through " + via + " removes only Y after Confirm and keeps H", () => {
+        const saved = current.launch();
+        add(saved, "y", "h");
+        saved.tick(1);
+        const u = current.launch(saved.disk);
+        const open = () => via === "extra" ? extra(u, 3) : u[via].handlers.onactivate();
+        const preview = open();
+        preview.click("AMKClear3");
+        preview.click(via === "extra" ? "AMKBackdrop" : "CancelBinding");
+        u.tick(1);
+        assert.deepEqual(labels(u), ["Y", "H"]);
+        const d = open();
+        d.click("AMKClear3");
+        assert.equal(d.face(4), "H");
+        assert.deepEqual(u.commands, []);
+        assert.deepEqual(writes(u.disk), ["1:1:y:h"]);
+        d.click("AMKConfirm");
+        u.tick(1);
+        assert.deepEqual(u.commands, ['unbind "y"']);
+        assert.deepEqual(u.nativeSaves, []);
+        assert.deepEqual(writes(u.disk), ["1:1:y:h", "1:2:h:-"]);
+        const again = current.launch(u.disk);
+        assert.deepEqual(labels(again), ["H", ""]);
+        assert.deepEqual(again.commands, []);
+    });
+}
+
+test("restored Reset sends both removals once, only after Confirm", () => {
+    const u = current.launch(current.populated());
+    const d = extra(u, 4);
+    d.click("AMKReset");
+    assert.deepEqual(u.commands, []);
+    d.click("AMKConfirm");
+    d.confirm.handlers.onactivate();
+    u.tick(1);
+    assert.deepEqual(u.commands, ['unbind "v"', 'unbind "b"']);
+    assert.deepEqual(writes(u.disk), ["1:1:v:b", "1:2:-:-"]);
+    assert.deepEqual(u.nativeSaves, []);
+});
+
+test("restored Reset rechecks the second owner after the first command", () => {
+    const calls = [], bindings = {};
+    const u = current.launch(current.populated(), {$: {
+        LoadKeyValuesFile: () => ({bindings}),
+        DispatchEvent(event, data) {
+            if (event !== "CitadelConCommand") return;
+            calls.push(data);
+            bindings.b = "+other";
+        }
+    }});
+    const d = extra(u, 3);
+    d.click("AMKReset");
+    d.click("AMKConfirm");
+    u.tick(1);
+    assert.deepEqual(calls, ['unbind "v"']);
+    assert.deepEqual(labels(u), ["", ""]);
+});
+
+test("restored key promoted to a native slot is never unbound", () => {
+    const u = current.launch(current.populated());
+    const d = u.open();
+    d.setSecondary("V");
+    d.click("AMKClear3");
+    d.click("AMKConfirm");
+    u.row.FindChildTraverse("keyboardSecondaryGlyph").FindChildTraverse("KeyboardLetter").text = "V";
+    u.tick(2);
+    assert.equal(u.nativeSaves.length, 1);
+    assert.deepEqual(u.commands, []);
+    assert.deepEqual(writes(u.disk), ["1:1:v:b", "1:2:b:-"]);
+});
+
+for (const failAt of [1, 2]) {
+    test("interrupted Reset at command " + failAt + " cannot replay during a different edit", () => {
+        const calls = [];
+        const u = current.launch(current.populated(), {$: {DispatchEvent(event, data) {
+            if (event !== "CitadelConCommand") return;
+            calls.push(data);
+            if (calls.length === failAt) throw Error("interruption");
+        }}});
+        const d = extra(u, 3);
+        d.click("AMKReset");
+        d.click("AMKConfirm");
+        assert.match(d.find("AMKSlotNotice").text, /interrupted/);
+        d.click("AMKCancel");
+        u.tick(1);
+        assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
+        const next = failAt === 1 ? extra(u, 4) : u.clickPlus();
+        next.type("x");
+        next.click("AMKConfirm");
+        u.tick(1);
+        assert.deepEqual(calls, failAt === 1 ?
+            ['unbind "v"', 'bind "x" "+in_mantle"', 'unbind "b"'] :
+            ['unbind "v"', 'unbind "b"', 'bind "x" "+in_mantle"']);
+        assert.deepEqual(labels(u), [failAt === 1 ? "V" : "B", "X"]);
+        assert.match(extra(u, 3).find("AMKSlotNotice").text, /Earlier save interrupted/);
+    });
+}
+
+test("a later successful X and B save does not replay Y or imply the new save failed", () => {
+    const calls = [];
+    const u = current.launch(storage(), {$: {DispatchEvent(event, data) {
+        if (event !== "CitadelConCommand") return;
+        calls.push(data);
+        if (calls.length === 2) throw Error("interruption");
+    }}});
+    add(u, "x", "y");
+    u.rowEditor.click("AMKCancel");
+    add(u, "b", "");
+    u.tick(1);
+    assert.deepEqual(writes(u.disk), ["1:1:x:b"]);
+    assert.deepEqual(calls, ["x", "y", "b"].map(key => 'bind "' + key + '" "+in_mantle"'));
+    assert.match(extra(u, 4).find("AMKSlotNotice").text, /Earlier save interrupted.*X, Y/);
+});
+
+test("replacement rechecks a restored key after binding the new input", () => {
+    const calls = [], bindings = {};
+    const u = current.launch(current.populated(), {$: {
+        LoadKeyValuesFile: () => ({bindings}),
+        DispatchEvent(event, data) {
+            if (event !== "CitadelConCommand") return;
+            calls.push(data);
+            bindings.v = "+other";
+        }
+    }});
+    const d = extra(u, 3);
+    d.type("x");
+    d.click("AMKConfirm");
+    u.tick(1);
+    assert.deepEqual(calls, ['bind "x" "+in_mantle"']);
+    assert.deepEqual(labels(u), ["X", "B"]);
+});
+
+test("a restored clear respects a live foreign owner and an inconclusive live reader", () => {
+    for (const v of ["+other", undefined]) {
+        const mapping = {uparrow: "+turnup", leftarrow: "+turnleft", v};
+        const u = current.launch(current.populated(), {Input: {GetCommandForKey: key => mapping[key.toLowerCase()]}});
+        const d = extra(u, 3);
+        d.click("AMKClear3");
+        d.click("AMKConfirm");
+        u.tick(1);
+        assert.deepEqual(u.commands, []);
+        if (!v) assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
+    }
 });

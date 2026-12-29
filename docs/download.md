@@ -1,10 +1,10 @@
 # Download and rollback
 
-After J63 merges, [**download add-more-keybinds-jump-edits.vpk from main**](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-edits.vpk).
+After J64 merges, [**download add-more-keybinds-jump-removal.vpk from main**](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-removal.vpk).
 
-[Preview the removal warning](usage.md#j63-windows-check) and cancel without saving. Label storage needs access to [one static page](confirmed-slots.md#storage-and-privacy). Install only the VPK.
+[Test confirmed removal](usage.md#j64-windows-check) only with a disposable extra. Label storage needs access to [one static page](confirmed-slots.md#storage-and-privacy). Install only the VPK.
 
-The root VPK is 544,341 bytes. Its SHA-256 is `2d3cee50fba07c4cd1847fdfcd591fe083fa436355304e7dec28723a9b19c6a5`.
+The root VPK is 543,904 bytes. Its SHA-256 is `76fa1cf694339f499378c94304714bd7bfb9d6e01efa5a15f1e8d2c759328afd`.
 
 ## Install one copy
 
@@ -14,7 +14,7 @@ The Keybind Map uses the stock layout again. Replacements for `hud_hideout.vxml_
 
 ## Roll back
 
-Close Deadlock and replace J63 with your last working copy or [archived J62](../archive/add-more-keybinds-jump-one-click.vpk?raw=true). J62 is 540,291 bytes, SHA-256 `899972e8c3dcddcc3d4a67a969cc4644045761c125ff55a35561447437710a0c`. Its Windows behavior remains unverified. The last Windows-tested build was [archived J61](../archive/add-more-keybinds-jump-steady.vpk?raw=true). On [J61](history.md#j61-on-windows), mouse capture can require a second click on the same extra field. Mouse icons and red conflict keys can appear faint. The J61 VPK is 537,456 bytes. Its SHA-256 is `b3e06a8a690d52dd57e700e8b5ae1645daca0f79bbb43e1c57f0061d0d20adda`.
+Close Deadlock and replace J64 with your last working copy or [archived J63](../archive/add-more-keybinds-jump-edits.vpk?raw=true). J63 is 544,341 bytes, SHA-256 `2d3cee50fba07c4cd1847fdfcd591fe083fa436355304e7dec28723a9b19c6a5`. Rolling back cannot restore removed commands.
 
 On [archived J60](../archive/add-more-keybinds-jump-capture.vpk?raw=true), the popup flashed briefly when the player clicked H again. [J59](../archive/add-more-keybinds-jump-reset.vpk?raw=true) showed a similar issue.
 

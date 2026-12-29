@@ -406,14 +406,14 @@ both("a superseded popup cannot reclaim focus on a press, retry or late text eve
     }
 });
 
-test("native notice names only changed extras and Cancel leaves the opening pair intact", () => {
+test("native notice warns about console overwrites and removals and Cancel leaves the opening pair intact", () => {
     const u = launch();
     const d = u.open();
     const note = d.find("AMKSlotNotice");
-    assert.match(note.text, /replace existing console bindings/);
+    assert.equal(note.text, "Editing extra keys may overwrite or remove existing console bindings.");
     assert.equal(note.hittest, false);
     d.press(3, "MouseWheelDown");
-    assert.match(note.text, /Wheel Down can replace console bindings.*Y may still trigger Jump/);
+    assert.equal(note.text, "Editing extra keys may overwrite or remove existing console bindings.");
     d.click("CancelBinding");
     assert.deepEqual([...u.commands, ...u.nativeSaves], []);
     assert.equal(u.root.GetAttributeString("amk_jump_keys", ""), "y|h");

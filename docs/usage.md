@@ -1,5 +1,9 @@
 # Jump with four keys
 
+## J64 Windows check
+
+Use a separate test profile with a disposable extra Jump key. Leave Space, J, Y and H untouched. Skip this check if no safe test key is available. After restarting, verify that the disposable key still jumps and appears in the editor. Click its trash icon and **Confirm**. Does that key stop triggering Jump while the original Jump key still works?
+
 ## J63 Windows check
 
 With **Space, J, Y, H** visible, open **Y** from the row and click its trash button. Look for a readable warning naming Y while H stays in field 4. **Cancel** without saving. Stop if the starting keys differ or the draft behaves unexpectedly.
@@ -40,7 +44,7 @@ The [J57 color check passed on Windows](history.md#j57-on-windows). Opening Jump
 
 ## Open the editor
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J63 uses the same browser storage as J54 through J62 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J64 uses the same browser storage as J54 through J63 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
 
 Earlier console assignments without a saved slot order won’t appear automatically. **A blank field can still have a working console binding.** In the [Windows test](history.md#j51-on-windows), all six Jump keys worked after relaunch, even though the row showed only Space and J. Leave working keys as they are.
 
@@ -57,7 +61,7 @@ Only Jump has four slots. You can click **Confirm** without making changes to cl
 
 ## Remembered keys
 
-Both dialogs use the same remembered order. No binding commands run on restore. After restarting, clearing, replacing or resetting a remembered slot can remove its label while leaving the old key active. The editor needs independent evidence of ownership to unbind it safely. A key saved in the current session uses the existing guarded removal path.
+Both dialogs use the same remembered order. Restore alone sends no commands. Confirm can unbind a removed extra even after a restart.
 
 ## Detected keys in the test build
 
@@ -81,17 +85,17 @@ When another action conflicts, its name appears below the red key if available. 
 
 If the editor receives a key it can't use, **Unsupported key** appears under that field. **Confirm** stays disabled until you replace or clear every rejected selection. The **+** editor only sees typed characters. Keys that produce no text may give no feedback there.
 
-In this editor, **Reset** clears the visible extra fields for review. **Cancel** or a click on the dimmed background discards the draft. **Confirm** requests removal of the displayed extras and leaves the first two keys alone. The editor skips removal for known conflicts and for restored labels without independent ownership evidence.
+In this editor, **Reset** clears the visible extra fields for review. **Cancel** or a click on the dimmed background discards the draft. **Confirm** requests removal of the displayed extras and leaves the first two keys alone. The editor skips removal for known conflicts.
 
 Click either original key to open Deadlock’s binding dialog. With the original pair unchanged, click an extra field once and press a key, mouse button 3–5 or scroll the wheel one step. If you already changed an original key in this popup, the extra fields accept keyboard input only to preserve that edit.
 
 While the game is using an original field to capture an extra key, some edits to the original pair can only be previewed. If Confirm remains gray after resolving a conflict, cancel and reopen through the original key.
 
-**Extra keys can replace existing console bindings.** To track a custom Jump key, enter it here only if you intend to replace its entire command. Clearing a key assigned this session may erase an unseen later command. Swapping just the two extra keys changes their saved order without gameplay commands. Deadlock can give a native binding priority over a console binding without a warning. The editor checks known assignments again on Confirm. Previous Windows tests missed console-only assignments. Confirming a key can replace a hidden console command. Switching heroes can also change which actions share a key.
+**Editing extra keys may overwrite or remove existing console bindings.** Enter a custom Jump key only if you intend to replace its entire command. Removing it later can erase a newer hidden command. Reordering the two extra keys sends no gameplay commands. Native bindings can take priority and assignments can vary by hero.
 
 ## Change or remove a key
 
-Open Jump, select an extra field and press a replacement key, or click its trash icon. **Confirm** requests the replacement first. The previous key can stay active if its ownership is uncertain. When you edit an original key at the same time, the mod waits for the original pair to update first. If one extra remains, it moves into field 3. Disabling the VPK leaves saved console bindings in place.
+Open Jump, select an extra field and press a replacement key, or click its trash icon. **Confirm** requests the replacement first. It then requests an unbind for the old key unless a conflict or safety check prevents it. When you edit an original key at the same time, the mod waits for the original pair to update first. If one extra remains, it moves into field 3. Disabling the VPK leaves saved console bindings in place.
 
 If a command batch stops partway through, cancel and check the listed keys in game before trying again. The last interrupted batch is a session reminder only. A silent engine refusal may go undetected. A key without a label may still work after restarting. Avoid replacing a key whose console command has changed since the label appeared.
 
