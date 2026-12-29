@@ -546,3 +546,9 @@ J54 restored four labels on this profile. Remembered labels alone cannot establi
 J62 merged at `d36b2eb`. J63 keeps direct Jump commands and the same storage page. The player accepted warning about hidden console assignments. Both editors name keys at risk of replacement or removal. The Settings editor disarms capture on clicks in read-only slots 1 and 2. The native popup retains both original entry points.
 
 Simulations cover cancellation, order-only changes, a later known owner, failed dispatch with two attempted keys and account changes. A request can still fail silently. An unseen command may be replaced or cleared, and a restored label may disappear while Jump remains active. The [Windows preview](usage.md#j63-windows-check) needs no save. J61 remains the latest Windows evidence.
+
+## J64 on Mac
+
+J63 merged at `407fbfb`. The player asked for explicit removal after seeing the warning that Y might still jump. That warning alone does not establish what happened in game. J64 keeps direct binds, warns about console bindings in both editors and permits Confirm to unbind dropped restored extras. Trash and Reset stage changes. Known conflicts still block removal. An unseen newer console command can be lost.
+
+Mac simulations covered both original entry points and the extra editor, late conflicts, replacement order and interrupted Reset without replay. The [Windows check](usage.md#j64-windows-check) is pending.

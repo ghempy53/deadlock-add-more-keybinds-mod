@@ -75,9 +75,24 @@
             if (pair.indexOf(key) >= 0 || nativeKeys(row).used[key] || before === "other" ||
                 (owners[key] && !owners[key].jump)) return !add;
 // @memory
+// @removal
+            // Only Confirm reaches this path, and only for keys dropped
+            // from the displayed Jump pair. A native rejection also vetoes
+            // a clear even if the conflicting action has no visible row.
+            if (opening.denied[key]) return !add;
+            if (!add && before !== "jump") {
+                if (before === "absent") return true;
+                if (before) return false; // An ambiguous live read is a veto.
+                // With no reader the player accepts the risk of a hidden
+                // command on a restored key. Never extend this to a prompt
+                // or arbitrary cache value with no assignment history.
+                if (opening.requests.indexOf(key) < 0 && opening.restored.indexOf(key) < 0) return true;
+            }
+// @legacyRemoval
             // A remembered label alone can be forgotten, never unbound.
             // Reordering it or saving a different slot grants no authority.
             if (!add && before !== "jump" && requests.indexOf(key) < 0) return true;
+// @endremoval
 // @endmemory
             // A reader that cannot confirm ownership is different from an
             // engine with no reader. Never clear a key on an ambiguous read.

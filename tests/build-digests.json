@@ -1,21 +1,22 @@
 {
   "assembly": {
     "amk-v1.html": "2d509dc024453ee5c33e0e82680756e5a3c9e720efb464e6d807b5f0b5f2dfda",
-    "amk_discovery.js": "c5ed0740e7fcf16bfaa3740905b73d628409b89d0c7bbebd0db6225a556697fd",
+    "amk_discovery.js": "fadc52e8ac2acb68ef8c756b0e4698d2de9f653f1142ae419f0c1c357ef451c0",
     "amk_j44_control.vcfg": "fc8c949572e3d612b7c0c3ebdf076e8ccff86afe75fc0c88dc2527961a3d91c6",
     "citadel_popup_keybind.xml": "a52c4424bf04cfd187ebc0004c948064e9c474e0208994a8f2e70d3382bf0c67",
     "extra_jump.css": "1fda2ac214de73a20751a711395743500bf33a7bf9884a86466eba57862deb16",
-    "extra_jump.js": "26e8b73bd4a1bbbf2e2560fc8363a114b5935e9925b19c03e49466fe8e44795f",
+    "extra_jump.js": "e2fe2a0cdb44f52abd1b31cae7336a35f34a1e610a5e0f026c12434e9bcee868",
     "hud_hideout.xml": "9e1517c12fc4851c6b6d47f0f9a7d3b96c395a94cf31249fb4682290ec53024b",
     "popup_settings.xml": "87f00aac648a2e4137129d898fa6b81f4ebdde43821922f5194aa7ca606e01d1"
   },
   "packages": {
-    "add-more-keybinds-jump-edits.vpk": "2d3cee50fba07c4cd1847fdfcd591fe083fa436355304e7dec28723a9b19c6a5",
+    "add-more-keybinds-jump-removal.vpk": "76fa1cf694339f499378c94304714bd7bfb9d6e01efa5a15f1e8d2c759328afd",
     "archive/add-more-keybinds-jump-capture.vpk": "72368952ad110eb4cafd5b65d335890a54308d5ce7750cc8586293a988e6e356",
     "archive/add-more-keybinds-jump-check.vpk": "7ce20deaf6e801a8678b9cf5f751f7ded1f676803e635c40ec8d3c29d68fd5a1",
     "archive/add-more-keybinds-jump-confirm.vpk": "b353f478a68c14e611af2914fa301107855f971a98617914f661e269511468aa",
     "archive/add-more-keybinds-jump-controls.vpk": "463e82d1c320913750cd80bbe6b61848b5e341ac374a3b94fe78e66019cc3e8d",
     "archive/add-more-keybinds-jump-discovery.vpk": "3ec96adfb89f874a1409cdb6dffc5ff7b583cc4c0e683c152cfde9a8f107759e",
+    "archive/add-more-keybinds-jump-edits.vpk": "2d3cee50fba07c4cd1847fdfcd591fe083fa436355304e7dec28723a9b19c6a5",
     "archive/add-more-keybinds-jump-engine.vpk": "b15f11f1cfddf86da2a15ec33141c05e41772f88a45b5f50bcd433fc1321493a",
     "archive/add-more-keybinds-jump-files.vpk": "f460fb0ca859c4dfeb1e103332560bab3c8a370710781d6dd9875c845e79b3cb",
     "archive/add-more-keybinds-jump-focus.vpk": "c1a080c7d3573a0f80a7c884ef5cdd9e8c2e98ceba26c0803071368530aa519a",

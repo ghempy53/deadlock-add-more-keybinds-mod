@@ -176,9 +176,9 @@ class BuildTests(unittest.TestCase):
                 build.replace_count("marker" * count, "marker", "new", 2)
         for name in ("amk_discovery.js", "extra_jump.js"):
             script = self.files[name]
-            self.assertIn(b"[Jump] J63 ", script, name)
+            self.assertIn(b"[Jump] J64 ", script, name)
             self.assertNotIn(b"// @", script, name)
-            for version in (46, *range(48, 63)):
+            for version in (46, *range(48, 64)):
                 self.assertNotIn(f"J{version} ".encode(), script, name)
                 self.assertNotIn(f"amk{version}_".encode(), script, name)
 
@@ -406,7 +406,12 @@ class BuildTests(unittest.TestCase):
 
     def test_one_click_rollback_and_jump_plan(self):
         previous = build.ARCHIVE / "add-more-keybinds-jump-one-click.vpk"
-        self.assert_editor_only_change(previous, build.DEST, 63, "plan")
+        current = build.ARCHIVE / "add-more-keybinds-jump-edits.vpk"
+        self.assert_editor_only_change(previous, current, 63, "plan")
+
+    def test_edits_rollback_and_confirmed_removal(self):
+        previous = build.ARCHIVE / "add-more-keybinds-jump-edits.vpk"
+        self.assert_editor_only_change(previous, build.DEST, 64, "removal")
 
     def test_local_labels_rollback_and_unchanged_resources(self):
         archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-labels.vpk").read_bytes())

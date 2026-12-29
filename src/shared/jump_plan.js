@@ -16,6 +16,14 @@ function jumpPlan(initial, draft) {
 function interruptedNotice(session) {
     var fields = memoryGet("interrupted").split("|");
     if (fields.shift() !== session || !fields.length || !fields.every(allowed)) return "";
+// @removal
+    return "Earlier save interrupted. Check " + fields.join(", ").toUpperCase() + " in game.";
+}
+
+function jumpNotice() {
+    return "Editing extra keys may overwrite or remove existing console bindings.";
+}
+// @legacyRemoval
     return "Save interrupted. Check " + fields.join(", ").toUpperCase() + " in game before editing.";
 }
 
@@ -40,3 +48,4 @@ function jumpNotice(plan, keyboardOnly, requests) {
     return "Extra keys can replace existing console bindings. " + (keyboardOnly ?
         "Open an original key for mouse or wheel." : "Set custom Jump keys here to track them.");
 }
+// @endremoval

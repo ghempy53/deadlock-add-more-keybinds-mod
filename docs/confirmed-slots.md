@@ -2,9 +2,9 @@
 
 ## First Windows check
 
-**[J54 passed on Windows](history.md#j54-on-windows).** The first read returned EMPTY. Confirming Y and H returned SAVED. The next launch returned FOUND and restored the correct order on the row and in both editors. [J55 also recovered the same order](history.md#j55-on-windows). The [J63 removal preview](usage.md#j63-windows-check) ends with Cancel and needs no new save.
+**[J54 passed on Windows](history.md#j54-on-windows).** The first read returned EMPTY. Confirming Y and H returned SAVED. The next launch returned FOUND and restored the correct order on the row and in both editors. [J55 also recovered the same order](history.md#j55-on-windows). The [J64 removal check](usage.md#j64-windows-check) requires a disposable key.
 
-The status line starts with `[Jump] J63 https=` on the current build and includes account readiness. A successful read cannot establish which keys are free.
+The status line starts with `[Jump] J64 https=` on the current build and includes account readiness. A successful read cannot establish which keys are free.
 
 | HTTPS status | Interpretation |
 | --- | --- |
@@ -19,7 +19,7 @@ The status line starts with `[Jump] J63 https=` on the current build and include
 
 [J52 on Windows](history.md#j52-on-windows) established restart durability for two sample numbers over HTTPS. Its `s2r://` navigation was blank. [J53](history.md#j53-on-windows) tried the packaged page at `file:///panorama/amk-v1.html` and again received no usable reply. The [pinned news layout](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/popup_news_post.xml#L9) uses CitadelHTMLPanel. Its presence alone cannot establish support for VPK file URLs.
 
-J54 through J63 request the same [reviewed page](../src/amk-v1.html) directly over HTTPS. These builds skip the two failed local routes and leave the [synthetic J52 page](../src/amk-j52.html) unchanged. The first read exercised account lookup and the page protocol together in Deadlock. The first in-game write passed and the next launch read a valid, nonempty record. The storage result alone cannot establish the displayed order or gameplay behavior.
+J54 through J64 request the same [reviewed page](../src/amk-v1.html) directly over HTTPS. These builds skip the two failed local routes and leave the [synthetic J52 page](../src/amk-j52.html) unchanged. The first read exercised account lookup and the page protocol together in Deadlock. The first in-game write passed and the next launch read a valid, nonempty record. The storage result alone cannot establish the displayed order or gameplay behavior.
 
 ## Storage and privacy
 
@@ -36,7 +36,7 @@ The reviewed `gh-pages` commit is `c21044a198c2b4899c3701805ca11bcea94a2a72`. Bo
 - [Settings](../src/slot_memory.js) owns one noninteractive browser per attempt. Once the page announces readiness, commands go through fragments, replies through titles. A random document challenge and distinct request IDs reject unrelated replies. An initial fragment cannot replay a write. The page strips fragments, permits a single hashed inline script and disallows network resources. No binding, identifier or exception contents appear in storage diagnostics.
 - The storage key is `amk.slots.<namespace>.mantle`. The stable action ID selects an independent record. Its value is `1:<revision>:<slot3>:<slot4>`. Use canonical physical keys and `-` for empty. Reject gaps, duplicates, noncanonical values and unsupported schema versions. Revision zero denotes absence. A clear writes a new revision with two empty positions. The page compares revisions before replacing one whole record, then verifies exact readback. Web Locks protect simultaneous writers where available. Without locks, only a single writer is supported.
 - Both dialogs publish only after [guarded Confirm](../src/guarded_save.js) completes. A mixed edit waits for the native row. A partial command batch may change session state without changing metadata. With no live reader, successful dispatch remains a request. No storage acknowledgement can prove gameplay. A newer Confirm supersedes pending metadata. A lost acknowledgement is reconciled by rereading before another write. An independently changed record wins on disk and requires fresh confirmation. Abrupt process exit can lose an outstanding write.
-- Restored labels never populate the current-session request set. A retained or reordered label stays untrusted. Clearing or replacing it without current ownership evidence leaves its old gameplay binding alone. The existing fresh-request path still checks known owners on Confirm. Unseen console bindings remain at risk if a player explicitly assigns an occupied input. Opening Settings never replays commands.
+- Restoring labels never sends commands or adds session requests. On Confirm, the guard checks dropped keys against the opening assignments and known conflicts before each removal. Without a live reader a restored record can authorize removal, even if a newer command is hidden. An inconclusive live read stops removal.
 
 ## Validation gates for development
 

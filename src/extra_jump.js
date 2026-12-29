@@ -152,7 +152,11 @@
 // @shared jump_plan
 // @endplan
     // A session can contain both restored labels and fresh requests.
+// @removal
+    // Keep request provenance separate from account-restored Jump labels.
+// @legacyRemoval
     // Only the latter carry forward the existing no-reader removal path.
+// @endremoval
     var trustedName = "amk53_trusted";
     function sessionRequests() {
         var current = root.GetAttributeString(cache, "").split("|");
@@ -176,7 +180,11 @@
             note.style.marginTop = "-16px";
             note.style.color = "#FFEFD7CC";
 // @plan
+// @removal
+            note.text = jumpNotice();
+// @legacyRemoval
             note.text = jumpNotice(jumpPlan([], []), fields.id === "AMKRowBindings", []);
+// @endremoval
 // @legacyPlan
             note.text = "Only assign unused keys. Console bindings can be hidden. " +
                 "Clearing a restored label may leave the key active.";
@@ -634,6 +642,11 @@
 // @memory
         opening.session = memorySession();
         opening.requests = sessionRequests();
+// @removal
+        // Snapshot the account record before editing. A late read cannot
+        // authorize removal of a key the player never saw.
+        opening.restored = memoryPair() || [];
+// @endremoval
         slotNotice(find(layer ? "AMKRowBindings" : "BindingsContainer"));
 // @plan
         var notice = find("AMKSlotNotice");
@@ -666,6 +679,9 @@
         // A native conflict can identify an occupied key outside the visible
         // Settings rows. Retyping that key must not bypass the rejection.
         var denied = Object.create(null);
+// @removal
+        opening.denied = denied;
+// @endremoval
         // Never forget a positive conflict during this dialog just because
         // the next lookup times out or a different snapshot lacks the key.
         var owners = Object.create(null);
@@ -738,9 +754,14 @@
 // @endguarded
             var pair = recording ? pairDraft : [read(primary), read(secondary)];
 // @plan
+// @removal
+            var interrupted = !extraChanged() || opening.interrupted ? interruptedNotice(opening.session) : "";
+            explain(interrupted || jumpNotice());
+// @legacyRemoval
             var plan = jumpPlan(opening.keys, draft);
             var interrupted = !plan.changed || opening.interrupted ? interruptedNotice(opening.session) : "";
             explain(interrupted || jumpNotice(plan, layer || (!recording && nativeChanged()), opening.requests));
+// @endremoval
 // @endplan
             var keys = pair.concat(draft).map(function (key, i) {
                 // A native rejection with no new glyph cannot identify a key.
@@ -1749,8 +1770,13 @@
                     if (!canConfirm()) return;
                     stop();
                     draw();
+// @removal
+                    if (!interruptedNotice(opening.session) && !extraChanged())
+                        explain("Open a native key to edit slots 1 and 2. " + jumpNotice());
+// @legacyRemoval
                     if (!interruptedNotice(opening.session) && !extraChanged())
                         explain("Open an original key in Settings to edit slots 1 and 2. Extra keys can replace console bindings.");
+// @endremoval
                 });
 // @legacyPlan
                 find("AMKField" + slot).SetPanelEvent("onactivate", function () { start(slot - 1); });

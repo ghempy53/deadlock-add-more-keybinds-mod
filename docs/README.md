@@ -1,10 +1,10 @@
 # Add More Keybinds development
 
-**[J63 on Mac](history.md#j63-on-mac)** adds key-specific warnings and a shared save plan. [Preview the removal warning and cancel](usage.md#j63-windows-check). No Windows result yet for J62 or J63.
+**[J64 on Mac](history.md#j64-on-mac)** adds confirmed removal for restored Jump extras. [Windows check](usage.md#j64-windows-check) pending. The J63 warning prompted the change. We have no confirmed Windows result for the unbind itself.
 
 **[J61 on Windows](history.md#j61-on-windows)** accepted H after one click on slot 3. Middle mouse needed a second click. All tested side buttons registered. Mouse and wheel icons were faint. Both J/Y swap previews worked. The J in slot 3 was hard to see.
 
-**[J62 on Mac](history.md#j62-on-mac)** targets one-click mouse capture and full-opacity feedback. That capture path remains in J63. [Install and rollback](download.md)
+**[J62 on Mac](history.md#j62-on-mac)** targets one-click mouse capture and full-opacity feedback. That capture path remains in J64. [Install and rollback](download.md)
 
 ## Resume here
 
@@ -20,7 +20,7 @@
 
 **[J54 restored Space → J → Y → H after restart](history.md#j54-on-windows).** All four keys worked individually and opened the correct field. The player also removed four verified older console bindings. I, L, O and U stopped triggering Jump in that session and remained inactive in the Hideout on J57.
 
-A restored label alone cannot authorize an unbind. Keep editing, removal and Reset behind the [remaining Jump checks](confirmed-slots.md#validation-gates-for-development).
+Confirm can remove a restored extra when no reader is available. A hidden reassignment can be lost. Keep the [remaining Jump checks](confirmed-slots.md#validation-gates-for-development) in scope.
 
 **[J53 reached Settings on Windows](history.md#j53-on-windows).** The editor attached and reported `local=BLANK account=READY`. The local page did not respond. Settings found a usable account identifier on this run. Account separation and stability still need Windows evidence. Skip further local page tests unless new evidence changes the approach.
 
@@ -43,7 +43,7 @@ The [J50 Windows run](history.md#windows-test-after-pr-53) finished the map inve
 
 ## What remains unverified
 
-The [J53–J62 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
+The [J53–J64 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
 
 The [guarded save](../src/guarded_save.js) waits for a changed native pair before requesting extra edits. [Simulations](../tests/guarded_save.test.js) cover failures and partial changes. Changing an original key and an extra in one confirmation remains unverified on Windows. The successful restart test covered an edit to the extras alone.
 
