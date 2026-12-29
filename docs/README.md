@@ -1,6 +1,8 @@
 # Add More Keybinds development
 
-**[J65 on Mac](history.md#j65-on-mac)** targets the leftover console binding after a swap and moves the blinking caret beside a filled extra key. [Windows check](usage.md#j65-windows-check) pending.
+**[J66 on Mac](history.md#j66-on-mac)** restores the centered cursor and shared fade in both Jump editors. [Compare the fields on Windows](usage.md#j66-windows-check).
+
+**[J65 on Windows](history.md#j65-on-windows)** passed the J/Y swap, console cleanup, restart and replacement sequence. Current order is Space, J, H, empty.
 
 **[J64 on Windows](history.md#j64-on-windows)** exposed a hidden Jump command on Y after replacing it in native slot 2. Manual cleanup while Y was native preserved Jump after restart. Replacing it with J then stopped Y from jumping. Last saved order was Space, J, H, empty.
 
@@ -45,7 +47,7 @@ The [J50 Windows run](history.md#windows-test-after-pr-53) finished the map inve
 
 ## What remains unverified
 
-The [J53–J65 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
+The [J53–J66 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
 
 The [guarded save](../src/guarded_save.js) waits for a changed native pair before requesting extra edits. [Simulations](../tests/guarded_save.test.js) cover failures and partial changes. Changing an original key and an extra in one confirmation remains unverified on Windows. The successful restart test covered an edit to the extras alone.
 

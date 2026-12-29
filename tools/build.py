@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src"
 BUILD = ROOT / "build"
-DEST = ROOT / "add-more-keybinds-jump-promotion.vpk"
+DEST = ROOT / "add-more-keybinds-jump-native-fields.vpk"
 SLOT_PAGE = "panorama/amk-v1.html"
 PROBE_PAGE = "panorama/amk-j52.html"
 ARCHIVE = ROOT / "archive"
@@ -293,8 +293,8 @@ def discovery_hud(native=False, *, protected=False, live=False):
 def live_revision(live):
     """Keep live=True for the current experiment and pin archived checks by number."""
     if live is True:
-        return 65
-    if live in range(49, 66):
+        return 66
+    if live in range(49, 67):
         return live
     raise ValueError(f"Unsupported live revision {live!r}")
 
@@ -310,9 +310,12 @@ def style_source(*, live=False):
         css += (SOURCE / "confirm.css").read_bytes()
     if revision >= 61:
         css += (SOURCE / "steady_capture.css").read_bytes()
-    if revision >= 62:
+    # The shared field styles already mirror the native caret and key fade.
+    # Only historical builds override selected mouse/conflict opacity or
+    # shift the caret to the side. Keep the one-click recorder independent.
+    if 62 <= revision <= 65:
         css += (SOURCE / "capture_feedback.css").read_bytes()
-    if revision >= 65:
+    if revision == 65:
         css += (SOURCE / "caret.css").read_bytes()
     return css
 
@@ -731,7 +734,7 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
         raise ValueError("Unexpected focused keycap style variant")
     if (b".AMKConfirmReady" in css) != (revision >= 58):
         raise ValueError("Unexpected Confirm style variant")
-    if (b".AMKMouseKey" in css) != (revision >= 62):
+    if (b".AMKMouseKey" in css) != (62 <= revision <= 65):
         raise ValueError("Unexpected mouse capture style variant")
 
 
@@ -766,6 +769,7 @@ def main():
     variants.add_argument("--one-click", action="store_true", help="Rebuild the archived J62 mouse capture test")
     variants.add_argument("--edits", action="store_true", help="Rebuild the archived J63 edit planner")
     variants.add_argument("--removal", action="store_true", help="Rebuild the archived J64 removal test")
+    variants.add_argument("--promotion", action="store_true", help="Rebuild J65 with the offset caret")
     args = parser.parse_args()
     # Only the current test belongs at the root. Rebuilding an older variant
     # must never overwrite it or populate the root with competing downloads.
@@ -777,12 +781,12 @@ def main():
                 "slot_probe": "-slot-memory", "local_labels": "-labels", "https_labels": "-https",
                 "tint": "-tint", "idle": "-idle", "focus": "-focus", "confirm": "-confirm", "reset": "-reset",
                 "capture": "-capture", "steady": "-steady", "one_click": "-one-click", "edits": "-edits",
-                "removal": "-removal"}
+                "removal": "-removal", "promotion": "-promotion"}
     suffix = next((suffixes[k] for k, enabled in vars(args).items() if enabled), None)
     live = {"-map": 49, "-map-controls": 50, "-persistence": 51, "-slot-memory": 52,
             "-labels": 53, "-https": 54, "-tint": 55, "-idle": 56, "-focus": 57,
             "-confirm": 58, "-reset": 59, "-capture": 60, "-steady": 61, "-one-click": 62,
-            "-edits": 63, "-removal": 64}.get(suffix, suffix is None)
+            "-edits": 63, "-removal": 64, "-promotion": 65}.get(suffix, suffix is None)
     protected = bool(live) or args.guarded_check
     native = protected or args.native_check
     discovery = native or args.discovery_check

@@ -1,6 +1,6 @@
 # Four keys for Jump
 
-[Latest Windows result](#j64-on-windows) · [Current scope and open questions](README.md)
+[Latest Windows result](#j65-on-windows) · [Current scope and open questions](README.md)
 
 Earlier “next check” notes describe the investigation at that point. The results below cover one setup. Screenshots document what the player saw and may include other mods.
 
@@ -562,3 +562,11 @@ Swapping native J with extra Y survived restart as Space, Y, H, J. Removing extr
 ## J65 on Mac
 
 Based on main `246c635`. J65 waits for the native row before requesting console cleanup for a tracked extra moving into that row. The J64 and J65 simulations compare command order for the same swap. Interrupted commands do not replay on reopen. The extra editors keep native blink timing and position the caret beside a filled key. [Windows verification](usage.md#j65-windows-check) is pending.
+
+## J65 on Windows
+
+After swapping J and Y the player saw Space, Y, H, J. All four worked and the Y console binding was empty before and after restarting. Removing J from slot 4 and replacing native Y with J left Space, J and H working and Y inactive. Slot 4 was empty. The player chose slots 1 and 2 as the visual reference for every key state.
+
+## J66 on Mac
+
+Based on main `7d4a978`. The pinned [native popup](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/popups/citadel_popup_keybind.css#L535-L586) centers the 1.5px green cursor. The key fades separately. J66 removes the extra offset and full-opacity exceptions. The J65 binding logic stays in place. [Rendered comparison](usage.md#j66-windows-check) pending.

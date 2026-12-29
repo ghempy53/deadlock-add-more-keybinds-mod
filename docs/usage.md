@@ -1,10 +1,12 @@
 # Jump with four keys
 
+## J66 Windows check
+
+With **Space, J, H, empty**, open Jump through **J**. Watch the cursor for a blink, then click **H** in slot 3 and the empty slot 4 in turn. The cursor should stay centered in the selected field. H should fade like J when selected and regain its normal color when focus moves. Click **Cancel** without typing.
+
 ## J65 Windows check
 
-Start with **Space, J, H, empty**. Only continue if Y is still free for testing. Hover over Jump, click **+**, press **Y** in slot 4 and confirm. Stop if the starting keys differ or a conflict appears.
-
-Open **J** in slot 2 and press **Y**. Click the duplicate Y in slot 4, press **J** and confirm only once the warnings clear and the order reads **Space, Y, H, J**. In the Hideout, check that Y jumps. In F7, query `bind y` without changing it. Expect an empty console binding while native Y still works. Stop and report the result before making another edit.
+[Passed on Windows](history.md#j65-on-windows). Y stayed native with an empty console command after restarting. Replacing Y with J stopped Y from jumping.
 
 ## J64 Windows check
 
@@ -50,7 +52,7 @@ The [J57 color check passed on Windows](history.md#j57-on-windows). Opening Jump
 
 ## Open the editor
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J65 uses the same browser storage as J54 through J64 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J66 uses the same browser storage as J54 through J65 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
 
 Earlier console assignments without a saved slot order won’t appear automatically. **A blank field can still have a working console binding.** In the [Windows test](history.md#j51-on-windows), all six Jump keys worked after relaunch, even though the row showed only Space and J. Leave working keys as they are.
 
@@ -83,9 +85,9 @@ Detected keys are a preview. You can select a field, try edits and cancel. Confi
 
 The **+** opens a four-field editor that accepts letters, digits, Space and Backspace. The first two fields are read-only here. Clicking one stops keyboard capture and preserves the draft. To save a change to slot 1 or 2, open Jump through an original key. Empty extra fields stay blank when you move between them.
 
-Select a filled field to edit it. In slots 3 and 4 the cursor should blink to the right of a filled key and in the center of an empty field. A waiting keyboard key appears faint green behind the blinking cursor. Mouse and wheel icons stay solid in the extra fields. Press a new key to replace it. **Backspace** assigns Backspace. Use the trash button to clear the field.
+Select a filled field to edit it. The selected key or mouse icon fades behind the centered blinking cursor. Moving to another field restores the previous key. Press a new key to replace it. **Backspace** assigns Backspace. Use the trash button to clear the field.
 
-If any of the four fields share a key, the duplicates turn red and **Confirm** stays disabled. In slots 3 and 4 the red key stays solid even under the cursor. Replace or clear the duplicate. **Cancel** discards the draft.
+If any of the four fields share a key, the duplicates turn red and **Confirm** stays disabled. The selected red key fades while the warning stays visible. Replace or clear the duplicate. **Cancel** discards the draft.
 
 When another action conflicts, its name appears below the red key if available. A key used only for a Shop, spectator or replay shortcut can also be used for Jump. For example, Backspace can still search for items while the Shop is open. A separate gameplay binding on the same key can still conflict.
 

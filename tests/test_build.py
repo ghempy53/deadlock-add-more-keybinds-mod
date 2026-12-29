@@ -176,9 +176,9 @@ class BuildTests(unittest.TestCase):
                 build.replace_count("marker" * count, "marker", "new", 2)
         for name in ("amk_discovery.js", "extra_jump.js"):
             script = self.files[name]
-            self.assertIn(b"[Jump] J65 ", script, name)
+            self.assertIn(b"[Jump] J66 ", script, name)
             self.assertNotIn(b"// @", script, name)
-            for version in (46, *range(48, 65)):
+            for version in (46, *range(48, 66)):
                 self.assertNotIn(f"J{version} ".encode(), script, name)
                 self.assertNotIn(f"amk{version}_".encode(), script, name)
 
@@ -416,9 +416,10 @@ class BuildTests(unittest.TestCase):
 
     def test_removal_rollback_and_promotion(self):
         previous = build.ARCHIVE / "add-more-keybinds-jump-removal.vpk"
-        self.assert_editor_only_change(previous, build.DEST, 65, "promotion", stylesheet="caret.css")
+        current = build.ARCHIVE / "add-more-keybinds-jump-promotion.vpk"
+        self.assert_editor_only_change(previous, current, 65, "promotion", stylesheet="caret.css")
 
-    def test_extra_caret_follows_the_glyph_in_both_editors(self):
+    def test_shared_cursor_markup_and_archived_j65_offset(self):
         for layout in ("popup_settings.xml", "citadel_popup_keybind.xml"):
             tree = ET.fromstring(self.files[layout])
             for slot in (3, 4):
@@ -438,10 +439,41 @@ class BuildTests(unittest.TestCase):
 
         # Preserve all prior blink and conflict rules. Only selected extra fields
         # get the layout change. Empty fields have no visible glyph to offset.
-        self.assertEqual(compiled(build.DEST), before +
+        self.assertEqual(compiled(build.ARCHIVE / "add-more-keybinds-jump-promotion.vpk"), before +
                          selectors("AMKInputValue") + b"{flow-children: right;}" +
                          selectors("KeyboardKeyGlyphContainer", "MouseButtonGlyphContainer") +
                          b"{margin-left: 4.5px;margin-right: 3px;}")
+
+    def test_native_fields_keep_j65_behavior_and_share_the_selected_key_fade(self):
+        previous = unpack((build.ARCHIVE / "add-more-keybinds-jump-promotion.vpk").read_bytes())
+        current = unpack(build.DEST.read_bytes())
+        style = "panorama/styles/extra_jump.vcss_c"
+        self.assertEqual(set(current), set(previous))
+        for path, data in previous.items():
+            if path.endswith(".vjs_c"):
+                expected = script_data(data)
+                for prefix in (b"J", b"amk", b"AMK"):
+                    expected = expected.replace(prefix + b"65", prefix + b"66")
+                self.assertTrue(script_data(current[path]) == expected, path)
+            elif path != style:
+                self.assertTrue(current[path] == data, path)
+
+        # J61 is the last stylesheet before the full-opacity exceptions.
+        # Compare compiled rules as well as the two editor layouts above.
+        base = unpack((build.ARCHIVE / "add-more-keybinds-jump-steady.vpk").read_bytes())
+        css = script_data(current[style])[4:]
+        self.assertTrue(css == script_data(base[style])[4:])
+        self.assertIn(b".AMKInputValue{height: 100%;width: fit-children;horizontal-align: center;}", css)
+        self.assertIn(b".AMKExtra .AMKCap{transition-property: opacity;transition-duration: 0.25s;}", css)
+        self.assertIn(b".AMKExtra .InputField.ShowCursor .AMKCap,"
+                      b".AMKJump #BindingsContainer .InputField.ShowCursor CitadelKeyboardGlyph{opacity: 0.05;}", css)
+        self.assertIn(b"#AMKRowBindings .ShowCursor .KeybinderCursor{visibility: visible;}", css)
+        self.assertIn(b"animation-name: AMKCursorBlink;animation-duration: 0.5s;"
+                      b"animation-direction: alternate-reverse;animation-iteration-count: infinite;", css)
+        for face in (b"KeyboardKeyGlyphContainer", b"MouseGlyphBackground"):
+            self.assertIn(b".AMKExtra .ShowCursor .AMKCap ." + face, css)
+            for host in (b"#BindingsContainer", b"#AMKRowBindings"):
+                self.assertIn(host + b" .AMKConflictKey ." + face, css)
 
     def test_local_labels_rollback_and_unchanged_resources(self):
         archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-labels.vpk").read_bytes())
