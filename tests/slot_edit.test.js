@@ -276,7 +276,7 @@ test("switching extra fields rejects late input from the previous recorder even 
     }
 });
 
-test("only the cursor fades a conflicting cap, leaving warnings and the cursor itself visible", () => {
+test("the base stylesheet fades the selected key before the J62 feedback overrides", () => {
     const css = read("extra_jump.css");
     assert.match(css, /\.AMKJump \.AMKExtra \.InputField\.ShowCursor \.AMKCap,\s*\.AMKJump #BindingsContainer \.InputField\.ShowCursor CitadelKeyboardGlyph\s*\{\s*opacity: 0\.05;/);
     assert.doesNotMatch(css, /\.AMKConflictKey[^{}]*\{[^}]*opacity\s*:/);

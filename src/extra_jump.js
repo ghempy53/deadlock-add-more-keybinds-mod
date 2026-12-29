@@ -236,6 +236,9 @@
         var text = cap.FindChild("AMKText");
         var icon = cap.FindChild("AMKMouse");
         var cls = Object.keys(mouse).find(function (name) { return mouse[name] === key; });
+// @oneclick
+        cap.SetHasClass("AMKMouseKey", !!cls);
+// @endoneclick
 // @capture
         // A redraw can reuse the visible face while the recorder changes.
         // Only collapse a face when switching kinds or clearing the key.
@@ -654,6 +657,15 @@
             return find("AMKBinding" + slot).FindChildrenWithClassTraverse("AMKConflict")[0];
         });
         var pendingClear = null;
+// @oneclick
+        // On a normal pointer handoff only the second draft is scratch.
+        // Keep the primary intact so a matching pair can go back to Valve.
+        var secondaryOnly = false;
+        var secondaryWasVisible = false;
+        var addWasHidden = false;
+        var savedControls = [];
+        var watchGeneration = 0;
+// @endoneclick
 // @confirm
         var refreshNative = false;
         function canConfirm() {
@@ -862,16 +874,30 @@
             var nativeConfirm = find("ConfirmBinding");
             nativeConfirm.enabled = false;
             nativeConfirm.visible = false;
+// @oneclick
+            // The existing guarded handler rejects every activation while
+            // recording. Keep it installed for a possible return to stock.
+// @legacyOneclick
             nativeConfirm.SetPanelEvent("onactivate", function () {});
+// @endoneclick
             // Keep stock Clear and Reset away from the temporary recorder.
             ["ClearBinding1", "ClearBinding2", "AddSecondaryBindingPanel", "ResetBinding"].forEach(function (id) {
                 var control = find(id);
+// @oneclick
+                savedControls.push({ panel: control, hit: control.hittest, children: control.hittestchildren });
+// @endoneclick
                 control.hittest = control.hittestchildren = false;
             });
             recorders.forEach(function (r, n) {
                 // Leave the XML capture action on the underlying field for
                 // delayed native activation. Only physical clicks hit this cover.
+// @oneclick
+                var hit = r.field.FindChild("AMKReturn" + (n + 1)) ||
+                    $.CreatePanel("Button", r.field, "AMKReturn" + (n + 1));
+                hit.visible = true;
+// @legacyOneclick
                 var hit = $.CreatePanel("Button", r.field, "AMKReturn" + (n + 1));
+// @endoneclick
                 hit.AddClass("AMKReturn");
                 hit.SetPanelEvent("onactivate", function () { start(n); });
             });
@@ -930,15 +956,61 @@
             if (row.IsValid() && !panel.BHasClass("Hidden")) row.SetFocus();
         }
 
+// @oneclick
+        // Return the real controls only when the primary stayed intact and
+        // the secondary is the original key or a fresh, explicit slot 2 edit.
+        // A preview, timeout or stale event must never authorize a native save.
+        function returnMatchingPair(i, key, freshSecondary) {
+            if (!secondaryOnly || pendingClear || !canConfirm() ||
+                    !(i >= 2 && key === original[1] || i === 1 && freshSecondary) ||
+                    pairDraft[0] !== original[0] || read(primary) !== original[0] ||
+                    pairDraft[1] !== key || read(secondary) !== key ||
+                    recorders.some(active) || recorders.some(occupied) || recorders.some(invalid)) return;
+            recording = secondaryOnly = false;
+            pairDraft = original.slice();
+            if (secondaryWasVisible) recorders[1].group.RemoveClass("Hide");
+            find("AddSecondaryBindingPanel").SetHasClass("Hide", addWasHidden);
+            dialog.RemoveClass("AMKRecording");
+            dialog.RemoveClass("AMKKeepSecondary");
+            recorders.forEach(function (r, n) {
+                r.field.FindChild("AMKReturn" + (n + 1)).visible = false;
+                copies[n].RemoveClass("AlreadyBound");
+                copies[n].RemoveClass("AMKConflictKey");
+                copies[n].RemoveClass("customBinding");
+            });
+            savedControls.forEach(function (control) {
+                control.panel.hittest = control.hit !== false;
+                control.panel.hittestchildren = control.children !== false;
+            });
+            savedControls = [];
+            find("ConfirmBinding").visible = true;
+            watchOriginals();
+        }
+
+// @endoneclick
+// @oneclick
+        function takeKey(key, freshSecondary) {
+// @legacyOneclick
         function takeKey(key) {
+// @endoneclick
             if (!capture || !activeDialog() || !allowed(key)) return;
             var i = capture.index;
             blocked[i] = "";
             if (i < 2) pairDraft[i] = key;
             else draft[i - 2] = key;
             stop();
+// @oneclick
+            returnMatchingPair(i, key, freshSecondary);
+// @endoneclick
             draw();
+// @oneclick
+            if (hasConflict(i)) {
+                if (i >= 2 || recording) focusEntry(i);
+                return;
+            }
+// @legacyOneclick
             if (hasConflict(i)) return focusEntry(i);
+// @endoneclick
             if (confirm.enabled) confirm.SetFocus();
         }
 
@@ -1198,6 +1270,9 @@
         // while the Jump popup is visible and check again at activation, even
         // if the player pressed Confirm before the next scheduled sample.
         function watchOriginals() {
+// @oneclick
+            var generation = ++watchGeneration;
+// @endoneclick
             var button = find("ConfirmBinding");
             button.SetPanelEvent("onactivate", function () {
 // @confirm
@@ -1222,6 +1297,9 @@
             });
             var last;
             function sample() {
+// @oneclick
+                if (generation !== watchGeneration) return;
+// @endoneclick
 // @tint
                 if (recording || !activeDialog()) return recorders.forEach(clearNativeTint);
 // @untinted
@@ -1257,10 +1335,15 @@
             sample();
         }
 
+// @oneclick
+        // A recorder cannot detect its own current key. Disarm native save
+        // before clearing scratch drafts. An idle listener needs only #2.
+// @legacyOneclick
         // The popup rejects its own second copy of a key and reports no
         // change for the key already in the recorder. Empty both disposable
         // drafts, secondary first to avoid shifting it, only after the native
         // save path is disarmed. The visible pair and saved keys stay intact.
+// @endoneclick
         function prepareRecorder(request, ready) {
             function settle() {
 // @capture
@@ -1270,7 +1353,11 @@
                 if (capture !== request || !activeDialog() || !recording ||
                         !panel.BHasClass("AMKRecording") || find("ConfirmBinding").visible) return;
 // @endcapture
+// @oneclick
+                var n = read(secondary) ? 1 : !secondaryOnly && read(primary) ? 0 : -1;
+// @legacyOneclick
                 var n = read(secondary) ? 1 : read(primary) ? 0 : -1;
+// @endoneclick
                 if (pendingClear && !read(recorders[pendingClear.index].glyph)) pendingClear = null;
                 if (n < 0) return ready();
                 if (!pendingClear) {
@@ -1308,7 +1395,12 @@
             var correcting = blocked[i] === "conflict" || hasConflict(i);
             // Switching from a live recorder to a red slot must reuse that
             // recorder. A TextEntry cannot take a key while it is listening.
+// @oneclick
+            // Explicitly selecting a red extra must accept mouse input too.
+            if (layer || (i < 2 && correcting && !recorders.some(active))) return focusEntry(i);
+// @legacyOneclick
             if (layer || (correcting && !recorders.some(active))) return focusEntry(i);
+// @endoneclick
             var rejected, bound, previousDupe;
             var conflictIndex = -1;
             var conflictFrames = 0;
@@ -1334,6 +1426,9 @@
                 var listener = recorders.findIndex(active);
                 if (listener >= 0) request.recorder = listener;
                 var current = recorders.map(function (r, n) {
+// @oneclick
+                    if (secondaryOnly && n === 0) return "";
+// @endoneclick
                     var key = read(r.glyph);
                     // A delayed glyph from a previous field can arrive while
                     // the next field is already listening. Quarantine just that
@@ -1348,6 +1443,11 @@
                     draw();
                     return;
                 }
+// @oneclick
+                // A late glyph seen while the listener still waits cannot
+                // authorize a mixed save when focus subsequently disappears.
+                if (request.requestedSecondary && listener >= 0 && current[1]) request.earlyGlyph = true;
+// @endoneclick
                 var changed = current.findIndex(Boolean);
                 // A late rejection on the old recorder must not blacklist
                 // whatever the currently selected field happens to capture.
@@ -1385,7 +1485,11 @@
                         }
                         blocked[i] = "conflict";
                     } else {
+// @oneclick
+                        takeKey(key, changed === 1 && request.armedSecondary && !request.earlyGlyph && request.recorder === 1);
+// @legacyOneclick
                         takeKey(key);
+// @endoneclick
                         $.Msg("[Jump] Slot " + slot + " received " + key.toUpperCase() +
                             " from native field " + (changed + 1) + ".");
                         return;
@@ -1396,7 +1500,12 @@
                     return;
                 }
                 if (lastActive < 0 && (attempt === 0 || attempt === 6) && !recorders.some(active)) {
+// @oneclick
+                    var index = secondaryOnly ? 1 : 0;
+                    request.requestedSecondary = secondaryOnly && i === 1;
+// @legacyOneclick
                     var index = 0;
+// @endoneclick
 // @capture
                     if (!canConfirm()) return;
 // @endcapture
@@ -1414,6 +1523,10 @@
                 }
                 var selected = recorders.findIndex(active);
                 if (selected >= 0) {
+// @oneclick
+                    if (request.requestedSecondary && selected === 1 && !read(secondary) &&
+                            !invalid(recorders[1]) && !occupied(recorders[1])) request.armedSecondary = true;
+// @endoneclick
                     request.recorder = selected;
                     if (lastActive < 0) {
                         indicate(i);
@@ -1439,6 +1552,39 @@
             });
         }
 
+// @oneclick
+        slots.forEach(function (slot, i) {
+            var field = find("AMKField" + slot);
+            if (!layer) field.SetPanelEvent("onmousedown", function () {
+                if (recording || !activeDialog() || capture || !recorders.some(active)) return;
+                // Allow the original listener to release before activation.
+                ensureEntry();
+                entry.visible = true;
+                if (entry.SetAcceptsFocus) entry.SetAcceptsFocus(true);
+                entry.SetFocus();
+                $.Schedule(0.5, function () {
+                    if (activeDialog() && !capture) entry.visible = false;
+                });
+            });
+            field.SetPanelEvent("onactivate", function () {
+                if (!canConfirm()) return;
+                if (recording) return start(i + 2);
+                // A pending native edit must never be used as scratch.
+                if (nativeChanged() || recorders.some(invalid) || recorders.some(occupied)) {
+                    stop();
+                    draft = draft.slice();
+                    focusEntry(i + 2);
+                    draw();
+                    return;
+                }
+                secondaryOnly = !recorders.some(active) && allowed(original[0]) && allowed(original[1]);
+                secondaryWasVisible = !recorders[1].group.BHasClass("Hide");
+                addWasHidden = find("AddSecondaryBindingPanel").BHasClass("Hide");
+                start(i + 2);
+            });
+            find("AMKClear" + slot).SetPanelEvent("onactivate", function () {
+                if (!activeDialog()) return;
+// @legacyOneclick
         // Use the press before activation to give the stock listener a
         // chance to release focus. Keyboard edits can then leave both real
         // bindings in place. Re-selecting the active field requests the
@@ -1491,6 +1637,7 @@
             });
             find("AMKClear" + slot).SetPanelEvent("onactivate", function () {
                 if (!activeDialog()) return;
+// @endoneclick
                 stop();
                 blocked[i + 2] = "";
                 draft[i] = "";
@@ -1505,7 +1652,12 @@
             if (!recording && nativeChanged() && recorders.some(active)) return;
             // A borrowed recorder may have received a new key or rejection
             // just before its next sample. Never commit the previous draft.
+// @oneclick
+            if (capture && !capture.input && (pendingClear || recorders.some(function (r, n) {
+                if (secondaryOnly && n === 0) return false;
+// @legacyOneclick
             if (capture && !capture.input && (pendingClear || recorders.some(function (r) {
+// @endoneclick
                 return read(r.glyph) || invalid(r) || occupied(r);
             }))) return;
 // @unconfirmed

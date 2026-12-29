@@ -1,0 +1,10 @@
+
+/* A conflict refocuses the field for a retry. Keep the result legible
+   under the cursor, along with mouse icons even before a replacement. */
+.AMKJump #AMKField3.ShowCursor .AMKCap.AMKConflictKey,
+.AMKJump #AMKField4.ShowCursor .AMKCap.AMKConflictKey,
+.AMKJump #AMKField3.ShowCursor .AMKCap.AMKMouseKey,
+.AMKJump #AMKField4.ShowCursor .AMKCap.AMKMouseKey {
+    transition-duration: 0s;
+    opacity: 1;
+}

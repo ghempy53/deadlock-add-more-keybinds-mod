@@ -1,6 +1,6 @@
 # Four keys for Jump
 
-[Latest Windows result](#j60-on-windows) · [Current scope and open questions](README.md)
+[Latest Windows result](#j61-on-windows) · [Current scope and open questions](README.md)
 
 Earlier “next check” notes describe the investigation at that point. The results below cover one setup. Screenshots document what the player saw and may include other mods.
 
@@ -506,6 +506,34 @@ F7 showed the J60 watcher, editor attachment, an HTTPS record found for a ready 
 The [native style](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/popups/citadel_popup_keybind.css#L89-L142) applies a 0.25-second opening animation to the popup, its paper and shadow. When the native Jump popup first lends a field to the extra slots, J61 [disables that animation](../src/steady_capture.css) on those three panels before the controls change. Ordinary opening, field highlights, closing transitions and the separate extra editor keep their existing styles. An immediate switch during opening could shorten the reveal.
 
 [Popup tests](../tests/popup_capture.test.js) check when the marker takes effect. [Package tests](../tests/test_build.py) compare the compiled rules and scripts to J60. The cause and visual outcome remain unverified. This is the final flicker adjustment. Continue with [wheel-up capture](usage.md#j61-windows-check) and Cancel.
+
+## J61 on Windows
+
+[PR #65](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/65) merged at `bc041c4`. The main download matched the reviewed J61 package. The player reported installing it and launching Deadlock. The wheel-up preview in slot 3 showed **Move Hideout camera in**. The screenshot shows Space, J and H unchanged, a selected field with a very faint red wheel icon and a disabled Confirm button. This establishes capture and conflict feedback only.
+
+The [selected keycap rule](../src/extra_jump.css) applies 5% opacity to the whole keycap, including the nested mouse icon. The player wants the wheel-up icon at full opacity. Finish the J61 tests before starting a fresh branch from verified main. Preserve the existing keyboard fade and conflict checks.
+
+The slot 3 middle-button preview after selecting Y twice showed a faint red icon. The conflict list included **Alternate cast**, **In-world Ping (Long Hold) Chat Wheel** and **Avoid hero**. Confirm appeared disabled. Space, J and H were unchanged in the popup. In a separate preview opened through Space, the player selected Y once and pressed the middle mouse button. Y stayed unchanged. This reproduces the missed input in slot 3 on that path.
+
+In a local simulation with the original listener released on the first click, one click on Y focused the text entry. Selecting Y twice started native capture. In both cases, pressing H produced duplicate H labels and disabled Confirm. Cancel kept Y and H without a command or native save. This held for both original entry points.
+
+On Windows, the player opened Jump through Space, clicked Y once and pressed H. Slot 3 showed a faint red H, slot 4 a solid red H and Confirm turned gray. Cancel restored the normal view. The same first click that missed middle mouse accepted keyboard input and caught the duplicate.
+
+The player saw a faint Mouse 4 icon in slot 3, a **Dash** conflict and a gray Confirm button. Cancel restored the normal view. The player also reported that all their other side buttons registered. Individual conflict names for those buttons were not reported.
+
+In a J61 simulation, opening through J and pressing Y flagged slots 2 and 3. Selecting slot 3 once and pressing J kept the pending edit in slot 2. The draft showed Space, Y, J, H with no red keys and Confirm enabled. Cancel issued no commands or native saves and kept the stored Y and H labels. The player confirmed the same sequence on Windows. Both Y keys turned red, then the highlights cleared and Confirm turned green with Space, Y, J, H in order. Cancel restored the normal view. No swap was saved.
+
+With slot 3 edited first, a local J61 simulation gave different Confirm states for the same corrected draft. When the original listener released on the first click, Confirm became enabled. When the mod borrowed that listener for extra capture, the original pair was preview-only and Confirm stayed disabled. Both simulations cleared the duplicate highlights, showed Space, Y, J, H and kept the stored extras on Cancel without a command or native save. The player reported that the reverse preview worked except for the faint J in slot 3. They want that captured key as readable as the two originals. No saved swap or gameplay change was verified.
+
+The [extra slot handler](../src/extra_jump.js#L1446) can focus a keyboard field first to protect pending edits to the original pair. Selecting the same slot again can start native mouse and wheel capture. The player wants slots 3 and 4 to accept keyboard, mouse and wheel on the first click, like the original pair. Include this with full-opacity mouse and wheel icons in the next PR. Preserve pending native edits, Cancel and conflict blocking.
+
+## J62 on Mac
+
+In the popup opened through an original key, [one click](../tests/one_click.test.js) on an extra field now requests native capture when the original pair is untouched. When the first listener releases, the editor normally borrows the secondary draft and keeps the primary intact. If the listener stays active, the editor retains the existing two-recorder path. Both paths block the original save action during temporary capture. Pending original edits keep keyboard input, as do the separate **+** and direct extra-key editor.
+
+When the real pair matches again, the editor can return control to the original fields. A fresh, explicitly requested edit of slot 2 can also return control if the primary is intact. The tests cover hidden slot 2 after clearing its draft, stale input before focus loss, native refusal, both J/Y swap directions and Cancel. A temporary value alone cannot authorize a native save. Some mixed changes remain previews. A native rejection without a recognizable glyph can show **Unsupported key**. The editor does not infer the attempted key.
+
+[Feedback rules](../src/capture_feedback.css) keep mouse and wheel icons and conflicting keys at full opacity in slots 3 and 4. The green fade on a waiting keyboard field stays in place. There are no new layout overrides, input registrations, gameplay commands or changes to the storage protocol. [The first Windows check](usage.md#j62-windows-check) tests actual input delivery and visibility. Mac checks cannot establish either.
 
 ## What remains open
 

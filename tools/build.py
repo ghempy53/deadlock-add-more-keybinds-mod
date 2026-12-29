@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src"
 BUILD = ROOT / "build"
-DEST = ROOT / "add-more-keybinds-jump-steady.vpk"
+DEST = ROOT / "add-more-keybinds-jump-one-click.vpk"
 SLOT_PAGE = "panorama/amk-v1.html"
 PROBE_PAGE = "panorama/amk-j52.html"
 ARCHIVE = ROOT / "archive"
@@ -200,8 +200,10 @@ def shared(name, protected=False):
 
 def module_source(filename, protected=False, *, persistence=False, memory=False,
                   tint=False, idle=False, focus=False, confirm=False, reset=False, capture=False,
-                  steady=False):
+                  steady=False, oneclick=False):
     text = select_variant((SOURCE / filename).read_text(encoding="utf-8"), protected)
+    if "// @oneclick" in text or "// @legacyOneclick" in text or "// @endoneclick" in text:
+        text = select_variant(text, oneclick, "oneclick", "// @legacyOneclick")
     if "// @memory" in text or "// @endmemory" in text:
         text = select_variant(text, memory, "memory")
     if "// @tint" in text or "// @endtint" in text:
@@ -285,8 +287,8 @@ def discovery_hud(native=False, *, protected=False, live=False):
 def live_revision(live):
     """Keep live=True for the current experiment and pin archived checks by number."""
     if live is True:
-        return 61
-    if live in (49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61):
+        return 62
+    if live in range(49, 63):
         return live
     raise ValueError(f"Unsupported live revision {live!r}")
 
@@ -302,6 +304,8 @@ def style_source(*, live=False):
         css += (SOURCE / "confirm.css").read_bytes()
     if revision >= 61:
         css += (SOURCE / "steady_capture.css").read_bytes()
+    if revision >= 62:
+        css += (SOURCE / "capture_feedback.css").read_bytes()
     return css
 
 
@@ -359,7 +363,8 @@ def script_source(binding_check=False, *, replay_32=False, discovery=False, nati
     capture = revision >= 60
     code = module_source("extra_jump.js", protected, memory=memory, tint=revision >= 55,
                          idle=revision >= 56, focus=revision >= 57, confirm=confirm,
-                         reset=revision >= 59, capture=capture, steady=revision >= 61)
+                         reset=revision >= 59, capture=capture, steady=revision >= 61,
+                         oneclick=revision >= 62)
     if protected:
         save = module_source("guarded_save.js", persistence=live == 51, memory=memory)
         code = replace_once(code, "    // @save", save.rstrip())
@@ -717,6 +722,8 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
         raise ValueError("Unexpected focused keycap style variant")
     if (b".AMKConfirmReady" in css) != (revision >= 58):
         raise ValueError("Unexpected Confirm style variant")
+    if (b".AMKMouseKey" in css) != (revision >= 62):
+        raise ValueError("Unexpected mouse capture style variant")
 
 
 def main():
@@ -746,6 +753,7 @@ def main():
     variants.add_argument("--confirm", action="store_true", help="Rebuild the archived J58 Confirm test")
     variants.add_argument("--reset", action="store_true", help="Rebuild the archived J59 Reset test")
     variants.add_argument("--capture", action="store_true", help="Rebuild the archived J60 capture test")
+    variants.add_argument("--steady", action="store_true", help="Rebuild the archived J61 popup animation test")
     args = parser.parse_args()
     # Only the current test belongs at the root. Rebuilding an older variant
     # must never overwrite it or populate the root with competing downloads.
@@ -756,11 +764,11 @@ def main():
                 "map_check": "-map", "map_controls": "-map-controls", "persistence_check": "-persistence",
                 "slot_probe": "-slot-memory", "local_labels": "-labels", "https_labels": "-https",
                 "tint": "-tint", "idle": "-idle", "focus": "-focus", "confirm": "-confirm", "reset": "-reset",
-                "capture": "-capture"}
+                "capture": "-capture", "steady": "-steady"}
     suffix = next((suffixes[k] for k, enabled in vars(args).items() if enabled), None)
     live = {"-map": 49, "-map-controls": 50, "-persistence": 51, "-slot-memory": 52,
             "-labels": 53, "-https": 54, "-tint": 55, "-idle": 56, "-focus": 57,
-            "-confirm": 58, "-reset": 59, "-capture": 60}.get(suffix, suffix is None)
+            "-confirm": 58, "-reset": 59, "-capture": 60, "-steady": 61}.get(suffix, suffix is None)
     protected = bool(live) or args.guarded_check
     native = protected or args.native_check
     discovery = native or args.discovery_check

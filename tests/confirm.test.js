@@ -56,7 +56,9 @@ for (const via of ["primary", "secondary"]) {
                 if (release && slot === 3) d.blur();
                 d.select(slot);
                 u.tick(0.25);
-                assert.equal(d.dialog.BHasClass("AMKRecording"), !release);
+                assert.ok(d.dialog.BHasClass("AMKRecording") && !d.native.visible);
+                assert.deepEqual(u.clearedDrafts, release ? [1] : [1, 0]);
+                assert.deepEqual(u.requests, release ? [["CitadelCaptureBinding", 1]] : []);
                 custom(d);
             }
             d.click("AMKConfirm");
@@ -133,17 +135,23 @@ test("a duplicate blocks Confirm until corrected, including when the correction 
 });
 
 test("a pending recorder result cannot save the previous draft", () => {
-    const u = launch("");
-    const d = u.primary.handlers.onactivate();
-    d.press(3, "Y");
-    d.select(4);
-    const index = d.blur();
-    (index ? d.setSecondary : d.setPrimary)("Y");
-    d.confirm.handlers.onactivate();
-    u.tick(0.2);
-    custom(d, false);
-    assert.ok(!d.dialog.closed);
-    assert.deepEqual([...u.nativeSaves, ...u.commands], []);
+    for (const release of [true, false]) {
+        const u = launch("");
+        const d = u.primary.handlers.onactivate();
+        d.find("AMKField3").handlers.onmousedown();
+        if (release) d.blur();
+        d.press(3, "Y");
+        d.select(4);
+        const index = d.blur();
+        assert.equal(index, release ? 1 : 0);
+        (index ? d.setSecondary : d.setPrimary)("Y");
+        d.confirm.handlers.onactivate();
+        u.tick(0.2);
+        custom(d, false);
+        assert.ok(!d.dialog.closed);
+        d.click("CancelBinding");
+        assert.deepEqual([...u.nativeSaves, ...u.commands], []);
+    }
 });
 
 test("real native changes require engine approval and unrelated popups stay stock", () => {

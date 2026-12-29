@@ -5,14 +5,21 @@ const assert = require("node:assert/strict");
 const {execFileSync} = require("node:child_process");
 const {ui, Panel, glyph} = require("./panorama");
 
-const current = execFileSync("python3", ["-B", "-c",
-    "import build,sys;sys.stdout.buffer.write(build.script_source(live=True))"
-], {cwd: __dirname + "/../tools", encoding: "utf8"});
+function editor(version) {
+    return execFileSync("python3", ["-B", "-c",
+        "import build,sys;sys.stdout.buffer.write(build.script_source(live=" + version + "))"
+    ], {cwd: __dirname + "/../tools", encoding: "utf8"});
+}
+const current = editor("True"), rollback = editor(61);
+function both(name, run) {
+    test("J61 " + name, () => run(rollback));
+    test("Current " + name, () => run(current));
+}
 
 const steady = "AMKSteadyCapture";
 const borrowed = [["PopupKeybind", "AddClass", steady]];
 
-function launch(keys = "y|h", setup) {
+function launch(keys = "y|h", setup, source = current) {
     const mutations = [];
     const u = ui(keys, "J", {setupDialog(dialog) {
         function child(parent, cls) {
@@ -66,7 +73,7 @@ function launch(keys = "y|h", setup) {
                 };
             }
         }
-    }}, current);
+    }}, source);
     u.settings.AddClass("SettingsPopupVisible");
     u.tick(3);
     return {...u, mutations};
@@ -92,12 +99,12 @@ function watchLetters(d) {
 
 for (const via of ["primary", "secondary"]) {
     for (const release of [true, false]) {
-        test(via + " to H twice marks only the first native capture with the listener " +
-                (release ? "released" : "retained"), () => {
+        both(via + " to H marks only the first native capture with the listener " +
+                (release ? "released" : "retained"), source => {
             const u = launch("y|h", dialog => {
                 // Deadlock can disable Confirm while listening for an original key.
                 if (!release) dialog.FindChildTraverse("ConfirmBinding").enabled = false;
-            });
+            }, source);
             const owner = new Panel("CameraOutBinder", u.body);
             owner.AddClass("BindingRow");
             owner.AddClass("hasPrimaryBinding");
@@ -115,19 +122,24 @@ for (const via of ["primary", "secondary"]) {
             if (release) d.blur();
             d.select(4);
             u.tick(0.1);
-            assert.equal(content.BHasClass("AMKRecording"), !release);
-            assert.deepEqual(u.mutations, release ? [] : borrowed);
+            const waitingForSecondClick = source === rollback && release;
+            assert.equal(content.BHasClass("AMKRecording"), !waitingForSecondClick);
+            assert.deepEqual(u.mutations, waitingForSecondClick ? [] : borrowed);
             const hidden = watchLetters(d);
 
-            field.handlers.onmousedown();
-            assert.deepEqual(u.mutations, release ? [] : borrowed);
-            d.select(4);
+            if (source === rollback) {
+                field.handlers.onmousedown();
+                assert.deepEqual(u.mutations, release ? [] : borrowed);
+                d.select(4);
+            }
             u.tick(0.1);
             assert.deepEqual(hidden, []);
             assert.deepEqual(u.mutations, borrowed);
             assert.ok(content.BHasClass("AMKRecording") && content.BHasClass("AMKKeepSecondary"));
             assert.ok(!content.BHasClass("AMKConfirmReady"));
-            assert.deepEqual(u.clearedDrafts, [1, 0]);
+            const secondaryOnly = source === current && release;
+            assert.deepEqual(u.clearedDrafts, secondaryOnly ? [1] : [1, 0]);
+            assert.deepEqual(u.requests, release ? [["CitadelCaptureBinding", secondaryOnly ? 1 : 0]] : []);
             assert.ok(d.find("SecondaryBindingContainer").BHasClass("Hide"));
             assert.ok(!d.native.visible && d.confirm.enabled);
             d.type("MouseWheelDown");
@@ -206,8 +218,8 @@ test("the popup reader can preview an untouched pair but never a borrowed record
     }
 });
 
-function selectH(release = true) {
-    const u = launch();
+function selectH(release, source) {
+    const u = launch("y|h", null, source);
     const d = u.secondary.handlers.onactivate();
     const field = d.find("AMKField4");
     field.handlers.onmousedown();
@@ -230,10 +242,25 @@ test("a changed original keeps extra clicks on the text path without marking the
     assert.deepEqual([...u.mutations, ...u.clearedDrafts, ...u.requests, ...u.commands, ...u.nativeSaves], []);
 });
 
-test("a late second H activation cannot mark a cancelled or replaced popup", () => {
+// J61 requested mouse capture on reselection. J62 requests it on the
+// first activation after the original listener releases.
+function pressForCapture(source) {
+    if (source === rollback) {
+        const prior = selectH(true, source);
+        prior.field.handlers.onmousedown();
+        return prior;
+    }
+    const u = launch();
+    const d = u.secondary.handlers.onactivate();
+    const field = d.find("AMKField4");
+    field.handlers.onmousedown();
+    d.blur();
+    return {u, d, field};
+}
+
+both("a late H activation cannot mark a cancelled or replaced popup", source => {
     for (const replace of [false, true]) {
-        const {u, d, field} = selectH();
-        field.handlers.onmousedown();
+        const {u, d, field} = pressForCapture(source);
         assert.deepEqual(u.mutations, []);
         if (replace) u.primary.handlers.onactivate();
         else d.click("CancelBinding");
@@ -243,9 +270,10 @@ test("a late second H activation cannot mark a cancelled or replaced popup", () 
     }
 });
 
-test("reselecting H never drops the active slot while waiting for native capture", () => {
-    for (const route of ["retained", "released", "blurred"]) {
-        const {u, d, field} = selectH(route !== "retained");
+both("reselecting H never drops the active slot while waiting for native capture", source => {
+    const routes = source === rollback ? ["retained", "released", "blurred"] : ["retained", "released"];
+    for (const route of routes) {
+        const {u, d, field} = selectH(route !== "retained", source);
         const group = d.find("AMKBinding4");
         const dropped = [];
         for (const [p, cls] of [[field, "ShowCursor"], [group, "Active"]]) {
@@ -266,8 +294,9 @@ test("reselecting H never drops the active slot while waiting for native capture
         field.handlers.onactivate();
         u.tick(0.55);
         assert.deepEqual(dropped, [], route);
-        assert.deepEqual(u.clearedDrafts, [1, 0]);
-        assert.equal(u.requests.length, route === "retained" ? 0 : 1);
+        const secondaryOnly = source === current && route === "released";
+        assert.deepEqual(u.clearedDrafts, secondaryOnly ? [1] : [1, 0]);
+        assert.deepEqual(u.requests, route === "retained" ? [] : [["CitadelCaptureBinding", secondaryOnly ? 1 : 0]]);
         assert.ok(!d.find("AMKField3").BHasClass("ShowCursor"));
         d.type("MouseWheelDown");
         assert.ok(d.find("AMKDisplay4").FindChildTraverse("MouseButtonImage").BHasClass("MouseWheelDown"));
@@ -277,10 +306,9 @@ test("reselecting H never drops the active slot while waiting for native capture
     }
 });
 
-test("dragging off H after blur or timing out a capture releases the highlight", () => {
+both("dragging off H after blur or timing out a capture releases the highlight", source => {
     for (const activate of [false, true]) {
-        const {u, d, field} = selectH();
-        field.handlers.onmousedown();
+        const {u, d, field} = pressForCapture(source);
         const entry = d.find("AMKEntry");
         entry.focused = false;
         entry.handlers.onblur();
@@ -290,7 +318,11 @@ test("dragging off H after blur or timing out a capture releases the highlight",
             field.handlers.onactivate();
         }
         u.tick(1);
-        assert.equal(u.requests.length, activate ? 2 : 0);
+        const secondaryOnly = source === current;
+        assert.deepEqual(u.requests, activate ? [
+            ["CitadelCaptureBinding", secondaryOnly ? 1 : 0],
+            ["Activated", secondaryOnly ? "SecondaryBinding" : "PrimaryBinding"]
+        ] : []);
         assert.deepEqual(u.mutations, activate ? borrowed : []);
         assert.ok(!field.BHasClass("ShowCursor"));
         assert.ok(!d.find("AMKBinding4").BHasClass("Active"));
@@ -300,13 +332,16 @@ test("dragging off H after blur or timing out a capture releases the highlight",
     }
 });
 
-test("changing slots or closing a pending recorder never reactivates H", () => {
+both("changing slots or closing a pending recorder never reactivates H", source => {
     for (const action of ["switch", "cancel", "replace"]) {
-        const {u, d, field} = selectH();
+        const {u, d, field} = pressForCapture(source);
         d.dialog.clearDelay = 0.08;
-        field.handlers.onmousedown();
         field.handlers.onactivate();
         u.tick(0.05);
+        assert.deepEqual(u.clearedDrafts, [1]);
+        assert.deepEqual(u.requests, []);
+        d.confirm.handlers.onactivate();
+        assert.ok(!d.dialog.closed);
         if (action === "switch") d.select(3);
         if (action === "cancel") d.click("CancelBinding");
         const next = action === "replace" && u.primary.handlers.onactivate();
@@ -314,7 +349,8 @@ test("changing slots or closing a pending recorder never reactivates H", () => {
         if (action === "switch") {
             assert.ok(!field.BHasClass("ShowCursor"));
             assert.ok(d.find("AMKField3").BHasClass("ShowCursor"));
-            assert.equal(u.requests.length, 1);
+            assert.deepEqual(u.requests, [["CitadelCaptureBinding", source === current ? 1 : 0]]);
+            assert.deepEqual(u.clearedDrafts, source === current ? [1] : [1, 0]);
             d.click("CancelBinding");
         } else {
             assert.deepEqual(u.clearedDrafts, [1]);
@@ -326,9 +362,9 @@ test("changing slots or closing a pending recorder never reactivates H", () => {
     }
 });
 
-test("a superseded popup cannot reclaim focus on a press, retry or late text event", () => {
+both("a superseded popup cannot reclaim focus on a press, retry or late text event", source => {
     for (const phase of ["press", "activate", "retry", "text"]) {
-        const u = launch();
+        const u = launch("y|h", null, source);
         const d = u.secondary.handlers.onactivate();
         const field = d.find("AMKField4");
         if (phase !== "press") {
@@ -346,6 +382,8 @@ test("a superseded popup cannot reclaim focus on a press, retry or late text eve
             };
         }
         if (phase === "retry" || phase === "text") {
+            // A pending native edit still needs the text fallback on J62.
+            if (source === current) d.setSecondary("V");
             d.select(4);
             assert.equal(attempts, 1);
         }
