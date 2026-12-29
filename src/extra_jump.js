@@ -148,6 +148,9 @@
     }
 
 // @memory
+// @plan
+// @shared jump_plan
+// @endplan
     // A session can contain both restored labels and fresh requests.
     // Only the latter carry forward the existing no-reader removal path.
     var trustedName = "amk53_trusted";
@@ -172,8 +175,12 @@
             note.style.height = "16px";
             note.style.marginTop = "-16px";
             note.style.color = "#FFEFD7CC";
+// @plan
+            note.text = jumpNotice(jumpPlan([], []), fields.id === "AMKRowBindings", []);
+// @legacyPlan
             note.text = "Only assign unused keys. Console bindings can be hidden. " +
                 "Clearing a restored label may leave the key active.";
+// @endplan
             host.MoveChildAfter(note, fields);
         } catch (_) {
             if (note) note.visible = false;
@@ -628,6 +635,15 @@
         opening.session = memorySession();
         opening.requests = sessionRequests();
         slotNotice(find(layer ? "AMKRowBindings" : "BindingsContainer"));
+// @plan
+        var notice = find("AMKSlotNotice");
+        opening.report = function (text) {
+            if (activeDialog()) explain(text);
+        };
+        function explain(text) {
+            if (notice && notice.IsValid() && notice.text !== text) notice.text = text;
+        }
+// @endplan
 // @endmemory
 // @endguarded
         refreshRow(opening.keys);
@@ -721,6 +737,11 @@
         function draw() {
 // @endguarded
             var pair = recording ? pairDraft : [read(primary), read(secondary)];
+// @plan
+            var plan = jumpPlan(opening.keys, draft);
+            var interrupted = !plan.changed || opening.interrupted ? interruptedNotice(opening.session) : "";
+            explain(interrupted || jumpNotice(plan, layer || (!recording && nativeChanged()), opening.requests));
+// @endplan
             var keys = pair.concat(draft).map(function (key, i) {
                 // A native rejection with no new glyph cannot identify a key.
                 return blocked[i] === "conflict" ? "" : key;
@@ -823,6 +844,9 @@
             confirm.enabled = valid && !rejected && (closeOnly ||
                 (!opening.preview && !pairChanged() && extraChanged() &&
                  (!nativeEdit || find("ConfirmBinding").enabled)));
+// @plan
+            if (opening.interrupted) confirm.enabled = false;
+// @endplan
             dialog.SetHasClass("AMKConfirmReady", !recording && closeOnly);
 // @unconfirmed
             // A live stock draft can only be submitted through the game's
@@ -850,6 +874,9 @@
 // @confirm
             // Neither a native conflict nor an invalid input can fall
             // through to the stock Bind Anyway action.
+// @plan
+            if (opening.interrupted) guard = true;
+// @endplan
             guard = guard || rejected;
 // @endconfirm
             dialog.SetHasClass("AMKDuplicate", !recording && guard);
@@ -1715,7 +1742,19 @@
         if (layer) {
             [1, 2].forEach(function (slot) {
                 find("AMKClear" + slot).enabled = false;
+// @plan
+                // This host cannot submit native edits. Absorb the click and
+                // disarm text capture so typing cannot replace the last extra.
+                find("AMKField" + slot).SetPanelEvent("onactivate", function () {
+                    if (!canConfirm()) return;
+                    stop();
+                    draw();
+                    if (!interruptedNotice(opening.session) && !extraChanged())
+                        explain("Open an original key in Settings to edit slots 1 and 2. Extra keys can replace console bindings.");
+                });
+// @legacyPlan
                 find("AMKField" + slot).SetPanelEvent("onactivate", function () { start(slot - 1); });
+// @endplan
             });
 // @reset
             // Leave Reset disabled when empty. Catch clicks that skip a

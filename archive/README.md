@@ -30,7 +30,8 @@ J49 contains the [first map observer](../src/j49/live_map.js). Its full-keyboard
 | [Disabled Reset button](add-more-keybinds-jump-reset.vpk?raw=true) | [J59 Windows result](../docs/history.md#j59-on-windows) · [PR #63](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/63) | `--reset` |
 | [Native mouse capture](add-more-keybinds-jump-capture.vpk?raw=true) | [J60 Windows result](../docs/history.md#j60-on-windows) · [PR #64](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/64) | `--capture` |
 | [Popup animation during capture](add-more-keybinds-jump-steady.vpk?raw=true) | [J61 Windows result](../docs/history.md#j61-on-windows) · [PR #65](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/65) | `--steady` |
+| [One-click capture](add-more-keybinds-jump-one-click.vpk?raw=true) | [J62 Mac checks](../docs/history.md#j62-on-mac) · [PR #66](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/66) | `--one-click` |
 
-Run `python3 tools/build.py --steady` for J61, `--standard` for the standard editor or another flag from the table. These commands write to this folder. The [default build](../docs/build.md) writes `add-more-keybinds-jump-one-click.vpk` to the repository root for the [J62 middle mouse check](../docs/usage.md#j62-windows-check). The [package checks](../tests/build-digests.json) track each archive by its SHA-256 digest.
+Run `python3 tools/build.py --steady` for J61, `--standard` for the standard editor or another flag from the table. These commands write to this folder. The [default build](../docs/build.md) writes `add-more-keybinds-jump-edits.vpk` to the repository root for the [J63 removal preview](../docs/usage.md#j63-windows-check). The [package checks](../tests/build-digests.json) track each archive by its SHA-256 digest.
 
 The two [J32 XML snippets](j32/) are retained for research. No package uses them.

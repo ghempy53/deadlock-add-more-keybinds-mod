@@ -174,21 +174,23 @@ test("real native changes require engine approval and unrelated popups stay stoc
     assert.equal(other.native.enabled, false);
 });
 
-test("unsupported text and original previews cannot save extras", () => {
+test("original fields stop text capture without stranding the extra draft", () => {
     const u = launch("");
     const d = u.clickPlus();
     d.type("!");
     custom(d, false);
     d.type("Y");
     custom(d);
-    d.select(2);
-    d.type("K");
-    custom(d, false);
-    d.confirm.handlers.onactivate();
-    assert.deepEqual([...u.nativeSaves, ...u.commands], []);
-    d.select(2);
-    d.type("J");
-    custom(d);
+    for (const original of [1, 2]) {
+        d.select(4);
+        d.select(original);
+        const entry = d.find("AMKEntry");
+        assert.equal(entry.visible, false);
+        entry.text = "~k";
+        entry.handlers.ontextentrychange();
+        assert.deepEqual([1, 2, 3, 4].map(i => d.face(i)), ["SPACE", "J", "Y", undefined]);
+        custom(d);
+    }
     d.click("AMKCancel");
     assert.deepEqual([...u.nativeSaves, ...u.commands], []);
 });

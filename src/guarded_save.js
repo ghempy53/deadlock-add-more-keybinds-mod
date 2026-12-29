@@ -9,14 +9,23 @@
                 !settings.BHasClass("SettingsPopupVisible")) settings = settings.GetParent();
         if (!settings) return false;
         var visibleAtStart = settings.BHasClass("SettingsPopupVisible");
+// @plan
+        var initial = opening.keys.slice(), plan = jumpPlan(initial, draft);
+        var desired = plan.desired, additions = plan.additions, removals = plan.removals;
+// @legacyPlan
         var initial = opening.keys.slice(), desired = compact(draft);
+// @endplan
         var startCache = root.GetAttributeString(cache, "");
 // @memory
         var requests = opening.requests.slice();
 // @endmemory
         var pair = expected || original;
+// @plan
+        var attempted = [];
+// @legacyPlan
         var additions = desired.filter(function (k) { return allowed(k) && initial.indexOf(k) < 0; });
         var removals = initial.filter(function (k) { return allowed(k) && desired.indexOf(k) < 0; });
+// @endplan
         function valid() {
 // @memory
             if (opening.session === "!" || opening.session !== memorySession()) return false;
@@ -77,6 +86,9 @@
             // The dispatch result says nothing about the engine applying a
             // command. Prefer a live reread. Without a reader the session can
             // only track requests that were issued without throwing.
+// @plan
+            attempted.push(key);
+// @endplan
             $.DispatchEvent("CitadelConCommand", add ? 'bind "' + key + '" "+in_mantle"' : 'unbind "' + key + '"');
 // @persistence
             dispatched = true;
@@ -122,6 +134,15 @@
                     } catch (_) { $.Msg("[Jump] J51 incomplete=CLOSED"); }
                 }
 // @endpersistence
+// @plan
+                // A failed dispatch may already have changed gameplay. Retain
+                // the last affected keys for this account epoch, never commands.
+                if (!complete && attempted.length && root.IsValid() && opening.session === memorySession()) {
+                    opening.interrupted = true;
+                    memorySet("interrupted", [opening.session].concat(attempted).join("|"));
+                    if (opening.report) opening.report(interruptedNotice(opening.session));
+                }
+// @endplan
                 if (!complete) uiLog("save=interrupted");
                 var values = complete ? desired : compact(progress);
                 if (valid() && matches(pair) && (complete || values.join("|") !== initial.join("|"))) {
@@ -173,6 +194,17 @@
         }
         try {
             if (!valid() || !matches(original) || !unchanged()) return false;
+// @plan
+            // Check the entire batch before sending even the first command.
+            // A mixed edit may release a native key, so check the desired pair.
+            if (opening.interrupted) return false;
+            if (!plan.changed && !expected) return true;
+            checkSavedOwners(additions, owners, row);
+            var used = nativeKeys(row).used;
+            if (additions.some(function (key) {
+                return pair.indexOf(key) >= 0 || used[key] || (owners[key] && !owners[key].jump);
+            })) return false;
+// @endplan
             if (!expected) return apply();
             if (!nativeButton || !nativeButton.enabled || expected.indexOf("?") >= 0) return false;
             waitingForNative = true;

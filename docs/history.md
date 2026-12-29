@@ -540,3 +540,9 @@ When the real pair matches again, the editor can return control to the original 
 The [binding dialog](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/layout/popups/citadel_popup_keybind.xml#L20-L50) shows two capture slots in [client version 6913](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/steam.inf).
 
 J54 restored four labels on this profile. Remembered labels alone cannot establish that Jump still owns a key. See the [remaining validation gates](confirmed-slots.md#validation-gates-for-development) before enabling more actions.
+
+## J63 on Mac
+
+J62 merged at `d36b2eb`. J63 keeps direct Jump commands and the same storage page. The player accepted warning about hidden console assignments. Both editors name keys at risk of replacement or removal. The Settings editor disarms capture on clicks in read-only slots 1 and 2. The native popup retains both original entry points.
+
+Simulations cover cancellation, order-only changes, a later known owner, failed dispatch with two attempted keys and account changes. A request can still fail silently. An unseen command may be replaced or cleared, and a restored label may disappear while Jump remains active. The [Windows preview](usage.md#j63-windows-check) needs no save. J61 remains the latest Windows evidence.
