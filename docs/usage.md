@@ -1,8 +1,14 @@
 # Jump with four keys
 
+## J65 Windows check
+
+Start with **Space, J, H, empty**. Only continue if Y is still free for testing. Hover over Jump, click **+**, press **Y** in slot 4 and confirm. Stop if the starting keys differ or a conflict appears.
+
+Open **J** in slot 2 and press **Y**. Click the duplicate Y in slot 4, press **J** and confirm only once the warnings clear and the order reads **Space, Y, H, J**. In the Hideout, check that Y jumps. In F7, query `bind y` without changing it. Expect an empty console binding while native Y still works. Stop and report the result before making another edit.
+
 ## J64 Windows check
 
-Use a separate test profile with a disposable extra Jump key. Leave Space, J, Y and H untouched. Skip this check if no safe test key is available. After restarting, verify that the disposable key still jumps and appears in the editor. Click its trash icon and **Confirm**. Does that key stop triggering Jump while the original Jump key still works?
+[Completed on Windows](history.md#j64-on-windows). Removing restored Y stopped it from jumping and kept H in slot 3 after restart.
 
 ## J63 Windows check
 
@@ -44,7 +50,7 @@ The [J57 color check passed on Windows](history.md#j57-on-windows). Opening Jump
 
 ## Open the editor
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J64 uses the same browser storage as J54 through J63 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J65 uses the same browser storage as J54 through J64 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
 
 Earlier console assignments without a saved slot order won’t appear automatically. **A blank field can still have a working console binding.** In the [Windows test](history.md#j51-on-windows), all six Jump keys worked after relaunch, even though the row showed only Space and J. Leave working keys as they are.
 
@@ -77,7 +83,7 @@ Detected keys are a preview. You can select a field, try edits and cancel. Confi
 
 The **+** opens a four-field editor that accepts letters, digits, Space and Backspace. The first two fields are read-only here. Clicking one stops keyboard capture and preserves the draft. To save a change to slot 1 or 2, open Jump through an original key. Empty extra fields stay blank when you move between them.
 
-Select a filled field to edit it. A waiting keyboard key appears faint green behind the blinking cursor. Mouse and wheel icons stay solid in the extra fields. Press a new key to replace it. **Backspace** assigns Backspace. Use the trash button to clear the field.
+Select a filled field to edit it. In slots 3 and 4 the cursor should blink to the right of a filled key and in the center of an empty field. A waiting keyboard key appears faint green behind the blinking cursor. Mouse and wheel icons stay solid in the extra fields. Press a new key to replace it. **Backspace** assigns Backspace. Use the trash button to clear the field.
 
 If any of the four fields share a key, the duplicates turn red and **Confirm** stays disabled. In slots 3 and 4 the red key stays solid even under the cursor. Replace or clear the duplicate. **Cancel** discards the draft.
 
@@ -95,7 +101,7 @@ While the game is using an original field to capture an extra key, some edits to
 
 ## Change or remove a key
 
-Open Jump, select an extra field and press a replacement key, or click its trash icon. **Confirm** requests the replacement first. It then requests an unbind for the old key unless a conflict or safety check prevents it. When you edit an original key at the same time, the mod waits for the original pair to update first. If one extra remains, it moves into field 3. Disabling the VPK leaves saved console bindings in place.
+Open Jump, select an extra field and press a replacement key, or click its trash icon. **Confirm** requests the replacement first. It then requests an unbind for the old key unless a conflict or safety check prevents it. When you edit an original key at the same time, the mod waits for the original pair to update first. Moving a tracked extra into an original slot also requests removal of its old console command after the new native pair appears. Opening Settings does not clean up old hidden bindings. If one extra remains, it moves into field 3. Disabling the VPK leaves saved console bindings in place.
 
 If a command batch stops partway through, cancel and check the listed keys in game before trying again. The last interrupted batch is a session reminder only. A silent engine refusal may go undetected. A key without a label may still work after restarting. Avoid replacing a key whose console command has changed since the label appeared.
 

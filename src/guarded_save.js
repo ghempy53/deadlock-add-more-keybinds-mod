@@ -1,3 +1,11 @@
+// @promotion
+    // A prompt or an uncorroborated row cache cannot authorize a transfer.
+    function trackedExtra(opening, key) {
+        return opening.keys.indexOf(key) >= 0 &&
+            (opening.requests.indexOf(key) >= 0 || opening.restored.indexOf(key) >= 0);
+    }
+
+// @endpromotion
     // Only the active editor may finish a save. Keep pending work here,
     // never in panel attributes that might survive a closed Settings view.
     var waitingForNative = false;
@@ -70,9 +78,18 @@
             // key never appears in its response.
             var prior = live(add ? [key].concat(removals) : [key]);
             var before = prior[key];
+// @promotion
+            // wait() has verified the requested native pair. Only a tracked
+            // extra newly moved into that pair may shed its console binding.
+            // Leaving the old bind behind makes it resurface on a later edit.
+            if (pair.indexOf(key) >= 0 && (add || !expected || original.indexOf(key) >= 0 ||
+                !trackedExtra(opening, key))) return !add;
+            if (nativeKeys(row).used[key] || before === "other" ||
+// @legacyPromotion
             // A removed extra may have become a native key or been reused by
             // another action. Forget that slot without unbinding its new owner.
             if (pair.indexOf(key) >= 0 || nativeKeys(row).used[key] || before === "other" ||
+// @endpromotion
                 (owners[key] && !owners[key].jump)) return !add;
 // @memory
 // @removal
@@ -86,7 +103,11 @@
                 // With no reader the player accepts the risk of a hidden
                 // command on a restored key. Never extend this to a prompt
                 // or arbitrary cache value with no assignment history.
+// @promotion
+                if (!trackedExtra(opening, key)) return true;
+// @legacyPromotion
                 if (opening.requests.indexOf(key) < 0 && opening.restored.indexOf(key) < 0) return true;
+// @endpromotion
             }
 // @legacyRemoval
             // A remembered label alone can be forgotten, never unbound.

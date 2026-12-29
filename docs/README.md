@@ -1,10 +1,12 @@
 # Add More Keybinds development
 
-**[J64 on Mac](history.md#j64-on-mac)** adds confirmed removal for restored Jump extras. [Windows check](usage.md#j64-windows-check) pending. The J63 warning prompted the change. We have no confirmed Windows result for the unbind itself.
+**[J65 on Mac](history.md#j65-on-mac)** targets the leftover console binding after a swap and moves the blinking caret beside a filled extra key. [Windows check](usage.md#j65-windows-check) pending.
+
+**[J64 on Windows](history.md#j64-on-windows)** exposed a hidden Jump command on Y after replacing it in native slot 2. Manual cleanup while Y was native preserved Jump after restart. Replacing it with J then stopped Y from jumping. Last saved order was Space, J, H, empty.
 
 **[J61 on Windows](history.md#j61-on-windows)** accepted H after one click on slot 3. Middle mouse needed a second click. All tested side buttons registered. Mouse and wheel icons were faint. Both J/Y swap previews worked. The J in slot 3 was hard to see.
 
-**[J62 on Mac](history.md#j62-on-mac)** targets one-click mouse capture and full-opacity feedback. That capture path remains in J64. [Install and rollback](download.md)
+**[J62 on Mac](history.md#j62-on-mac)** targets one-click mouse capture and full-opacity feedback. That capture path remains in J65. [Install and rollback](download.md)
 
 ## Resume here
 
@@ -43,7 +45,7 @@ The [J50 Windows run](history.md#windows-test-after-pr-53) finished the map inve
 
 ## What remains unverified
 
-The [J53–J64 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
+The [J53–J65 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
 
 The [guarded save](../src/guarded_save.js) waits for a changed native pair before requesting extra edits. [Simulations](../tests/guarded_save.test.js) cover failures and partial changes. Changing an original key and an extra in one confirmation remains unverified on Windows. The successful restart test covered an edit to the extras alone.
 

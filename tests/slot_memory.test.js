@@ -26,7 +26,7 @@ function fixture(revision, endpoint, live) {
 
 const rollback = fixture(53, local, 53);
 const warning = "Editing extra keys may overwrite or remove existing console bindings.";
-const current = fixture(64, hosted, "True");
+const current = fixture(65, hosted, "True");
 function both(name, run) {
     for (const build of [rollback, current]) test("J" + build.revision + " " + name, () => run(build));
 }
@@ -53,7 +53,7 @@ function start(editor, endpoint, disk = storage(), options = {}) {
         },
         ...options.$
     };
-    const u = ui("", "J", {Game: options.Game, Input: options.Input, $: browser, setup(root) {
+    const u = ui("", options.secondary ?? "J", {Game: options.Game, Input: options.Input, $: browser, setup(root) {
         const settings = root.FindChild("PopupSettings");
         settings.paneltype = "PopupSettings";
         settings.id = "";
@@ -429,7 +429,7 @@ both("native-only controls survive disagreement between popup and Settings conte
     assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
 });
 
-for (const revision of [54, 55, 56, 57, 58, 59, 60, 61, 62, 63]) test("J64 reads J" + revision + " labels and rolls back without replaying binds", () => {
+for (const revision of [54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64]) test("J65 reads J" + revision + " labels and rolls back without replaying binds", () => {
     const previous = fixture(revision, hosted, revision);
     const disk = previous.populated();
     const u = current.launch(disk);
@@ -448,7 +448,7 @@ for (const revision of [54, 55, 56, 57, 58, 59, 60, 61, 62, 63]) test("J64 reads
     assert.deepEqual(writes(disk), ["1:1:v:b", "1:2:b:v"]);
 });
 
-test("J64 sends only the fixed address before the fragment and logs only storage status", () => {
+test("J65 sends only the fixed address before the fragment and logs only storage status", () => {
     const u = current.launch(storage(), {account: 123456789});
     add(u);
     u.tick(1);
@@ -461,15 +461,15 @@ test("J64 sends only the fixed address before the fragment and logs only storage
     assert.equal(read[1], write[1]);
     assert.notEqual(read[2], write[2]);
     assert.equal(read[3], write[3]);
-    assert.deepEqual(u.messages.filter(line => line.includes("[Jump] J64 https=")),
+    assert.deepEqual(u.messages.filter(line => line.includes("[Jump] J65 https=")),
         [current.status("EMPTY"), current.status("SAVED")]);
     for (const value of [read[1], read[3], hosted, "123456789"])
         assert.equal(u.messages.some(line => line.includes(value)), false);
 });
 
-test("J64 waits for a stable account before requesting the page and makes no guest record", () => {
+test("J65 waits for a stable account before requesting the page and makes no guest record", () => {
     const u = current.launch(storage(), {account: "local", wait: 1.75});
-    const skip = "[Jump] J64 https=SKIPPED account=UNAVAILABLE";
+    const skip = "[Jump] J65 https=SKIPPED account=UNAVAILABLE";
     assert.equal(u.messages.includes(skip), false);
     u.tick(0.25);
     assert.ok(u.messages.includes(skip));
@@ -487,7 +487,7 @@ test("J64 waits for a stable account before requesting the page and makes no gue
     assert.deepEqual(writes(u.disk), []);
 });
 
-test("J64 rejects a delayed page handshake after account loss, closure or the 12-second deadline", () => {
+test("J65 rejects a delayed page handshake after account loss, closure or the 12-second deadline", () => {
     for (const mode of ["lost", "closed", "expired", "delayed"]) {
         const u = current.launch(storage(), {hold: "ready", wait: 0.5});
         assert.deepEqual(u.urls, [hosted]);
@@ -509,7 +509,7 @@ test("J64 rejects a delayed page handshake after account loss, closure or the 12
     }
 });
 
-test("J64 abandons an unanswered read after four seconds and ignores its late response", () => {
+test("J65 abandons an unanswered read after four seconds and ignores its late response", () => {
     const u = current.launch(current.populated(), {hold: "READ", wait: 0.5});
     u.tick(3.75);
     assert.equal(u.messages.includes(current.status("NO_REPLY")), false);
@@ -561,7 +561,7 @@ test("restored Jump through Space shows the idle J beside Y and H, then cancels 
     assert.deepEqual([d.find("AMKPrimary").FindChildTraverse("KeyboardLetter").text,
         d.find("AMKSecondary").FindChildTraverse("KeyboardLetter").text, d.face(3), d.face(4)],
         ["SPACE", "J", "Y", "H"]);
-    assert.deepEqual(u.messages.filter(line => line.includes("J64 popup=")), ["[Jump] J64 popup=focus,copy"]);
+    assert.deepEqual(u.messages.filter(line => line.includes("J65 popup=")), ["[Jump] J65 popup=focus,copy"]);
     d.click("CancelBinding");
     reopen(u);
     assert.deepEqual(labels(u), ["Y", "H"]);
@@ -713,17 +713,147 @@ test("restored Reset rechecks the second owner after the first command", () => {
     assert.deepEqual(labels(u), ["", ""]);
 });
 
-test("restored key promoted to a native slot is never unbound", () => {
-    const u = current.launch(current.populated());
+function acknowledgeSecondary(u, key) {
+    u.row.FindChildTraverse("keyboardSecondaryGlyph").FindChildTraverse("KeyboardLetter").text = key;
+    u.tick(2);
+}
+
+// Simulate the reported sequence on both builds. Supply the native pair
+// separately on restart, just as the game does. Check the console commands
+// directly because a correct-looking row also hid the bug on J64.
+for (const build of [fixture(64, hosted, 64), current]) {
+    test("J" + build.revision + " swaps J and Y, restarts, drops J and replaces native Y", () => {
+        const saved = build.launch();
+        add(saved, "h", "y");
+        saved.tick(1);
+        assert.deepEqual(saved.commands, ['bind "h" "+in_mantle"', 'bind "y" "+in_mantle"']);
+        const u = build.launch(saved.disk);
+        const d = u.secondary.handlers.onactivate();
+        d.type("Y");
+        assert.equal(d.confirm.enabled, false);
+        d.press(4, "j");
+        assert.equal(d.confirm.enabled, true);
+        d.click("AMKConfirm");
+        u.tick(0.15);
+        assert.equal(u.nativeSaves.length, 1);
+        assert.deepEqual(u.commands, []);
+        assert.deepEqual(writes(u.disk), ["1:1:h:y"]);
+        acknowledgeSecondary(u, "Y");
+        const expected = ['bind "j" "+in_mantle"'];
+        if (build === current) expected.push('unbind "y"');
+        assert.deepEqual(u.commands, expected);
+        assert.deepEqual(writes(u.disk), ["1:1:h:y", "1:2:h:j"]);
+
+        const again = build.launch(u.disk, {secondary: "Y"});
+        assert.deepEqual(labels(again), ["H", "J"]);
+        assert.deepEqual(again.commands, []);
+        const clear = extra(again, 4);
+        clear.click("AMKClear4");
+        clear.click("AMKConfirm");
+        again.tick(1);
+        assert.deepEqual(again.commands, ['unbind "j"']);
+        const replace = again.secondary.handlers.onactivate();
+        replace.type("J");
+        replace.click("ConfirmBinding");
+        acknowledgeSecondary(again, "J");
+        assert.equal(again.nativeSaves.length, 1);
+        assert.deepEqual(again.commands, ['unbind "j"'], "no deferred cleanup or replay");
+        assert.deepEqual(labels(again), ["H", ""]);
+        assert.deepEqual(writes(again.disk), ["1:1:h:y", "1:2:h:j", "1:3:h:-"]);
+    });
+}
+
+function promoteV(u) {
     const d = u.open();
     d.setSecondary("V");
     d.click("AMKClear3");
     d.click("AMKConfirm");
-    u.row.FindChildTraverse("keyboardSecondaryGlyph").FindChildTraverse("KeyboardLetter").text = "V";
-    u.tick(2);
     assert.equal(u.nativeSaves.length, 1);
     assert.deepEqual(u.commands, []);
+}
+
+test("a fresh Jump assignment can move to native without a replacement extra", () => {
+    const u = current.launch();
+    add(u);
+    u.tick(1);
+    assert.equal(attr(u, current.trusted), "v|b");
+    u.commands.length = 0;
+    promoteV(u);
+    acknowledgeSecondary(u, "V");
+    assert.deepEqual(u.commands, ['unbind "v"']);
     assert.deepEqual(writes(u.disk), ["1:1:v:b", "1:2:b:-"]);
+});
+
+test("cancelling a promoted extra preserves its command and stored label", () => {
+    const u = current.launch(current.populated());
+    const d = u.open();
+    d.setSecondary("V");
+    d.click("AMKClear3");
+    assert.equal(d.confirm.enabled, true);
+    d.click("CancelBinding");
+    u.tick(2);
+    assert.deepEqual([...u.nativeSaves, ...u.commands], []);
+    assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
+    assert.deepEqual(labels(u), ["V", "B"]);
+});
+
+test("promotion requires timely acknowledgement of the requested pair", () => {
+    for (const result of ["timeout", "mismatch"]) {
+        const u = current.launch(current.populated());
+        promoteV(u);
+        if (result === "mismatch") acknowledgeSecondary(u, "N");
+        else u.tick(2);
+        acknowledgeSecondary(u, "V");
+        assert.deepEqual(u.commands, []);
+        assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
+    }
+});
+
+test("promotion rechecks other native rows and console owners at acknowledgement", () => {
+    for (const owner of ["native", "saved", "live", "ambiguous", "absent"]) {
+        const bindings = {}, mapping = {};
+        const u = current.launch(current.populated(), {
+            $: {LoadKeyValuesFile: () => ({bindings})},
+            Input: {GetCommandForKey: key => mapping[key.toLowerCase()]}
+        });
+        promoteV(u);
+        if (owner === "native") {
+            const other = new Panel("OtherBinder", u.body);
+            other.AddClass("BindingRow");
+            other.AddClass("hasPrimaryBinding");
+            require("./panorama").glyph(other, "keyboardMainGlyph", "V");
+        } else if (owner === "saved") bindings.v = "+other";
+        else Object.assign(mapping, {uparrow: "+turnup", leftarrow: "+turnleft",
+            v: owner === "live" ? "+other" : owner === "absent" ? "" : undefined});
+        acknowledgeSecondary(u, "V");
+        assert.deepEqual(u.commands, [], owner);
+    }
+});
+
+test("a verified Jump owner permits promotion but the reader must confirm cleanup", () => {
+    for (const applied of [false, true]) {
+        const mapping = {uparrow: "+turnup", leftarrow: "+turnleft", v: "+in_mantle"};
+        let u;
+        const Input = {GetCommandForKey(key) {
+            if (applied && u?.commands.includes('unbind "v"')) mapping.v = "";
+            return mapping[key.toLowerCase()];
+        }};
+        u = current.launch(current.populated(), {Input});
+        promoteV(u);
+        acknowledgeSecondary(u, "V");
+        assert.deepEqual(u.commands, ['unbind "v"']);
+        assert.deepEqual(writes(u.disk), applied ? ["1:1:v:b", "1:2:b:-"] : ["1:1:v:b"]);
+    }
+});
+
+test("a cache value alone cannot authorize console cleanup under a native slot", () => {
+    const mapping = {};
+    const u = current.launch(storage(), {Input: {GetCommandForKey: key => mapping[key.toLowerCase()]}});
+    u.root.SetAttributeString("amk_jump_keys", "v|b");
+    promoteV(u);
+    Object.assign(mapping, {uparrow: "+turnup", leftarrow: "+turnleft", v: "+in_mantle"});
+    acknowledgeSecondary(u, "V");
+    assert.deepEqual(u.commands, []);
 });
 
 for (const failAt of [1, 2]) {
@@ -799,3 +929,29 @@ test("a restored clear respects a live foreign owner and an inconclusive live re
         if (!v) assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
     }
 });
+
+for (const failAt of [1, 2]) {
+    test("an interrupted native swap at command " + failAt + " never replays on reopen", () => {
+        const calls = [];
+        const disk = current.populated();
+        const u = current.launch(disk, {$: {DispatchEvent(event, data) {
+            if (event !== "CitadelConCommand") return;
+            calls.push(data);
+            if (calls.length === failAt) throw Error("interruption");
+        }}});
+        const d = u.secondary.handlers.onactivate();
+        d.type("V");
+        d.press(3, "j");
+        d.click("AMKConfirm");
+        assert.deepEqual(calls, []);
+        acknowledgeSecondary(u, "V");
+        const expected = ['bind "j" "+in_mantle"', 'unbind "v"'].slice(0, failAt);
+        assert.deepEqual(calls, expected);
+        reopen(u);
+        assert.deepEqual(calls, expected);
+        assert.deepEqual(writes(disk), ["1:1:v:b"]);
+        const after = current.launch(disk, {secondary: "V"});
+        assert.deepEqual(after.commands, []);
+        assert.deepEqual(writes(disk), ["1:1:v:b"]);
+    });
+}

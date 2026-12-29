@@ -176,9 +176,9 @@ class BuildTests(unittest.TestCase):
                 build.replace_count("marker" * count, "marker", "new", 2)
         for name in ("amk_discovery.js", "extra_jump.js"):
             script = self.files[name]
-            self.assertIn(b"[Jump] J64 ", script, name)
+            self.assertIn(b"[Jump] J65 ", script, name)
             self.assertNotIn(b"// @", script, name)
-            for version in (46, *range(48, 64)):
+            for version in (46, *range(48, 65)):
                 self.assertNotIn(f"J{version} ".encode(), script, name)
                 self.assertNotIn(f"amk{version}_".encode(), script, name)
 
@@ -411,7 +411,37 @@ class BuildTests(unittest.TestCase):
 
     def test_edits_rollback_and_confirmed_removal(self):
         previous = build.ARCHIVE / "add-more-keybinds-jump-edits.vpk"
-        self.assert_editor_only_change(previous, build.DEST, 64, "removal")
+        current = build.ARCHIVE / "add-more-keybinds-jump-removal.vpk"
+        self.assert_editor_only_change(previous, current, 64, "removal")
+
+    def test_removal_rollback_and_promotion(self):
+        previous = build.ARCHIVE / "add-more-keybinds-jump-removal.vpk"
+        self.assert_editor_only_change(previous, build.DEST, 65, "promotion", stylesheet="caret.css")
+
+    def test_extra_caret_follows_the_glyph_in_both_editors(self):
+        for layout in ("popup_settings.xml", "citadel_popup_keybind.xml"):
+            tree = ET.fromstring(self.files[layout])
+            for slot in (3, 4):
+                field = tree.find(f".//*[@id='AMKField{slot}']")
+                value = field.find("Panel[@class='AMKInputValue']")
+                self.assertEqual([node.get("class") for node in value], ["AMKCap", "KeybinderCursor"])
+                self.assertEqual(value[0].get("id"), f"AMKDisplay{slot}")
+
+        def compiled(package):
+            path = "panorama/styles/extra_jump.vcss_c"
+            return script_data(unpack(package.read_bytes())[path])[4:]
+
+        before = compiled(build.ARCHIVE / "add-more-keybinds-jump-removal.vpk")
+        def selectors(*classes):
+            return b",".join(f".AMKJump #AMKField{slot}.ShowCursor .{cls}".encode()
+                             for cls in classes for slot in (3, 4))
+
+        # Preserve all prior blink and conflict rules. Only selected extra fields
+        # get the layout change. Empty fields have no visible glyph to offset.
+        self.assertEqual(compiled(build.DEST), before +
+                         selectors("AMKInputValue") + b"{flow-children: right;}" +
+                         selectors("KeyboardKeyGlyphContainer", "MouseButtonGlyphContainer") +
+                         b"{margin-left: 4.5px;margin-right: 3px;}")
 
     def test_local_labels_rollback_and_unchanged_resources(self):
         archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-labels.vpk").read_bytes())

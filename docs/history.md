@@ -1,6 +1,6 @@
 # Four keys for Jump
 
-[Latest Windows result](#j61-on-windows) · [Current scope and open questions](README.md)
+[Latest Windows result](#j64-on-windows) · [Current scope and open questions](README.md)
 
 Earlier “next check” notes describe the investigation at that point. The results below cover one setup. Screenshots document what the player saw and may include other mods.
 
@@ -552,3 +552,13 @@ Simulations cover cancellation, order-only changes, a later known owner, failed 
 J63 merged at `407fbfb`. The player asked for explicit removal after seeing the warning that Y might still jump. That warning alone does not establish what happened in game. J64 keeps direct binds, warns about console bindings in both editors and permits Confirm to unbind dropped restored extras. Trash and Reset stage changes. Known conflicts still block removal. An unseen newer console command can be lost.
 
 Mac simulations covered both original entry points and the extra editor, late conflicts, replacement order and interrupted Reset without replay. The [Windows check](usage.md#j64-windows-check) is pending.
+
+## J64 on Windows
+
+After PR #68, single removal compacted H into slot 3. Reset cleared both extras and both changes persisted after restart. Direct replacement, adding two keys, Cancel, reordering, duplicates and conflict recovery passed. The player corrected the initial middle mouse report. Middle mouse and wheel up registered in slot 3. Mouse 4 in slot 4 showed a clear red Dash conflict, then wheel down showed Move Hideout Camera Out and Y cleared the warning.
+
+Swapping native J with extra Y survived restart as Space, Y, H, J. Removing extra J worked. Replacing native Y with J left Y jumping despite its absence from the row. The console returned `+in_mantle` for Y. After putting Y back into slot 2 and manually running `unbind y`, Y still jumped. After restart its console command was empty and Y still worked. Replacing Y with J now stopped Y from jumping. Final order was Space, J, H, empty.
+
+## J65 on Mac
+
+Based on main `246c635`. J65 waits for the native row before requesting console cleanup for a tracked extra moving into that row. The J64 and J65 simulations compare command order for the same swap. Interrupted commands do not replay on reopen. The extra editors keep native blink timing and position the caret beside a filled key. [Windows verification](usage.md#j65-windows-check) is pending.

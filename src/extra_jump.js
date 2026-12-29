@@ -789,7 +789,14 @@
                 else if (refusal && !names) names = rows.shared[key] || [];
                 else if (!native && original.indexOf(key) >= 0 && !refusal) names = null;
                 var command = owners[key];
+// @promotion
+                // An extra moving to a native slot can still read as Jump.
+                // Other commands, conflicts and duplicates remain vetoes.
+                var moving = native && trackedExtra(opening, key) && draft.indexOf(key) < 0;
+                if (command && (!command.jump || (native && !moving))) {
+// @legacyPromotion
                 if (command && (!command.jump || native)) {
+// @endpromotion
                     var name = command.jump ? $.Localize("#citadel_keybind_mantle") : command.name;
                     if (!names || names.indexOf(name) < 0) names = (names || []).concat(name);
                 }
