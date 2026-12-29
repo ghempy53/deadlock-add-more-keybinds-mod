@@ -32,7 +32,8 @@ J49 contains the [first map observer](../src/j49/live_map.js). Its full-keyboard
 | [Popup animation during capture](add-more-keybinds-jump-steady.vpk?raw=true) | [J61 Windows result](../docs/history.md#j61-on-windows) · [PR #65](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/65) | `--steady` |
 | [One-click capture](add-more-keybinds-jump-one-click.vpk?raw=true) | [J62 Mac checks](../docs/history.md#j62-on-mac) · [PR #66](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/66) | `--one-click` |
 | [Removal preview](add-more-keybinds-jump-edits.vpk?raw=true) | [J63 Mac checks](../docs/history.md#j63-on-mac) · [PR #67](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/67) | `--edits` |
+| [Confirmed removal](add-more-keybinds-jump-removal.vpk?raw=true) | [J64 Windows result](../docs/history.md#j64-on-windows) · [PR #68](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/68) | `--removal` |
 
-Run `python3 tools/build.py --steady` for J61, `--standard` for the standard editor or another flag from the table. These commands write to this folder. The [default build](../docs/build.md) writes `add-more-keybinds-jump-removal.vpk` to the repository root for the [J64 removal check](../docs/usage.md#j64-windows-check). The [package checks](../tests/build-digests.json) track each archive by its SHA-256 digest.
+Run `python3 tools/build.py --steady` for J61, `--standard` for the standard editor or another flag from the table. These commands write to this folder. The [default build](../docs/build.md) writes `add-more-keybinds-jump-promotion.vpk` to the repository root for the [J65 swap check](../docs/usage.md#j65-windows-check). The [package checks](../tests/build-digests.json) track each archive by its SHA-256 digest.
 
 The two [J32 XML snippets](j32/) are retained for research. No package uses them.

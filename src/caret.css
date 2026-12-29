@@ -1,0 +1,17 @@
+
+/* Both Jump editors put the glyph before the native-style blinking caret.
+   Flow the two siblings together only while listening in an extra field. */
+.AMKJump #AMKField3.ShowCursor .AMKInputValue,
+.AMKJump #AMKField4.ShowCursor .AMKInputValue {
+    flow-children: right;
+}
+
+/* Balance the 3px gap and 1.5px caret on the left so the key stays put.
+   Empty fields collapse both glyph faces, leaving just the centered caret. */
+.AMKJump #AMKField3.ShowCursor .KeyboardKeyGlyphContainer,
+.AMKJump #AMKField4.ShowCursor .KeyboardKeyGlyphContainer,
+.AMKJump #AMKField3.ShowCursor .MouseButtonGlyphContainer,
+.AMKJump #AMKField4.ShowCursor .MouseButtonGlyphContainer {
+    margin-left: 4.5px;
+    margin-right: 3px;
+}
