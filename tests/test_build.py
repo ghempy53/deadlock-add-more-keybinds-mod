@@ -176,9 +176,9 @@ class BuildTests(unittest.TestCase):
                 build.replace_count("marker" * count, "marker", "new", 2)
         for name in ("amk_discovery.js", "extra_jump.js"):
             script = self.files[name]
-            self.assertIn(b"[Jump] J62 ", script, name)
+            self.assertIn(b"[Jump] J63 ", script, name)
             self.assertNotIn(b"// @", script, name)
-            for version in (46, *range(48, 62)):
+            for version in (46, *range(48, 63)):
                 self.assertNotIn(f"J{version} ".encode(), script, name)
                 self.assertNotIn(f"amk{version}_".encode(), script, name)
 
@@ -395,13 +395,18 @@ class BuildTests(unittest.TestCase):
 
     def test_steady_rollback_and_one_click_feedback(self):
         previous = build.ARCHIVE / "add-more-keybinds-jump-steady.vpk"
-        self.assert_editor_only_change(previous, build.DEST, 62, "oneclick", stylesheet="capture_feedback.css")
+        current = build.ARCHIVE / "add-more-keybinds-jump-one-click.vpk"
+        self.assert_editor_only_change(previous, current, 62, "oneclick", stylesheet="capture_feedback.css")
         path = "panorama/styles/extra_jump.vcss_c"
         before = script_data(unpack(previous.read_bytes())[path])[4:]
-        after = script_data(unpack(build.DEST.read_bytes())[path])[4:]
+        after = script_data(unpack(current.read_bytes())[path])[4:]
         selectors = [f".AMKJump #AMKField{slot}.ShowCursor .AMKCap.{state}".encode()
                      for state in ("AMKConflictKey", "AMKMouseKey") for slot in (3, 4)]
         self.assertEqual(after, before + b",".join(selectors) + b"{transition-duration: 0s;opacity: 1;}")
+
+    def test_one_click_rollback_and_jump_plan(self):
+        previous = build.ARCHIVE / "add-more-keybinds-jump-one-click.vpk"
+        self.assert_editor_only_change(previous, build.DEST, 63, "plan")
 
     def test_local_labels_rollback_and_unchanged_resources(self):
         archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-labels.vpk").read_bytes())

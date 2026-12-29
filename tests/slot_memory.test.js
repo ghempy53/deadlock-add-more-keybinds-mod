@@ -25,7 +25,7 @@ function fixture(revision, endpoint, live) {
 }
 
 const rollback = fixture(53, local, 53);
-const current = fixture(62, hosted, "True");
+const current = fixture(63, hosted, "True");
 function both(name, run) {
     for (const build of [rollback, current]) test("J" + build.revision + " " + name, () => run(build));
 }
@@ -426,7 +426,7 @@ both("native-only controls survive disagreement between popup and Settings conte
     assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
 });
 
-for (const revision of [54, 55, 56, 57, 58, 59, 60, 61]) test("J62 reads J" + revision + " labels and rolls back without replaying binds", () => {
+for (const revision of [54, 55, 56, 57, 58, 59, 60, 61, 62]) test("J63 reads J" + revision + " labels and rolls back without replaying binds", () => {
     const previous = fixture(revision, hosted, revision);
     const disk = previous.populated();
     const u = current.launch(disk);
@@ -445,7 +445,7 @@ for (const revision of [54, 55, 56, 57, 58, 59, 60, 61]) test("J62 reads J" + re
     assert.deepEqual(writes(disk), ["1:1:v:b", "1:2:b:v"]);
 });
 
-test("J62 sends only the fixed address before the fragment and logs only storage status", () => {
+test("J63 sends only the fixed address before the fragment and logs only storage status", () => {
     const u = current.launch(storage(), {account: 123456789});
     add(u);
     u.tick(1);
@@ -458,15 +458,15 @@ test("J62 sends only the fixed address before the fragment and logs only storage
     assert.equal(read[1], write[1]);
     assert.notEqual(read[2], write[2]);
     assert.equal(read[3], write[3]);
-    assert.deepEqual(u.messages.filter(line => line.includes("[Jump] J62 https=")),
+    assert.deepEqual(u.messages.filter(line => line.includes("[Jump] J63 https=")),
         [current.status("EMPTY"), current.status("SAVED")]);
     for (const value of [read[1], read[3], hosted, "123456789"])
         assert.equal(u.messages.some(line => line.includes(value)), false);
 });
 
-test("J62 waits for a stable account before requesting the page and makes no guest record", () => {
+test("J63 waits for a stable account before requesting the page and makes no guest record", () => {
     const u = current.launch(storage(), {account: "local", wait: 1.75});
-    const skip = "[Jump] J62 https=SKIPPED account=UNAVAILABLE";
+    const skip = "[Jump] J63 https=SKIPPED account=UNAVAILABLE";
     assert.equal(u.messages.includes(skip), false);
     u.tick(0.25);
     assert.ok(u.messages.includes(skip));
@@ -484,7 +484,7 @@ test("J62 waits for a stable account before requesting the page and makes no gue
     assert.deepEqual(writes(u.disk), []);
 });
 
-test("J62 rejects a delayed page handshake after account loss, closure or the 12-second deadline", () => {
+test("J63 rejects a delayed page handshake after account loss, closure or the 12-second deadline", () => {
     for (const mode of ["lost", "closed", "expired", "delayed"]) {
         const u = current.launch(storage(), {hold: "ready", wait: 0.5});
         assert.deepEqual(u.urls, [hosted]);
@@ -506,7 +506,7 @@ test("J62 rejects a delayed page handshake after account loss, closure or the 12
     }
 });
 
-test("J62 abandons an unanswered read after four seconds and ignores its late response", () => {
+test("J63 abandons an unanswered read after four seconds and ignores its late response", () => {
     const u = current.launch(current.populated(), {hold: "READ", wait: 0.5});
     u.tick(3.75);
     assert.equal(u.messages.includes(current.status("NO_REPLY")), false);
@@ -558,7 +558,7 @@ test("restored Jump through Space shows the idle J beside Y and H, then cancels 
     assert.deepEqual([d.find("AMKPrimary").FindChildTraverse("KeyboardLetter").text,
         d.find("AMKSecondary").FindChildTraverse("KeyboardLetter").text, d.face(3), d.face(4)],
         ["SPACE", "J", "Y", "H"]);
-    assert.deepEqual(u.messages.filter(line => line.includes("J62 popup=")), ["[Jump] J62 popup=focus,copy"]);
+    assert.deepEqual(u.messages.filter(line => line.includes("J63 popup=")), ["[Jump] J63 popup=focus,copy"]);
     d.click("CancelBinding");
     reopen(u);
     assert.deepEqual(labels(u), ["Y", "H"]);
@@ -585,4 +585,68 @@ test("unchanged Confirm from each restored slot closes without saving or trustin
     assert.deepEqual(u.urls, urls);
     assert.deepEqual(writes(u.disk), ["1:1:y:h"]);
     assert.deepEqual([...u.commands, ...u.nativeSaves], []);
+});
+
+test("one shared notice follows add, reset, reorder and replacement without granting ownership", () => {
+    const u = current.launch(current.populated());
+    const d = extra(u, 3);
+    const note = d.find("AMKSlotNotice");
+    assert.match(note.text, /original key for mouse or wheel/);
+    d.click("AMKReset");
+    assert.match(note.text, /V, B may still trigger Jump/);
+    d.select(3);
+    d.type("b");
+    d.select(4);
+    d.type("v");
+    assert.match(note.text, /change order without rebinding/);
+    d.select(4);
+    d.type("x");
+    assert.match(note.text, /X can replace console bindings.*V may still trigger Jump/);
+    d.click("AMKCancel");
+    assert.deepEqual(u.commands, []);
+    assert.deepEqual(labels(u), ["V", "B"]);
+    assert.match(extra(u, 4).find("AMKSlotNotice").text, /original key for mouse or wheel/);
+});
+
+test("a partial batch identifies both attempted keys and never replays or crosses accounts", () => {
+    const calls = [];
+    const u = current.launch(storage(), {$: {DispatchEvent(event, data) {
+        if (event !== "CitadelConCommand") return;
+        calls.push(data);
+        if (calls.length === 2) throw Error("private failure");
+    }}});
+    const d = u.clickPlus();
+    d.type("x");
+    d.select(4);
+    d.type("y");
+    d.click("AMKConfirm");
+    assert.match(d.find("AMKSlotNotice").text, /interrupted.*X, Y/);
+    d.select(3);
+    d.type("n");
+    assert.equal(d.confirm.enabled, false);
+    d.confirm.handlers.onactivate();
+    d.click("AMKCancel");
+    assert.match(u.clickPlus().find("AMKSlotNotice").text, /interrupted.*X, Y/);
+    u.anchor.accountid = 43;
+    u.tick(3);
+    assert.doesNotMatch(u.clickPlus().find("AMKSlotNotice").text, /interrupted|private/);
+    assert.deepEqual(calls, ['bind "x" "+in_mantle"', 'bind "y" "+in_mantle"']);
+    assert.deepEqual(writes(u.disk), []);
+});
+
+test("a fresh clear warns about a newer console binding and protects a known later owner", () => {
+    const u = current.launch();
+    add(u);
+    u.tick(1);
+    const d = extra(u, 3);
+    d.click("AMKClear3");
+    assert.match(d.find("AMKSlotNotice").text, /Clearing V may erase newer binds/);
+    const other = new Panel("OtherBinder", u.body);
+    other.AddClass("BindingRow");
+    other.AddClass("hasPrimaryBinding");
+    require("./panorama").glyph(other, "keyboardMainGlyph", "V");
+    d.click("AMKConfirm");
+    u.tick(1);
+    assert.deepEqual(u.commands, ['bind "v" "+in_mantle"', 'bind "b" "+in_mantle"']);
+    assert.deepEqual(labels(u), ["B", ""]);
 });

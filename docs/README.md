@@ -1,8 +1,10 @@
 # Add More Keybinds development
 
+**[J63 on Mac](history.md#j63-on-mac)** adds key-specific warnings and a shared save plan. [Preview the removal warning and cancel](usage.md#j63-windows-check). No Windows result yet for J62 or J63.
+
 **[J61 on Windows](history.md#j61-on-windows)** accepted H after one click on slot 3. Middle mouse needed a second click. All tested side buttons registered. Mouse and wheel icons were faint. Both J/Y swap previews worked. The J in slot 3 was hard to see.
 
-**[J62 on Mac](history.md#j62-on-mac)** targets one-click mouse capture and full-opacity feedback. [Check the middle button once on Windows](usage.md#j62-windows-check) and cancel. [Install and rollback](download.md)
+**[J62 on Mac](history.md#j62-on-mac)** targets one-click mouse capture and full-opacity feedback. That capture path remains in J63. [Install and rollback](download.md)
 
 ## Resume here
 
