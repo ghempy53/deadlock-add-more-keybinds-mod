@@ -1,5 +1,5 @@
-// The package check compares the compiled opacity overrides. Exercise the
-// states that select them here. Final compositing belongs to Panorama.
+// Check which field owns the cursor and conflict color. Compiled styles
+// cover the fade. Only Panorama renders the final transition.
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const {execFileSync} = require("node:child_process");
@@ -66,6 +66,25 @@ for (const slot of [3, 4]) {
         assert.ok(!cap.BHasClass("AMKMouseKey") && !cap.BHasClass("AMKConflictKey"));
         assert.ok(!cap.FindChild("AMKMouse").visible && d.confirm.enabled);
         d.click("CancelBinding");
+        assert.deepEqual([...u.nativeSaves, ...u.commands], []);
+    });
+}
+
+for (const via of ["primary", "secondary", "row"]) {
+    test(via + " moves the highlight and cursor together between filled and empty extras", () => {
+        const u = launch("h|");
+        const d = via === "row" ? u.clickPlus() : u[via].handlers.onactivate();
+        for (const selected of [3, 4, 3]) {
+            d.select(selected);
+            u.tick(0.2);
+            for (const slot of [3, 4]) {
+                assert.equal(d.find("AMKField" + slot).BHasClass("ShowCursor"), selected === slot);
+                assert.equal(d.find("AMKBinding" + slot).BHasClass("Active"), selected === slot);
+            }
+            assert.equal(d.face(3), "H");
+            assert.equal(d.face(4), undefined);
+        }
+        d.click(via === "row" ? "AMKCancel" : "CancelBinding");
         assert.deepEqual([...u.nativeSaves, ...u.commands], []);
     });
 }
