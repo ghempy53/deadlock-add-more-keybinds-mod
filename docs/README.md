@@ -1,6 +1,8 @@
 # Add More Keybinds development
 
-**[J61 continues mouse input checks](usage.md#j61-windows-check).** Preview wheel up in slot 3 and cancel without saving. [Install and rollback](download.md)
+**[J61 on Windows](history.md#j61-on-windows)** accepted H after one click on slot 3. Middle mouse needed a second click. All tested side buttons registered. Mouse and wheel icons were faint. Both J/Y swap previews worked. The J in slot 3 was hard to see.
+
+**[J62 on Mac](history.md#j62-on-mac)** targets one-click mouse capture and full-opacity feedback. [Check the middle button once on Windows](usage.md#j62-windows-check) and cancel. [Install and rollback](download.md)
 
 ## Resume here
 
@@ -39,7 +41,7 @@ The [J50 Windows run](history.md#windows-test-after-pr-53) finished the map inve
 
 ## What remains unverified
 
-The [J53–J61 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
+The [J53–J62 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
 
 The [guarded save](../src/guarded_save.js) waits for a changed native pair before requesting extra edits. [Simulations](../tests/guarded_save.test.js) cover failures and partial changes. Changing an original key and an extra in one confirmation remains unverified on Windows. The successful restart test covered an edit to the extras alone.
 

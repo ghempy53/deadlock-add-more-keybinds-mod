@@ -176,9 +176,9 @@ class BuildTests(unittest.TestCase):
                 build.replace_count("marker" * count, "marker", "new", 2)
         for name in ("amk_discovery.js", "extra_jump.js"):
             script = self.files[name]
-            self.assertIn(b"[Jump] J61 ", script, name)
+            self.assertIn(b"[Jump] J62 ", script, name)
             self.assertNotIn(b"// @", script, name)
-            for version in (46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60):
+            for version in (46, *range(48, 62)):
                 self.assertNotIn(f"J{version} ".encode(), script, name)
                 self.assertNotIn(f"amk{version}_".encode(), script, name)
 
@@ -372,7 +372,8 @@ class BuildTests(unittest.TestCase):
 
     def test_capture_rollback_and_scoped_popup_animation(self):
         previous = build.ARCHIVE / "add-more-keybinds-jump-capture.vpk"
-        self.assert_editor_only_change(previous, build.DEST, 61, "steady", stylesheet="steady_capture.css")
+        steady = build.ARCHIVE / "add-more-keybinds-jump-steady.vpk"
+        self.assert_editor_only_change(previous, steady, 61, "steady", stylesheet="steady_capture.css")
         layout = ET.fromstring(self.files["citadel_popup_keybind.xml"])
         popup = layout.find("PopupKeybind")
         self.assertIn("PopupPanel", popup.get("class", "").split())
@@ -386,11 +387,21 @@ class BuildTests(unittest.TestCase):
         # with the contents. Compare the complete rule text after that prefix.
         path = "panorama/styles/extra_jump.vcss_c"
         before = script_data(unpack(previous.read_bytes())[path])[4:]
-        after = script_data(unpack(build.DEST.read_bytes())[path])[4:]
+        after = script_data(unpack(steady.read_bytes())[path])[4:]
         scope = b"PopupKeybind.PopupPanel.AMKSteadyCapture"
         selectors = [scope, scope + b" .PopupBackground", scope + b" .PopupBackgroundShadow"]
         self.assertNotIn(b"AMKSteadyCapture", before)
         self.assertEqual(after, before + b",".join(selectors) + b"{animation-name: none;}")
+
+    def test_steady_rollback_and_one_click_feedback(self):
+        previous = build.ARCHIVE / "add-more-keybinds-jump-steady.vpk"
+        self.assert_editor_only_change(previous, build.DEST, 62, "oneclick", stylesheet="capture_feedback.css")
+        path = "panorama/styles/extra_jump.vcss_c"
+        before = script_data(unpack(previous.read_bytes())[path])[4:]
+        after = script_data(unpack(build.DEST.read_bytes())[path])[4:]
+        selectors = [f".AMKJump #AMKField{slot}.ShowCursor .AMKCap.{state}".encode()
+                     for state in ("AMKConflictKey", "AMKMouseKey") for slot in (3, 4)]
+        self.assertEqual(after, before + b",".join(selectors) + b"{transition-duration: 0s;opacity: 1;}")
 
     def test_local_labels_rollback_and_unchanged_resources(self):
         archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-labels.vpk").read_bytes())
