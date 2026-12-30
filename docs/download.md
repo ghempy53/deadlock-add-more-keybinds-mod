@@ -1,10 +1,10 @@
 # Download and rollback
 
-After J66 merges, [**download add-more-keybinds-jump-native-fields.vpk from main**](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-native-fields.vpk).
+After J67 merges, [**download add-more-keybinds-jump-warning.vpk from main**](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-warning.vpk).
 
-[Compare the Jump fields](usage.md#j66-windows-check) without saving. Label storage needs access to [one static page](confirmed-slots.md#storage-and-privacy). Install only the VPK.
+[Check switching Jump fields](usage.md#j67-windows-check) without saving. Label storage needs access to [one static page](confirmed-slots.md#storage-and-privacy). Install only the VPK.
 
-The root VPK is 544,281 bytes. Its SHA-256 is `081e6526b225c3362b7783f5d09377122dd2478cfed653442b4a2b0878abcceb`.
+The root VPK is 546,181 bytes. Its SHA-256 is `3687ac74699a4ea8f59b2d150aa7ad2ae973478691f0e64775a303790ab7aff2`.
 
 ## Install one copy
 
@@ -14,10 +14,10 @@ The Keybind Map uses the stock layout again. Replacements for `hud_hideout.vxml_
 
 ## Roll back
 
-Close Deadlock and replace J66 with your last working copy or [archived J65](../archive/add-more-keybinds-jump-promotion.vpk?raw=true). J65 is 545,066 bytes, SHA-256 `1a2a1bfc9a42cdea0d7b22fbd065b80c715119c2dec04ad700e959296fa61a2d`. Rolling back cannot restore removed commands.
+Close Deadlock and replace J67 with your last working copy. [Archived J66](../archive/add-more-keybinds-jump-native-fields.vpk?raw=true) is 544,281 bytes, SHA-256 `081e6526b225c3362b7783f5d09377122dd2478cfed653442b4a2b0878abcceb`. It can show a stuck warning. The earlier version is [archived J65](../archive/add-more-keybinds-jump-promotion.vpk?raw=true). J65 is 545,066 bytes, SHA-256 `1a2a1bfc9a42cdea0d7b22fbd065b80c715119c2dec04ad700e959296fa61a2d`. Rolling back cannot restore removed commands.
 
 On [archived J60](../archive/add-more-keybinds-jump-capture.vpk?raw=true), the popup flashed briefly when the player clicked H again. [J59](../archive/add-more-keybinds-jump-reset.vpk?raw=true) showed a similar issue.
 
-On [J58](../archive/add-more-keybinds-jump-confirm.vpk?raw=true), clicking the gray Reset a second time closed the extra editor. In [J57](../archive/add-more-keybinds-jump-focus.vpk?raw=true), Confirm can turn gray when you select an original key. In [J56](../archive/add-more-keybinds-jump-idle.vpk?raw=true), the selected Space keycap can appear gray behind the cursor. In [J55](../archive/add-more-keybinds-jump-tint.vpk?raw=true) and [J54](../archive/add-more-keybinds-jump-https.vpk?raw=true), an idle custom key can stay green. J54 through J66 use the same hosted page and saved label format.
+On [J58](../archive/add-more-keybinds-jump-confirm.vpk?raw=true), clicking the gray Reset a second time closed the extra editor. In [J57](../archive/add-more-keybinds-jump-focus.vpk?raw=true), Confirm can turn gray when you select an original key. In [J56](../archive/add-more-keybinds-jump-idle.vpk?raw=true), the selected Space keycap can appear gray behind the cursor. In [J55](../archive/add-more-keybinds-jump-tint.vpk?raw=true) and [J54](../archive/add-more-keybinds-jump-https.vpk?raw=true), an idle custom key can stay green. J54 through J67 use the same hosted page and saved label format.
 
 [Archived J53](../archive/add-more-keybinds-jump-labels.vpk?raw=true) avoids the hosted page. Its packaged page returned a blank navigation on Windows. [Archived J52](../archive/add-more-keybinds-jump-slot-memory.vpk?raw=true) tests synthetic data and can contact GitHub Pages. Other options include [archived J51](../archive/add-more-keybinds-jump-persistence.vpk?raw=true). [Archived J50](../archive/add-more-keybinds-jump-map-controls.vpk?raw=true) restores the previous map test. [Archived J49](../archive/add-more-keybinds-jump-map.vpk?raw=true) restores the first map experiment. [Archived J48](../archive/add-more-keybinds-jump-guarded.vpk?raw=true) keeps the guarded editor without overriding the map. The [archived standard editor](../archive/add-more-keybinds-jump.vpk?raw=true) omits the Hideout diagnostics and the newer save safeguards. Switching packages leaves saved assignments and browser records in place. See [changing or clearing a key](usage.md#change-or-remove-a-key).

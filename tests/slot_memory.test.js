@@ -26,7 +26,7 @@ function fixture(revision, endpoint, live) {
 
 const rollback = fixture(53, local, 53);
 const warning = "Editing extra keys may overwrite or remove existing console bindings.";
-const current = fixture(66, hosted, "True");
+const current = fixture(67, hosted, "True");
 function both(name, run) {
     for (const build of [rollback, current]) test("J" + build.revision + " " + name, () => run(build));
 }
@@ -429,7 +429,7 @@ both("native-only controls survive disagreement between popup and Settings conte
     assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
 });
 
-for (const revision of [54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65]) test("J66 reads J" + revision + " labels and rolls back without replaying binds", () => {
+for (const revision of [54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66]) test("J67 reads J" + revision + " labels and rolls back without replaying binds", () => {
     const previous = fixture(revision, hosted, revision);
     const disk = previous.populated();
     const u = current.launch(disk);
@@ -448,7 +448,7 @@ for (const revision of [54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65]) test("J
     assert.deepEqual(writes(disk), ["1:1:v:b", "1:2:b:v"]);
 });
 
-test("J66 sends only the fixed address before the fragment and logs only storage status", () => {
+test("J67 sends only the fixed address before the fragment and logs only storage status", () => {
     const u = current.launch(storage(), {account: 123456789});
     add(u);
     u.tick(1);
@@ -461,15 +461,15 @@ test("J66 sends only the fixed address before the fragment and logs only storage
     assert.equal(read[1], write[1]);
     assert.notEqual(read[2], write[2]);
     assert.equal(read[3], write[3]);
-    assert.deepEqual(u.messages.filter(line => line.includes("[Jump] J66 https=")),
+    assert.deepEqual(u.messages.filter(line => line.includes("[Jump] J67 https=")),
         [current.status("EMPTY"), current.status("SAVED")]);
     for (const value of [read[1], read[3], hosted, "123456789"])
         assert.equal(u.messages.some(line => line.includes(value)), false);
 });
 
-test("J66 waits for a stable account before requesting the page and makes no guest record", () => {
+test("J67 waits for a stable account before requesting the page and makes no guest record", () => {
     const u = current.launch(storage(), {account: "local", wait: 1.75});
-    const skip = "[Jump] J66 https=SKIPPED account=UNAVAILABLE";
+    const skip = "[Jump] J67 https=SKIPPED account=UNAVAILABLE";
     assert.equal(u.messages.includes(skip), false);
     u.tick(0.25);
     assert.ok(u.messages.includes(skip));
@@ -487,7 +487,7 @@ test("J66 waits for a stable account before requesting the page and makes no gue
     assert.deepEqual(writes(u.disk), []);
 });
 
-test("J66 rejects a delayed page handshake after account loss, closure or the 12-second deadline", () => {
+test("J67 rejects a delayed page handshake after account loss, closure or the 12-second deadline", () => {
     for (const mode of ["lost", "closed", "expired", "delayed"]) {
         const u = current.launch(storage(), {hold: "ready", wait: 0.5});
         assert.deepEqual(u.urls, [hosted]);
@@ -509,7 +509,7 @@ test("J66 rejects a delayed page handshake after account loss, closure or the 12
     }
 });
 
-test("J66 abandons an unanswered read after four seconds and ignores its late response", () => {
+test("J67 abandons an unanswered read after four seconds and ignores its late response", () => {
     const u = current.launch(current.populated(), {hold: "READ", wait: 0.5});
     u.tick(3.75);
     assert.equal(u.messages.includes(current.status("NO_REPLY")), false);
@@ -561,7 +561,7 @@ test("restored Jump through Space shows the idle J beside Y and H, then cancels 
     assert.deepEqual([d.find("AMKPrimary").FindChildTraverse("KeyboardLetter").text,
         d.find("AMKSecondary").FindChildTraverse("KeyboardLetter").text, d.face(3), d.face(4)],
         ["SPACE", "J", "Y", "H"]);
-    assert.deepEqual(u.messages.filter(line => line.includes("J66 popup=")), ["[Jump] J66 popup=focus,copy"]);
+    assert.deepEqual(u.messages.filter(line => line.includes("J67 popup=")), ["[Jump] J67 popup=focus,copy"]);
     d.click("CancelBinding");
     reopen(u);
     assert.deepEqual(labels(u), ["Y", "H"]);
@@ -721,7 +721,7 @@ function acknowledgeSecondary(u, key) {
 // Simulate the reported sequence on the broken, fixed and current builds. Supply the native pair
 // separately on restart, just as the game does. Check the console commands
 // directly because a correct-looking row also hid the bug on J64.
-for (const build of [fixture(64, hosted, 64), fixture(65, hosted, 65), current]) {
+for (const build of [fixture(64, hosted, 64), fixture(65, hosted, 65), fixture(66, hosted, 66), current]) {
     test("J" + build.revision + " swaps J and Y, restarts, drops J and replaces native Y", () => {
         const saved = build.launch();
         add(saved, "h", "y");

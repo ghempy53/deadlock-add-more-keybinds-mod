@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src"
 BUILD = ROOT / "build"
-DEST = ROOT / "add-more-keybinds-jump-native-fields.vpk"
+DEST = ROOT / "add-more-keybinds-jump-warning.vpk"
 SLOT_PAGE = "panorama/amk-v1.html"
 PROBE_PAGE = "panorama/amk-j52.html"
 ARCHIVE = ROOT / "archive"
@@ -200,7 +200,7 @@ def shared(name, protected=False):
 
 def module_source(filename, protected=False, *, persistence=False, memory=False,
                   tint=False, idle=False, focus=False, confirm=False, reset=False, capture=False,
-                  steady=False, oneclick=False, plan=False, removal=False, promotion=False):
+                  steady=False, oneclick=False, plan=False, removal=False, promotion=False, warning=False):
     text = select_variant((SOURCE / filename).read_text(encoding="utf-8"), protected)
     if "// @plan" in text:
         text = select_variant(text, plan, "plan", "// @legacyPlan")
@@ -230,6 +230,8 @@ def module_source(filename, protected=False, *, persistence=False, memory=False,
         text = select_variant(text, removal, "removal", "// @legacyRemoval")
     if "// @promotion" in text:
         text = select_variant(text, promotion, "promotion", "// @legacyPromotion")
+    if "// @warning" in text or "// @legacyWarning" in text or "// @endwarning" in text:
+        text = select_variant(text, warning, "warning", "// @legacyWarning")
     if "// @shared" in text:
         raise ValueError(f"Unresolved shared module in {filename}")
     return text
@@ -293,8 +295,8 @@ def discovery_hud(native=False, *, protected=False, live=False):
 def live_revision(live):
     """Keep live=True for the current experiment and pin archived checks by number."""
     if live is True:
-        return 66
-    if live in range(49, 67):
+        return 67
+    if live in range(49, 68):
         return live
     raise ValueError(f"Unsupported live revision {live!r}")
 
@@ -375,7 +377,8 @@ def script_source(binding_check=False, *, replay_32=False, discovery=False, nati
     code = module_source("extra_jump.js", protected, memory=memory, tint=revision >= 55,
                          idle=revision >= 56, focus=revision >= 57, confirm=confirm,
                          reset=revision >= 59, capture=capture, steady=revision >= 61,
-                         oneclick=revision >= 62, plan=revision >= 63, removal=revision >= 64, promotion=revision >= 65)
+                         oneclick=revision >= 62, plan=revision >= 63, removal=revision >= 64,
+                         promotion=revision >= 65, warning=revision >= 67)
     if protected:
         save = module_source("guarded_save.js", persistence=live == 51, memory=memory,
                              plan=revision >= 63, removal=revision >= 64, promotion=revision >= 65)
@@ -770,6 +773,7 @@ def main():
     variants.add_argument("--edits", action="store_true", help="Rebuild the archived J63 edit planner")
     variants.add_argument("--removal", action="store_true", help="Rebuild the archived J64 removal test")
     variants.add_argument("--promotion", action="store_true", help="Rebuild J65 with the offset caret")
+    variants.add_argument("--native-fields", action="store_true", help="Rebuild J66 with native field styling")
     args = parser.parse_args()
     # Only the current test belongs at the root. Rebuilding an older variant
     # must never overwrite it or populate the root with competing downloads.
@@ -781,12 +785,12 @@ def main():
                 "slot_probe": "-slot-memory", "local_labels": "-labels", "https_labels": "-https",
                 "tint": "-tint", "idle": "-idle", "focus": "-focus", "confirm": "-confirm", "reset": "-reset",
                 "capture": "-capture", "steady": "-steady", "one_click": "-one-click", "edits": "-edits",
-                "removal": "-removal", "promotion": "-promotion"}
+                "removal": "-removal", "promotion": "-promotion", "native_fields": "-native-fields"}
     suffix = next((suffixes[k] for k, enabled in vars(args).items() if enabled), None)
     live = {"-map": 49, "-map-controls": 50, "-persistence": 51, "-slot-memory": 52,
             "-labels": 53, "-https": 54, "-tint": 55, "-idle": 56, "-focus": 57,
             "-confirm": 58, "-reset": 59, "-capture": 60, "-steady": 61, "-one-click": 62,
-            "-edits": 63, "-removal": 64, "-promotion": 65}.get(suffix, suffix is None)
+            "-edits": 63, "-removal": 64, "-promotion": 65, "-native-fields": 66}.get(suffix, suffix is None)
     protected = bool(live) or args.guarded_check
     native = protected or args.native_check
     discovery = native or args.discovery_check

@@ -1,6 +1,6 @@
 # Four keys for Jump
 
-[Latest Windows result](#j65-on-windows) · [Current scope and open questions](README.md)
+[Latest Windows result](#j66-on-windows) · [Current scope and open questions](README.md)
 
 Earlier “next check” notes describe the investigation at that point. The results below cover one setup. Screenshots document what the player saw and may include other mods.
 
@@ -570,3 +570,11 @@ After swapping J and Y the player saw Space, Y, H, J. All four worked and the Y 
 ## J66 on Mac
 
 Based on main `7d4a978`. The pinned [native popup](https://github.com/SteamTracking/GameTracking-Deadlock/blob/f01138fa6ce761352d3e3cc76661d6b9731602ad/game/citadel/pak01_dir/panorama/styles/popups/citadel_popup_keybind.css#L535-L586) centers the 1.5px green cursor. The key fades separately. J66 removes the extra offset and full-opacity exceptions. The J65 binding logic stays in place. [Rendered comparison](usage.md#j66-windows-check) pending.
+
+## J66 on Windows
+
+After merging PR #70, the player installed J66 and reported that “Unsupported key” appeared when clicking away from slot 3 and stayed visible. The player paused the cursor comparison. The exact native input event is unknown.
+
+## J67 on Mac
+
+Based on main `5aaffb3`. The [navigation tests](../tests/capture_navigation.test.js) reproduce the J66 warning by delivering a left click to the temporary recorder before slot 4 activates. J67 treats that click as navigation and waits for a pending field switch before acting on an unidentified rejection. Tests also cover an interrupted click, genuine rejections, conflicts and Cancel. The [Windows check](usage.md#j67-windows-check) is pending.

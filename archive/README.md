@@ -34,7 +34,8 @@ J49 contains the [first map observer](../src/j49/live_map.js). Its full-keyboard
 | [Removal preview](add-more-keybinds-jump-edits.vpk?raw=true) | [J63 Mac checks](../docs/history.md#j63-on-mac) · [PR #67](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/67) | `--edits` |
 | [Confirmed removal](add-more-keybinds-jump-removal.vpk?raw=true) | [J64 Windows result](../docs/history.md#j64-on-windows) · [PR #68](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/68) | `--removal` |
 | [Native swap cleanup](add-more-keybinds-jump-promotion.vpk?raw=true) | [J65 Windows result](../docs/history.md#j65-on-windows) · [PR #69](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/69) | `--promotion` |
+| [Native field styling](add-more-keybinds-jump-native-fields.vpk?raw=true) | [J66 Windows result](../docs/history.md#j66-on-windows) · [PR #70](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/pull/70) | `--native-fields` |
 
-Run `python3 tools/build.py --steady` for J61, `--standard` for the standard editor or another flag from the table. These commands write to this folder. The [default build](../docs/build.md) writes `add-more-keybinds-jump-native-fields.vpk` to the repository root for the [J66 cursor check](../docs/usage.md#j66-windows-check). The [package checks](../tests/build-digests.json) track each archive by its SHA-256 digest.
+Run `python3 tools/build.py --native-fields` for J66, `--standard` for the standard editor or another flag from the table. These commands write to this folder. The [default build](../docs/build.md) writes `add-more-keybinds-jump-warning.vpk` to the repository root for the [J67 warning check](../docs/usage.md#j67-windows-check). The [package checks](../tests/build-digests.json) track each archive by its SHA-256 digest.
 
 The two [J32 XML snippets](j32/) are retained for research. No package uses them.

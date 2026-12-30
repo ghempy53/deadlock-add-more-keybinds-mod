@@ -954,6 +954,9 @@
                 var hit = $.CreatePanel("Button", r.field, "AMKReturn" + (n + 1));
 // @endoneclick
                 hit.AddClass("AMKReturn");
+// @warning
+                hit.SetPanelEvent("onmousedown", noteNavigationPress);
+// @endwarning
                 hit.SetPanelEvent("onactivate", function () { start(n); });
             });
 // @capture
@@ -1431,6 +1434,14 @@
             settle();
         }
 
+// @warning
+        // A click can reach the borrowed recorder before the destination
+        // activates. Only a field or trash button can start this handoff.
+        function noteNavigationPress() {
+            if (capture && !capture.input && activeDialog()) capture.pressFrames = 15;
+        }
+
+// @endwarning
         function start(i) {
 // @capture
             if (!canConfirm() || !editExtras()) return;
@@ -1478,6 +1489,14 @@
 // @legacyCapture
                 if (capture !== request || !panel.IsValid() || panel.BHasClass("Hidden") || !isJump()) return;
 // @endcapture
+// @warning
+                // The old rejection may arrive after activation, before this
+                // request has even asked the game to listen.
+                if (!attempt && recorders[previousRecorder] && invalid(recorders[previousRecorder])) {
+                    rejected[previousRecorder] = true;
+                }
+                if (request.pressFrames) --request.pressFrames;
+// @endwarning
                 var listener = recorders.findIndex(active);
                 if (listener >= 0) request.recorder = listener;
                 var current = recorders.map(function (r, n) {
@@ -1508,6 +1527,11 @@
                 // whatever the currently selected field happens to capture.
                 var index = changed >= 0 ? changed : request.recorder;
                 var fieldState = recorders[index];
+// @warning
+                // Once an outgoing InvalidBinding clears, the next rejection
+                // belongs to this request even if the same recorder is reused.
+                if (fieldState && !invalid(fieldState)) rejected[index] = false;
+// @endwarning
                 var failed = fieldState && !rejected[index] && invalid(fieldState);
                 if (fieldState && !bound[index] && occupied(fieldState)) conflictIndex = index;
                 var conflict = index >= 0 && conflictIndex === index;
@@ -1523,6 +1547,22 @@
                 if (failed || conflict || changed >= 0) {
                     var r = recorders[changed];
                     var key = current[changed];
+// @warning
+                    // The popup may consume a left click before a control sees
+                    // it. It can never be a binding here. Keep existing vetoes.
+                    if (key === "mouse1") {
+                        stop();
+                        draw();
+                        return;
+                    }
+                    // A rejection without an identifiable key can also be a
+                    // duplicate. Wait for activation to supersede this request.
+                    // A cancelled press still runs normal validation after 0.5s.
+                    if (request.pressFrames && !conflict && (!key || key === "?")) {
+                        $.Schedule(1 / 30, function () { sample(attempt + 1); });
+                        return;
+                    }
+// @endwarning
                     if (!r && conflict) {
                         var other = dupeKey(fieldState);
                         if (allowed(other) && other !== previousDupe[index]) {
@@ -1611,6 +1651,9 @@
         slots.forEach(function (slot, i) {
             var field = find("AMKField" + slot);
             if (!layer) field.SetPanelEvent("onmousedown", function () {
+// @warning
+                noteNavigationPress();
+// @endwarning
                 if (recording || !activeDialog() || capture || !recorders.some(active)) return;
                 // Allow the original listener to release before activation.
                 ensureEntry();
@@ -1637,6 +1680,9 @@
                 addWasHidden = find("AddSecondaryBindingPanel").BHasClass("Hide");
                 start(i + 2);
             });
+// @warning
+            if (!layer) find("AMKClear" + slot).SetPanelEvent("onmousedown", noteNavigationPress);
+// @endwarning
             find("AMKClear" + slot).SetPanelEvent("onactivate", function () {
                 if (!activeDialog()) return;
 // @legacyOneclick

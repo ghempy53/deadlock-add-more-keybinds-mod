@@ -176,9 +176,9 @@ class BuildTests(unittest.TestCase):
                 build.replace_count("marker" * count, "marker", "new", 2)
         for name in ("amk_discovery.js", "extra_jump.js"):
             script = self.files[name]
-            self.assertIn(b"[Jump] J66 ", script, name)
+            self.assertIn(b"[Jump] J67 ", script, name)
             self.assertNotIn(b"// @", script, name)
-            for version in (46, *range(48, 66)):
+            for version in (46, *range(48, 67)):
                 self.assertNotIn(f"J{version} ".encode(), script, name)
                 self.assertNotIn(f"amk{version}_".encode(), script, name)
 
@@ -446,7 +446,7 @@ class BuildTests(unittest.TestCase):
 
     def test_native_fields_keep_j65_behavior_and_share_the_selected_key_fade(self):
         previous = unpack((build.ARCHIVE / "add-more-keybinds-jump-promotion.vpk").read_bytes())
-        current = unpack(build.DEST.read_bytes())
+        current = unpack((build.ARCHIVE / "add-more-keybinds-jump-native-fields.vpk").read_bytes())
         style = "panorama/styles/extra_jump.vcss_c"
         self.assertEqual(set(current), set(previous))
         for path, data in previous.items():
@@ -474,6 +474,10 @@ class BuildTests(unittest.TestCase):
             self.assertIn(b".AMKExtra .ShowCursor .AMKCap ." + face, css)
             for host in (b"#BindingsContainer", b"#AMKRowBindings"):
                 self.assertIn(host + b" .AMKConflictKey ." + face, css)
+
+    def test_native_fields_rollback_and_capture_warning(self):
+        previous = build.ARCHIVE / "add-more-keybinds-jump-native-fields.vpk"
+        self.assert_editor_only_change(previous, build.DEST, 67, "warning")
 
     def test_local_labels_rollback_and_unchanged_resources(self):
         archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-labels.vpk").read_bytes())
