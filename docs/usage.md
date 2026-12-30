@@ -1,6 +1,15 @@
 # Jump with four keys
 
+## J67 Windows check
+
+1. In **Settings → Keybinds → Movement**, find **Jump / mantle**. Start with **Space, J, H, empty**. Stop if the order differs.
+2. Click **J** on the row. In **Bind Hotkey**, click **H** in slot 3 and wait for the cursor to blink.
+3. Click the empty fourth slot, then **J** in slot 2. Leave the keyboard alone. Watch for “Unsupported key” as focus moves. The warning should stay absent and **Confirm** should remain available.
+4. Click **Cancel**. Stop at any unexpected result without saving.
+
 ## J66 Windows check
+
+[Paused on Windows](history.md#j66-on-windows) when a warning stayed visible. Resume the visual comparison after the J67 check.
 
 With **Space, J, H, empty**, open Jump through **J**. Watch the cursor for a blink, then click **H** in slot 3 and the empty slot 4 in turn. The cursor should stay centered in the selected field. H should fade like J when selected and regain its normal color when focus moves. Click **Cancel** without typing.
 
@@ -52,7 +61,7 @@ The [J57 color check passed on Windows](history.md#j57-on-windows). Opening Jump
 
 ## Open the editor
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J66 uses the same browser storage as J54 through J65 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J67 uses the same browser storage as J54 through J66 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
 
 Earlier console assignments without a saved slot order won’t appear automatically. **A blank field can still have a working console binding.** In the [Windows test](history.md#j51-on-windows), all six Jump keys worked after relaunch, even though the row showed only Space and J. Leave working keys as they are.
 

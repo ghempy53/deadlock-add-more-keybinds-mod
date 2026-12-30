@@ -6,14 +6,14 @@ Open **Settings → Keybinds → Movement** to assign up to **four keys to Jump 
 
 ## Install on Windows
 
-**J66 is a Windows test build.** Slots 3 and 4 use the centered blinking cursor and key fade from the first two slots. [Compare the fields without saving](docs/usage.md#j66-windows-check).
+**J67 is a Windows test build.** Clicking away from a Jump field should leave its key unchanged and avoid a false “Unsupported key” warning. [Check this without saving](docs/usage.md#j67-windows-check).
 
-J66 keeps earlier saved labels. It protects known conflicting assignments, but a newer console command the game does not expose can be erased.
+J67 keeps earlier saved labels. It protects known conflicting assignments, but a newer console command the game does not expose can be erased.
 
 **Internet and privacy.** When the game identifies the local account, Settings loads a static page from GitHub Pages. GitHub receives a normal page request. Confirmed labels and a derived account code stay in the game browser on this computer. If the page is unavailable, labels may disappear after restarting. [Storage and privacy limits](docs/confirmed-slots.md#storage-and-privacy)
 
 1. Close Deadlock and move any previous Jump VPK outside the game folders.
-2. After J66 merges, download [`add-more-keybinds-jump-native-fields.vpk` from main](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-native-fields.vpk).
+2. After J67 merges, download [`add-more-keybinds-jump-warning.vpk` from main](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-warning.vpk).
 3. Copy it into `game\citadel\addons` under the previous Jump filename or a free numbered name such as `pak91_dir.vpk`. Keep only one copy.
 
 To uninstall, close the game and move that VPK out of the folder. Saved bindings remain active and browser data may remain.
