@@ -1,8 +1,10 @@
 # Add More Keybinds development
 
-**[J67 on Mac](history.md#j67-on-mac)** handles navigation clicks in the native Jump popup. [Check switching fields on Windows](usage.md#j67-windows-check) before continuing the cursor comparison.
+**[J68 on Mac](history.md#j68-on-mac)** addresses the return to slot 2 and adds rejected keycaps. [Check the single click on Windows](usage.md#j68-windows-check) first.
 
-**[J66 on Windows](history.md#j66-on-windows)** showed a persistent “Unsupported key” warning when leaving slot 3. The centered cursor and shared fade still need a visual comparison.
+**[J67 on Windows](history.md#j67-on-windows)** passed the warning, cursor, opacity, mouse conflict and **+** editor checks. Slot 2 missed a click while either extra was listening in the native popup. F1 blocked Confirm without showing its name. The player cancelled the previews. Last saved order was Space, J, H, empty.
+
+**[J66 on Windows](history.md#j66-on-windows)** showed a persistent “Unsupported key” warning when leaving slot 3. The visual comparison resumed on J67.
 
 **[J65 on Windows](history.md#j65-on-windows)** passed the J/Y swap, console cleanup, restart and replacement sequence. Current order is Space, J, H, empty.
 
@@ -49,7 +51,7 @@ The [J50 Windows run](history.md#windows-test-after-pr-53) finished the map inve
 
 ## What remains unverified
 
-The [J53–J67 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
+The [J53–J68 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
 
 The [guarded save](../src/guarded_save.js) waits for a changed native pair before requesting extra edits. [Simulations](../tests/guarded_save.test.js) cover failures and partial changes. Changing an original key and an extra in one confirmation remains unverified on Windows. The successful restart test covered an edit to the extras alone.
 

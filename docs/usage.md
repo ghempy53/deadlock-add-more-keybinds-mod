@@ -1,17 +1,19 @@
 # Jump with four keys
 
+## J68 Windows check
+
+1. Open **Settings → Keybinds → Movement**. Start with **Space, J, H, empty** on **Jump / mantle**. Stop if the order differs.
+2. Click **Space** on the row to open **Bind Hotkey**. Click **H** in slot 3 and wait for the cursor to blink.
+3. Without entering a key for slot 3, click **J** in slot 2 **once**. Wait two seconds, then press **Y**.
+4. Y should replace J in slot 2. H should stay in slot 3. Click **Cancel** without saving and stop.
+
 ## J67 Windows check
 
-1. In **Settings → Keybinds → Movement**, find **Jump / mantle**. Start with **Space, J, H, empty**. Stop if the order differs.
-2. Click **J** on the row. In **Bind Hotkey**, click **H** in slot 3 and wait for the cursor to blink.
-3. Click the empty fourth slot, then **J** in slot 2. Leave the keyboard alone. Watch for “Unsupported key” as focus moves. The warning should stay absent and **Confirm** should remain available.
-4. Click **Cancel**. Stop at any unexpected result without saving.
+[The stuck warning cleared](history.md#j67-on-windows). Returning to J while an extra field was listening took a second click. F1 blocked Confirm but lacked a visible keycap.
 
 ## J66 Windows check
 
-[Paused on Windows](history.md#j66-on-windows) when a warning stayed visible. Resume the visual comparison after the J67 check.
-
-With **Space, J, H, empty**, open Jump through **J**. Watch the cursor for a blink, then click **H** in slot 3 and the empty slot 4 in turn. The cursor should stay centered in the selected field. H should fade like J when selected and regain its normal color when focus moves. Click **Cancel** without typing.
+[Completed on J67](history.md#j67-on-windows). Both extra fields matched the original cursor position, blink, color and fade.
 
 ## J65 Windows check
 
@@ -61,7 +63,7 @@ The [J57 color check passed on Windows](history.md#j57-on-windows). Opening Jump
 
 ## Open the editor
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J67 uses the same browser storage as J54 through J66 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J68 uses the same browser storage as J54 through J67 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
 
 Earlier console assignments without a saved slot order won’t appear automatically. **A blank field can still have a working console binding.** In the [Windows test](history.md#j51-on-windows), all six Jump keys worked after relaunch, even though the row showed only Space and J. Leave working keys as they are.
 
@@ -100,7 +102,7 @@ If any of the four fields share a key, the duplicates turn red and **Confirm** s
 
 When another action conflicts, its name appears below the red key if available. A key used only for a Shop, spectator or replay shortcut can also be used for Jump. For example, Backspace can still search for items while the Shop is open. A separate gameplay binding on the same key can still conflict.
 
-If the editor receives a key it can't use, **Unsupported key** appears under that field. **Confirm** stays disabled until you replace or clear every rejected selection. The **+** editor only sees typed characters. Keys that produce no text may give no feedback there.
+If the editor receives a key it can't use, **Unsupported key** appears under that field. A red keycap shows the rejected key when the editor can identify it. If the game supplies no usable name, the previous field value stays visible. **Confirm** stays disabled until you replace or clear every rejected selection. The **+** editor only sees typed characters. Keys that produce no text may give no feedback there.
 
 In this editor, **Reset** clears the visible extra fields for review. **Cancel** or a click on the dimmed background discards the draft. **Confirm** requests removal of the displayed extras and leaves the first two keys alone. The editor skips removal for known conflicts.
 

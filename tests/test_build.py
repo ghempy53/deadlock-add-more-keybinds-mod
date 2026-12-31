@@ -176,9 +176,9 @@ class BuildTests(unittest.TestCase):
                 build.replace_count("marker" * count, "marker", "new", 2)
         for name in ("amk_discovery.js", "extra_jump.js"):
             script = self.files[name]
-            self.assertIn(b"[Jump] J67 ", script, name)
+            self.assertIn(b"[Jump] J68 ", script, name)
             self.assertNotIn(b"// @", script, name)
-            for version in (46, *range(48, 67)):
+            for version in (46, *range(48, 68)):
                 self.assertNotIn(f"J{version} ".encode(), script, name)
                 self.assertNotIn(f"amk{version}_".encode(), script, name)
 
@@ -477,7 +477,12 @@ class BuildTests(unittest.TestCase):
 
     def test_native_fields_rollback_and_capture_warning(self):
         previous = build.ARCHIVE / "add-more-keybinds-jump-native-fields.vpk"
-        self.assert_editor_only_change(previous, build.DEST, 67, "warning")
+        current = build.ARCHIVE / "add-more-keybinds-jump-warning.vpk"
+        self.assert_editor_only_change(previous, current, 67, "warning")
+
+    def test_warning_rollback_and_input_fix(self):
+        previous = build.ARCHIVE / "add-more-keybinds-jump-warning.vpk"
+        self.assert_editor_only_change(previous, build.DEST, 68, "input_fix")
 
     def test_local_labels_rollback_and_unchanged_resources(self):
         archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-labels.vpk").read_bytes())
