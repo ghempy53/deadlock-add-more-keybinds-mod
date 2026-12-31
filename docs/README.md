@@ -1,6 +1,8 @@
 # Add More Keybinds development
 
-**[J68 on Mac](history.md#j68-on-mac)** addresses the return to slot 2 and adds rejected keycaps. [Check the single click on Windows](usage.md#j68-windows-check) first.
+**[J69 on Mac](history.md#j69-on-mac)** uses the native Jump dialog for the original keys, **+** and assigned extra keys. Start with the [Windows check through **+**](usage.md#j69-windows-check). Delivery from the Settings row still needs a real click.
+
+**[J68 on Windows](history.md#j68-on-windows)** passed the single-click return, mouse conflict and rejected-key checks. The separate **+** editor stopped listening when the player clicked J. They want the same editable fields from every entry point. The last confirmed order was Space, J, H, empty.
 
 **[J67 on Windows](history.md#j67-on-windows)** passed the warning, cursor, opacity, mouse conflict and **+** editor checks. Slot 2 missed a click while either extra was listening in the native popup. F1 blocked Confirm without showing its name. The player cancelled the previews. Last saved order was Space, J, H, empty.
 
@@ -44,14 +46,14 @@ The [J50 Windows run](history.md#windows-test-after-pr-53) finished the map inve
 | --- | --- |
 | What did Windows prove? | [Test history](history.md) and [failed approaches by experiment](diagnostic-audit.md). On J54, the saved order and gameplay both survived a restart. |
 | Which F7 warnings also occur without mods? | [Vanilla Hideout baseline](vanilla-hideout.md) compares startup messages and key file saves on build 10973. |
-| Where does the UI change? | [How it works](build.md#how-it-works). Original keys open the native popup. The extra **+** and extra keycaps open an editor inside Settings. Both paths keep their existing controls. |
+| Where does the UI change? | [How it works](build.md#how-it-works). J69 routes every Jump entry point to the same native popup. Older builds retain their separate Settings editor. |
 | Can a new save overwrite a key? | [Conflict handling](build.md#conflict-checks) and [guarded save](../src/guarded_save.js). A known conflicting owner can block edits. Without a reader, another command can remain hidden. |
 | Which files ship? | [Build and verify](build.md), [reviewed digests](../tests/build-digests.json) and [package checks](../tests/test_build.py). Check the assembled scripts and compare the [deployed page](confirmed-slots.md#storage-and-privacy) with its reviewed source. |
 | How do older logs map to builds? | [Archived VPKs](../archive/README.md), [earlier build notes](archived-builds.md) and [the J46 review with follow-up](review.md#follow-up-after-the-review). A log prefix alone cannot identify a file. |
 
 ## What remains unverified
 
-The [J53–J68 simulations](../tests/slot_memory.test.js) exercise both dialogs, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
+The [J53–J69 simulations](../tests/slot_memory.test.js) exercise native and archived entry paths, a fresh script context, account changes and interrupted writes. [J52](slot-memory.md) proved only the synthetic HTTPS case. Check the [Windows gates](confirmed-slots.md#validation-gates-for-development) before relying on real labels or adding other actions.
 
 The [guarded save](../src/guarded_save.js) waits for a changed native pair before requesting extra edits. [Simulations](../tests/guarded_save.test.js) cover failures and partial changes. Changing an original key and an extra in one confirmation remains unverified on Windows. The successful restart test covered an edit to the extras alone.
 

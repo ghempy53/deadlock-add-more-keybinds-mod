@@ -1,5 +1,9 @@
+// @unified
+// All Jump entry points use Deadlock's Bind Hotkey popup.
+// @legacyUnified
 // The stock keys open Deadlock's popup. Extra keys can also be edited directly
 // from the row without synthesizing a click on a native control.
+// @endunified
 (function () {
     "use strict";
     var panel = $.GetContextPanel();
@@ -455,10 +459,17 @@
         $.Schedule(0.5, attach);
     }
 
+// @unified
+// @shared jump_entry
+// @endunified
     function extendRow(row, second, add) {
         // Keep the original binder and Reset together in the stock row.
         var first = row.FindChildTraverse("LabelFXContainer");
+// @unified
+        var layer = null;
+// @legacyUnified
         var layer = find("AMKRowEditor");
+// @endunified
         var groups = slots.map(function (slot) { return find("AMKSlot" + slot); });
         var syncHighlight = keyHover(row, true);
         function place() {
@@ -470,6 +481,10 @@
             });
         }
         add.SetParent(second);
+// @unified
+        attachJumpEntry(row, first, second, add, groups);
+
+// @legacyUnified
         function open(index) {
             if (layer.BHasClass("AMKEditing") || !row.enabled ||
                     row.FindChildTraverse("KeybindContainer").BHasClass("CannotEdit")) return;
@@ -496,8 +511,13 @@
             listen(group.FindChild("AMKKey" + slots[i]), function () { open(i); });
         });
 
+// @endunified
         function sync(report) {
+// @unified
+            if (!row.IsValid() || root.FindChildTraverse("MantleBinder") !== row) return;
+// @legacyUnified
             if (!row.IsValid() || !layer.IsValid() || layer.BHasClass("AMKEditing")) return;
+// @endunified
             place();
             syncHighlight();
             var state = bindings(row, report);
@@ -668,7 +688,11 @@
             row.BHasClass("hasSecondaryBinding") ? read(row.FindChildTraverse("keyboardSecondaryGlyph")) : ""
         ] : [read(primary), read(secondary)];
         var confirm = find("AMKConfirm");
+// @unified
+        var resetExtras = find("AMKReset");
+// @legacyUnified
         var resetExtras = layer && find("AMKReset");
+// @endunified
         var recording = !!layer;
         var entry = null;
         var capture = null;
@@ -1815,6 +1839,9 @@
         }
 
 // @oneclick
+// @unified
+        var selectOnOpen;
+// @endunified
         slots.forEach(function (slot, i) {
             var field = find("AMKField" + slot);
             if (!layer) field.SetPanelEvent("onmousedown", function () {
@@ -1835,8 +1862,13 @@
                     if (activeDialog() && !capture) entry.visible = false;
                 });
             });
+// @unified
+            function selectExtra(onOpen) {
+                if (!canConfirm()) return;
+// @legacyUnified
             field.SetPanelEvent("onactivate", function () {
                 if (!canConfirm()) return;
+// @endunified
                 if (recording) return start(i + 2);
                 // A pending native edit must never be used as scratch.
                 if (nativeChanged() || recorders.some(invalid) || recorders.some(occupied)) {
@@ -1846,11 +1878,26 @@
                     draw();
                     return;
                 }
+// @unified
+                // An opening click on the secondary may keep its listener
+                // through the focus change. Preserve the unchanged primary
+                // in that case as well. A later save still needs fresh input.
+                secondaryOnly = (onOpen === true ? !active(recorders[0]) : !recorders.some(active)) &&
+                    allowed(original[0]) && allowed(original[1]);
+// @legacyUnified
                 secondaryOnly = !recorders.some(active) && allowed(original[0]) && allowed(original[1]);
+// @endunified
                 secondaryWasVisible = !recorders[1].group.BHasClass("Hide");
                 addWasHidden = find("AddSecondaryBindingPanel").BHasClass("Hide");
+// @unified
+                start(i + 2);
+            }
+            field.SetPanelEvent("onactivate", function () { selectExtra(false); });
+            if (requested === i) selectOnOpen = selectExtra;
+// @legacyUnified
                 start(i + 2);
             });
+// @endunified
 // @warning
             if (!layer) find("AMKClear" + slot).SetPanelEvent("onmousedown", noteNavigationPress);
 // @endwarning
@@ -1983,6 +2030,31 @@
         }
         $.Schedule(0.25, checkAccount);
 // @endmemory
+// @unified
+        watchOriginals();
+        // While borrowing a recorder, Reset stages only the extra keys.
+        // Once stock controls return, Deadlock owns its normal Reset again.
+        if (resetExtras) {
+            resetExtras.SetPanelEvent("onmousedown", noteNavigationPress);
+            resetExtras.SetPanelEvent("onactivate", function () {
+                if (!canConfirm() || !recording || !resetExtras.enabled) return;
+                stop();
+                draft = ["", ""];
+                blocked[2] = blocked[3] = "";
+                draw();
+            });
+        }
+        if (selectOnOpen && canConfirm()) {
+            // Let the native field which opened this popup yield focus, just
+            // as it does on a physical press in slot 3 or 4. Never overwrite
+            // a choice the player made while the original listener released.
+            var initialDraft = draft;
+            if (recorders.some(active)) releaseListener();
+            $.Schedule(0, function () {
+                if (canConfirm() && draft === initialDraft && !capture && !nativeChanged()) selectOnOpen(true);
+            });
+        }
+// @legacyUnified
         if (!layer) watchOriginals();
         if (layer) {
             [1, 2].forEach(function (slot) {
@@ -2039,6 +2111,7 @@
             $.Msg("[Jump] Opened extra key editor for slot " + slots[requested] + ".");
             start(requested + 2);
         }
+// @endunified
     }
 
     function waitingForGlyphs(row) {
@@ -2055,7 +2128,12 @@
         while (root.GetParent()) root = root.GetParent();
         var row = find("MantleBinder");
         var second = row && row.FindChildTraverse("LabelFXContainer2");
+// @unified
+        if (!row) claimEntry(root.FindChildTraverse("MantleBinder"));
+        if (second && find("AMKAdd") && slots.every(function (slot) {
+// @legacyUnified
         if (second && find("AMKRowEditor") && find("AMKAdd") && slots.every(function (slot) {
+// @endunified
             var group = find("AMKSlot" + slot);
             return group && group.FindChild("AMKKey" + slot);
         })) {
@@ -2072,7 +2150,12 @@
             // two-field editor intact rather than showing another account.
             if (memorySession() === "!") return;
 // @endmemory
+// @unified
+            var opening = bindings(jump);
+            extendPopup(jump, null, requestedExtra(jump, opening.keys), opening);
+// @legacyUnified
             extendPopup(jump);
+// @endunified
         } else if (attempt < 15) {
             $.Schedule(0.05, function () { init(attempt + 1); });
         } else if (row || find("AMKAdd")) {

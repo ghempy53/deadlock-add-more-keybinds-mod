@@ -1,10 +1,10 @@
 # Download and rollback
 
-After J68 merges, [**download add-more-keybinds-jump-input.vpk from main**](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-input.vpk).
+After J69 merges, [**download add-more-keybinds-jump-native-editor.vpk from main**](https://github.com/ghempy53/deadlock-add-more-keybinds-mod/raw/main/add-more-keybinds-jump-native-editor.vpk).
 
-[Check the return to slot 2](usage.md#j68-windows-check) without saving. Label storage needs access to [one static page](confirmed-slots.md#storage-and-privacy). Install only the VPK.
+[Check the native popup through **+**](usage.md#j69-windows-check) without saving. Label storage needs access to [one static page](confirmed-slots.md#storage-and-privacy). Install only the VPK.
 
-The root VPK is 552,074 bytes. Its SHA-256 is `ee268d0e552c9da32cda7c59353b202e4b9c46ac6dd53b55bf39919c791fb05c`.
+The root VPK is 546,719 bytes. Its SHA-256 is `ccc54c86791a3c1a4c7e273919ddfd2a76a59940d12fe3e5774ddb7ec5f19741`.
 
 ## Install one copy
 
@@ -14,7 +14,9 @@ The Keybind Map uses the stock layout again. Replacements for `hud_hideout.vxml_
 
 ## Roll back
 
-Close Deadlock and replace J68 with your last working copy or [archived J67](../archive/add-more-keybinds-jump-warning.vpk?raw=true). J67 is 546,181 bytes, SHA-256 `3687ac74699a4ea8f59b2d150aa7ad2ae973478691f0e64775a303790ab7aff2`. A second click may be needed to activate slot 2 while an extra field is listening. Rolling back cannot restore removed commands.
+Close Deadlock and replace J69 with your last working copy or [archived J68](../archive/add-more-keybinds-jump-input.vpk?raw=true). J68 is 552,074 bytes, SHA-256 `ee268d0e552c9da32cda7c59353b202e4b9c46ac6dd53b55bf39919c791fb05c`. It restores the separate **+** editor where the first two fields are read-only. Rolling back cannot restore removed commands.
+
+[Archived J67](../archive/add-more-keybinds-jump-warning.vpk?raw=true) is 546,181 bytes, SHA-256 `3687ac74699a4ea8f59b2d150aa7ad2ae973478691f0e64775a303790ab7aff2`. A second click may be needed to activate slot 2 while an extra field is listening.
 
 [Archived J66](../archive/add-more-keybinds-jump-native-fields.vpk?raw=true) is 544,281 bytes, SHA-256 `081e6526b225c3362b7783f5d09377122dd2478cfed653442b4a2b0878abcceb`. It can show a stuck warning. The earlier version is [archived J65](../archive/add-more-keybinds-jump-promotion.vpk?raw=true). J65 is 545,066 bytes, SHA-256 `1a2a1bfc9a42cdea0d7b22fbd065b80c715119c2dec04ad700e959296fa61a2d`.
 

@@ -47,6 +47,7 @@ function launch(keys = "y|h", setup, source = current) {
         for (const id of ["ResetBinding", "CancelBinding", "ConfirmBinding", "AMKConfirm"]) {
             dialog.FindChild(id).SetParent(footer);
         }
+        dialog.FindChild("AMKReset")?.SetParent(footer);
         setup?.(dialog);
         const confirm = footer.FindChild("ConfirmBinding");
         const initiallyEnabled = confirm.enabled;
@@ -417,4 +418,33 @@ test("native notice warns about console overwrites and removals and Cancel leave
     d.click("CancelBinding");
     assert.deepEqual([...u.commands, ...u.nativeSaves], []);
     assert.equal(u.root.GetAttributeString("amk_jump_keys", ""), "y|h");
+});
+
+test("native extra Reset clears only the draft, stays disabled on repeat and cancels cleanly", () => {
+    const u = launch("y|h");
+    const d = u.clickExtra(4);
+    u.tick(0.25);
+    const content = d.find("BindingsContainer").GetParent();
+    assert.ok(content.BHasClass("AMKRecording"));
+    assert.deepEqual(u.mutations, borrowed);
+    assert.ok(d.find("AMKField4").BHasClass("ShowCursor"));
+    const reset = d.find("AMKReset");
+    assert.equal(reset.GetParent(), d.confirm.GetParent());
+    assert.equal(d.find("ResetBinding").hittest, false);
+    d.click("AMKReset");
+    assert.equal(reset.enabled, false);
+    reset.handlers.onactivate(); // A queued second press must not reach stock Reset.
+    u.tick(0.5);
+    assert.ok(!d.dialog.closed && d.confirm.enabled);
+    assert.deepEqual([d.face(3), d.face(4)], [undefined, undefined]);
+    assert.equal(d.find("ResetBinding").hittest, false);
+    d.click("CancelBinding");
+    u.tick(0.5);
+    assert.deepEqual([...u.commands, ...u.nativeSaves], []);
+    assert.equal(u.root.GetAttributeString("amk_jump_keys", ""), "y|h");
+    const again = u.clickExtra(3);
+    u.tick(0.25);
+    assert.deepEqual([again.face(3), again.face(4)], ["Y", "H"]);
+    assert.ok(again.find("AMKReset").enabled);
+    again.click("CancelBinding");
 });

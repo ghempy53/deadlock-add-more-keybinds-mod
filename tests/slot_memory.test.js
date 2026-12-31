@@ -26,7 +26,8 @@ function fixture(revision, endpoint, live) {
 
 const rollback = fixture(53, local, 53);
 const warning = "Editing extra keys may overwrite or remove existing console bindings.";
-const current = fixture(68, hosted, "True");
+const legacy = fixture(68, hosted, 68);
+const current = fixture(69, hosted, "True");
 function both(name, run) {
     for (const build of [rollback, current]) test("J" + build.revision + " " + name, () => run(build));
 }
@@ -35,7 +36,6 @@ function start(editor, endpoint, disk = storage(), options = {}) {
     const frames = [], urls = [], held = [];
     let anchor;
     const browser = {
-        RegisterEventHandler(event, frame, fn) { frame[event] = fn; },
         CreatePanel(type, parent, id) {
             const frame = new Panel(id, parent);
             if (type !== "CitadelHTMLPanel") return frame;
@@ -53,14 +53,17 @@ function start(editor, endpoint, disk = storage(), options = {}) {
         },
         ...options.$
     };
-    const u = ui("", options.secondary ?? "J", {Game: options.Game, Input: options.Input, $: browser, setup(root) {
-        const settings = root.FindChild("PopupSettings");
-        settings.paneltype = "PopupSettings";
-        settings.id = "";
-        anchor = new Panel("AMKLocalAccount", settings);
-        anchor.accountid = options.account ?? 42;
-        anchor.paneltype = "CitadelUserName";
-    }}, editor);
+    const u = ui("", options.secondary ?? "J", {
+        Game: options.Game, Input: options.Input, $: browser, onCommand: options.onCommand,
+        setup(root) {
+            const settings = root.FindChild("PopupSettings");
+            settings.paneltype = "PopupSettings";
+            settings.id = "";
+            anchor = new Panel("AMKLocalAccount", settings);
+            anchor.accountid = options.account ?? 42;
+            anchor.paneltype = "CitadelUserName";
+        }
+    }, editor);
     assert.deepEqual(urls, [], "no browser on startup");
     u.settings.AddClass("SettingsPopupVisible");
     u.tick(options.wait ?? 3);
@@ -72,10 +75,9 @@ const labels = u => [3, 4].map(slot => {
     return group.BHasClass("AMKBound") ? group.FindChildTraverse("KeyboardLetter").text : "";
 });
 const extra = (u, slot) => {
-    u.row.FindChildTraverse("AMKKey" + slot).handlers.onactivate();
-    u.tick();
-    assert.ok(u.rowEditor.dialog.BHasClass("AMKEditing"));
-    return u.rowEditor;
+    const d = u.clickExtra(slot);
+    assert.ok(d.native ? d.dialog.BHasClass("AMKJump") : d.dialog.BHasClass("AMKEditing"));
+    return d;
 };
 const writes = disk => disk.calls.filter(([kind]) => kind === "set").map(call => call[2]);
 function reopen(u) {
@@ -89,6 +91,7 @@ function add(u, first = "v", second = "b") {
     d.type(first);
     if (second) { d.select(4); d.type(second); }
     d.click("AMKConfirm");
+    return d;
 }
 both("starts with a passive read, no migration, and no writes before Confirm", ({launch, status, endpoint}) => {
     const u = launch();
@@ -105,7 +108,7 @@ both("starts with a passive read, no migration, and no writes before Confirm", (
     d.select(4);
     d.type("v");
     assert.equal(d.confirm.enabled, false);
-    d.click("AMKCancel");
+    d.click(d.native ? "CancelBinding" : "AMKCancel");
     assert.deepEqual(u.commands, []);
     assert.deepEqual(writes(u.disk), []);
     add(u);
@@ -134,17 +137,17 @@ both("restores ordered labels to both native buttons and both extra caps without
         const d = extra(u, slot);
         assert.deepEqual([d.face(3), d.face(4)], ["V", "B"]);
         d.click("AMKReset");
-        d.click("AMKCancel");
+        d.click(d.native ? "CancelBinding" : "AMKCancel");
     }
     assert.deepEqual([...u.commands, ...u.nativeSaves], []);
     assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
 });
 
-test("a second Reset click stays inside the extra editor and Cancel preserves restored keys", () => {
-    const saved = current.launch();
+test("J68 second Reset stays inside the extra editor and Cancel preserves restored keys", () => {
+    const saved = legacy.launch();
     add(saved, "y", "h");
     saved.tick(1);
-    const u = current.launch(saved.disk);
+    const u = legacy.launch(saved.disk);
     const d = extra(u, 3);
     const reset = d.find("AMKReset");
     const faces = () => [1, 2, 3, 4].map(n => d.face(n));
@@ -252,7 +255,7 @@ both("account changes isolate records and dismiss old drafts without saving", ({
         if (native) d.native.handlers.onactivate();
         else d.click("AMKConfirm");
         u.tick(1);
-        assert.ok(native ? d.dialog.closed : !d.dialog.BHasClass("AMKEditing"));
+        assert.ok(d.native ? d.dialog.closed : !d.dialog.BHasClass("AMKEditing"));
         assert.deepEqual(labels(u), ["", ""]);
         assert.deepEqual([...u.commands, ...u.nativeSaves], []);
         add(u, "x", "");
@@ -273,7 +276,7 @@ both("a late read cannot disturb a draft, a new Confirm, or a closed view", ({la
         d.type("x");
         if (mode === "confirm") d.click("AMKConfirm");
         if (mode === "closed") {
-            d.click("AMKCancel");
+            d.click(d.native ? "CancelBinding" : "AMKCancel");
             u.settings.RemoveClass("SettingsPopupVisible");
             u.tick(0.5);
         }
@@ -282,7 +285,7 @@ both("a late read cannot disturb a draft, a new Confirm, or a closed view", ({la
         if (mode === "cancel") {
             assert.equal(d.face(3), "X");
             assert.deepEqual(labels(u), ["", ""]);
-            d.click("AMKCancel");
+            d.click(d.native ? "CancelBinding" : "AMKCancel");
             u.tick(1);
             assert.deepEqual(labels(u), ["V", "B"]);
         } else if (mode === "confirm") {
@@ -357,11 +360,10 @@ both("fails closed on bad records, unavailable accounts, missing pages and inval
 
 both("does not publish an interrupted batch or a known foreign owner", ({launch, populated}) => {
     const calls = [];
-    const u = launch(storage(), {$: {DispatchEvent(event, command) {
-        if (event !== "CitadelConCommand") return;
+    const u = launch(storage(), {onCommand(command) {
         calls.push(command);
         if (calls.length === 2) throw Error("interrupted");
-    }}});
+    }});
     add(u);
     u.tick(1);
     assert.equal(calls.length, 2);
@@ -429,7 +431,7 @@ both("native-only controls survive disagreement between popup and Settings conte
     assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
 });
 
-for (const revision of [54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67]) test("J68 reads J" + revision + " labels and rolls back without replaying binds", () => {
+for (const revision of [54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68]) test("J69 reads J" + revision + " labels and rolls back without replaying binds", () => {
     const previous = fixture(revision, hosted, revision);
     const disk = previous.populated();
     const u = current.launch(disk);
@@ -448,7 +450,7 @@ for (const revision of [54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67])
     assert.deepEqual(writes(disk), ["1:1:v:b", "1:2:b:v"]);
 });
 
-test("J68 sends only the fixed address before the fragment and logs only storage status", () => {
+test("J69 sends only the fixed address before the fragment and logs only storage status", () => {
     const u = current.launch(storage(), {account: 123456789});
     add(u);
     u.tick(1);
@@ -461,15 +463,15 @@ test("J68 sends only the fixed address before the fragment and logs only storage
     assert.equal(read[1], write[1]);
     assert.notEqual(read[2], write[2]);
     assert.equal(read[3], write[3]);
-    assert.deepEqual(u.messages.filter(line => line.includes("[Jump] J68 https=")),
+    assert.deepEqual(u.messages.filter(line => line.includes("[Jump] J69 https=")),
         [current.status("EMPTY"), current.status("SAVED")]);
     for (const value of [read[1], read[3], hosted, "123456789"])
         assert.equal(u.messages.some(line => line.includes(value)), false);
 });
 
-test("J68 waits for a stable account before requesting the page and makes no guest record", () => {
+test("J69 waits for a stable account before requesting the page and makes no guest record", () => {
     const u = current.launch(storage(), {account: "local", wait: 1.75});
-    const skip = "[Jump] J68 https=SKIPPED account=UNAVAILABLE";
+    const skip = "[Jump] J69 https=SKIPPED account=UNAVAILABLE";
     assert.equal(u.messages.includes(skip), false);
     u.tick(0.25);
     assert.ok(u.messages.includes(skip));
@@ -487,7 +489,7 @@ test("J68 waits for a stable account before requesting the page and makes no gue
     assert.deepEqual(writes(u.disk), []);
 });
 
-test("J68 rejects a delayed page handshake after account loss, closure or the 12-second deadline", () => {
+test("J69 rejects a delayed page handshake after account loss, closure or the 12-second deadline", () => {
     for (const mode of ["lost", "closed", "expired", "delayed"]) {
         const u = current.launch(storage(), {hold: "ready", wait: 0.5});
         assert.deepEqual(u.urls, [hosted]);
@@ -509,7 +511,7 @@ test("J68 rejects a delayed page handshake after account loss, closure or the 12
     }
 });
 
-test("J68 abandons an unanswered read after four seconds and ignores its late response", () => {
+test("J69 abandons an unanswered read after four seconds and ignores its late response", () => {
     const u = current.launch(current.populated(), {hold: "READ", wait: 0.5});
     u.tick(3.75);
     assert.equal(u.messages.includes(current.status("NO_REPLY")), false);
@@ -537,7 +539,7 @@ test("restored Y and H can be duplicated, reordered and cancelled without a writ
     d.select(4);
     d.type("y");
     for (const slot of [3, 4]) assert.ok(!d.find("AMKDisplay" + slot).BHasClass("AMKConflictKey"));
-    d.click("AMKCancel");
+    d.click("CancelBinding");
     reopen(u);
     assert.deepEqual(labels(u), ["Y", "H"]);
     assert.deepEqual(writes(u.disk), ["1:1:y:h"]);
@@ -561,7 +563,7 @@ test("restored Jump through Space shows the idle J beside Y and H, then cancels 
     assert.deepEqual([d.find("AMKPrimary").FindChildTraverse("KeyboardLetter").text,
         d.find("AMKSecondary").FindChildTraverse("KeyboardLetter").text, d.face(3), d.face(4)],
         ["SPACE", "J", "Y", "H"]);
-    assert.deepEqual(u.messages.filter(line => line.includes("J68 popup=")), ["[Jump] J68 popup=focus,copy"]);
+    assert.deepEqual(u.messages.filter(line => line.includes("J69 popup=")), ["[Jump] J69 popup=focus,copy"]);
     d.click("CancelBinding");
     reopen(u);
     assert.deepEqual(labels(u), ["Y", "H"]);
@@ -580,7 +582,7 @@ test("unchanged Confirm from each restored slot closes without saving or trustin
         assert.ok(d.confirm.enabled);
         d.click("AMKConfirm");
         u.tick(0.5);
-        assert.ok(slot < 3 ? d.dialog.closed : !d.dialog.BHasClass("AMKEditing"));
+        assert.ok(d.dialog.closed);
         assert.deepEqual(labels(u), ["Y", "H"]);
         assert.equal(attr(u, "amk_jump_keys"), "");
         assert.equal(attr(u, current.trusted), "");
@@ -605,7 +607,7 @@ test("one shared notice follows add, reset, reorder and replacement without gran
     d.select(4);
     d.type("x");
     assert.equal(note.text, warning);
-    d.click("AMKCancel");
+    d.click("CancelBinding");
     assert.deepEqual(u.commands, []);
     assert.deepEqual(labels(u), ["V", "B"]);
     assert.equal(extra(u, 4).find("AMKSlotNotice").text, warning);
@@ -613,11 +615,10 @@ test("one shared notice follows add, reset, reorder and replacement without gran
 
 test("a partial batch identifies both attempted keys and never replays or crosses accounts", () => {
     const calls = [];
-    const u = current.launch(storage(), {$: {DispatchEvent(event, data) {
-        if (event !== "CitadelConCommand") return;
+    const u = current.launch(storage(), {onCommand(data) {
         calls.push(data);
         if (calls.length === 2) throw Error("private failure");
-    }}});
+    }});
     const d = u.clickPlus();
     d.type("x");
     d.select(4);
@@ -628,7 +629,7 @@ test("a partial batch identifies both attempted keys and never replays or crosse
     d.type("n");
     assert.equal(d.confirm.enabled, false);
     d.confirm.handlers.onactivate();
-    d.click("AMKCancel");
+    d.click("CancelBinding");
     assert.match(u.clickPlus().find("AMKSlotNotice").text, /interrupted.*X, Y/);
     u.anchor.accountid = 43;
     u.tick(3);
@@ -663,7 +664,7 @@ for (const via of ["primary", "secondary", "extra"]) {
         const open = () => via === "extra" ? extra(u, 3) : u[via].handlers.onactivate();
         const preview = open();
         preview.click("AMKClear3");
-        preview.click(via === "extra" ? "AMKBackdrop" : "CancelBinding");
+        preview.click("CancelBinding");
         u.tick(1);
         assert.deepEqual(labels(u), ["Y", "H"]);
         const d = open();
@@ -697,14 +698,13 @@ test("restored Reset sends both removals once, only after Confirm", () => {
 
 test("restored Reset rechecks the second owner after the first command", () => {
     const calls = [], bindings = {};
-    const u = current.launch(current.populated(), {$: {
-        LoadKeyValuesFile: () => ({bindings}),
-        DispatchEvent(event, data) {
-            if (event !== "CitadelConCommand") return;
+    const u = current.launch(current.populated(), {
+        $: {LoadKeyValuesFile: () => ({bindings})},
+        onCommand(data) {
             calls.push(data);
             bindings.b = "+other";
         }
-    }});
+    });
     const d = extra(u, 3);
     d.click("AMKReset");
     d.click("AMKConfirm");
@@ -721,7 +721,7 @@ function acknowledgeSecondary(u, key) {
 // Simulate the reported sequence on the broken, fixed and current builds. Supply the native pair
 // separately on restart, just as the game does. Check the console commands
 // directly because a correct-looking row also hid the bug on J64.
-for (const build of [fixture(64, hosted, 64), fixture(65, hosted, 65), fixture(66, hosted, 66), fixture(67, hosted, 67), current]) {
+for (const build of [fixture(64, hosted, 64), fixture(65, hosted, 65), fixture(66, hosted, 66), fixture(67, hosted, 67), legacy, current]) {
     test("J" + build.revision + " swaps J and Y, restarts, drops J and replaces native Y", () => {
         const saved = build.launch();
         add(saved, "h", "y");
@@ -859,16 +859,15 @@ test("a cache value alone cannot authorize console cleanup under a native slot",
 for (const failAt of [1, 2]) {
     test("interrupted Reset at command " + failAt + " cannot replay during a different edit", () => {
         const calls = [];
-        const u = current.launch(current.populated(), {$: {DispatchEvent(event, data) {
-            if (event !== "CitadelConCommand") return;
+        const u = current.launch(current.populated(), {onCommand(data) {
             calls.push(data);
             if (calls.length === failAt) throw Error("interruption");
-        }}});
+        }});
         const d = extra(u, 3);
         d.click("AMKReset");
         d.click("AMKConfirm");
         assert.match(d.find("AMKSlotNotice").text, /interrupted/);
-        d.click("AMKCancel");
+        d.click("CancelBinding");
         u.tick(1);
         assert.deepEqual(writes(u.disk), ["1:1:v:b"]);
         const next = failAt === 1 ? extra(u, 4) : u.clickPlus();
@@ -885,13 +884,11 @@ for (const failAt of [1, 2]) {
 
 test("a later successful X and B save does not replay Y or imply the new save failed", () => {
     const calls = [];
-    const u = current.launch(storage(), {$: {DispatchEvent(event, data) {
-        if (event !== "CitadelConCommand") return;
+    const u = current.launch(storage(), {onCommand(data) {
         calls.push(data);
         if (calls.length === 2) throw Error("interruption");
-    }}});
-    add(u, "x", "y");
-    u.rowEditor.click("AMKCancel");
+    }});
+    add(u, "x", "y").click("CancelBinding");
     add(u, "b", "");
     u.tick(1);
     assert.deepEqual(writes(u.disk), ["1:1:x:b"]);
@@ -901,14 +898,13 @@ test("a later successful X and B save does not replay Y or imply the new save fa
 
 test("replacement rechecks a restored key after binding the new input", () => {
     const calls = [], bindings = {};
-    const u = current.launch(current.populated(), {$: {
-        LoadKeyValuesFile: () => ({bindings}),
-        DispatchEvent(event, data) {
-            if (event !== "CitadelConCommand") return;
+    const u = current.launch(current.populated(), {
+        $: {LoadKeyValuesFile: () => ({bindings})},
+        onCommand(data) {
             calls.push(data);
             bindings.v = "+other";
         }
-    }});
+    });
     const d = extra(u, 3);
     d.type("x");
     d.click("AMKConfirm");
@@ -934,11 +930,10 @@ for (const failAt of [1, 2]) {
     test("an interrupted native swap at command " + failAt + " never replays on reopen", () => {
         const calls = [];
         const disk = current.populated();
-        const u = current.launch(disk, {$: {DispatchEvent(event, data) {
-            if (event !== "CitadelConCommand") return;
+        const u = current.launch(disk, {onCommand(data) {
             calls.push(data);
             if (calls.length === failAt) throw Error("interruption");
-        }}});
+        }});
         const d = u.secondary.handlers.onactivate();
         d.type("V");
         d.press(3, "j");

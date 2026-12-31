@@ -92,7 +92,11 @@ function inspectNativePopup(dialog, row, original) {
 function watchSavedKeys(row, layer, sync) {
     var visit, lastSkip, blocked;
     function alive() {
+// @unified
+        return panel.IsValid() && root.IsValid() && row.IsValid();
+// @legacyUnified
         return panel.IsValid() && root.IsValid() && row.IsValid() && layer.IsValid();
+// @endunified
     }
     function nativePair() {
         if (!panel.visible || panel.BHasClass("Hidden") || !panel.BHasClass("SettingsPopupVisible")) return "";
@@ -109,7 +113,11 @@ function watchSavedKeys(row, layer, sync) {
         return allowed(a) && allowed(b) && a !== b ? a + "|" + b : "glyphs";
     }
     function editing() {
+// @unified
+        if (pendingEntry(row)) return true;
+// @legacyUnified
         if (layer.BHasClass("AMKEditing")) return true;
+// @endunified
         return root.FindChildrenWithClassTraverse("AMKJump").some(function (popup) {
             if (!popup.FindChildTraverse("BindingCommandName")) return false;
             for (var p = popup; p && p !== root; p = p.GetParent()) {

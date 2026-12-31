@@ -1,6 +1,6 @@
 # Four keys for Jump
 
-[Latest Windows result](#j67-on-windows) · [Current scope and open questions](README.md)
+[Latest Windows result](#j68-on-windows) · [Current scope and open questions](README.md)
 
 Earlier “next check” notes describe the investigation at that point. The results below cover one setup. Screenshots document what the player saw and may include other mods.
 
@@ -587,4 +587,14 @@ Both extra letters matched the native cursor position, blink speed, color and op
 
 ## J68 on Mac
 
-Based on main `4c757a0`. The [slot 2 simulations](../tests/secondary_return.test.js) reproduce the missed activation when the recorder consumes a click. The exact Windows event order is unknown. J68 puts the slot 2 click target beside the native recorder, keeps the original activation action and handles a missing or late activation. The [rejection tests](../tests/rejected_key.test.js) cover a visible F1, delayed and missing labels, correction, cancellation and clearing. A missing label cannot identify a key. The [Windows check](usage.md#j68-windows-check) is pending.
+Based on main `4c757a0`. The [slot 2 simulations](../tests/secondary_return.test.js) reproduce the missed activation when the recorder consumes a click. The exact Windows event order is unknown. J68 puts the slot 2 click target beside the native recorder, keeps the original activation action and handles a missing or late activation. The [rejection tests](../tests/rejected_key.test.js) cover a visible F1, delayed and missing labels, correction, cancellation and clearing. A missing label cannot identify a key. See [J68 on Windows](#j68-on-windows).
+
+## J68 on Windows
+
+Starting with Space, J, H and an empty fourth slot, opening through Space and switching from either extra field to J took one click. Y replaced J while H stayed in slot 3. Opening through J also worked from slot 4. Hovering over J while pressing Mouse 4 kept the Dash conflict on slot 4. F1 appeared as a readable red keycap in slot 3. In slot 4 its warning persisted across a field switch, then cleared on replacement with Y. The player cancelled those previews.
+
+Through **+**, slot 4 started listening, but clicking J left no cursor on J and Y entered neither field. The separate Settings editor could only show the original keys. The player requested one native editor from every entry point.
+
+## J69 on Mac
+
+Based on main `470a1f9`. [Earlier Windows attempts](#windows-test-after-pr-7) logged requests without opening a dialog. J69 keeps the real Jump binder, removes the second Settings editor and passes a one-use slot request to **Bind Hotkey**. [Entry tests](../tests/jump_entry.test.js) model normal, missing and delayed activation, cancellation, a retained listener and the return from **+** to J. They cannot prove that the game delivers the click to its native handler. The [first Windows check](usage.md#j69-windows-check) uses Cancel.

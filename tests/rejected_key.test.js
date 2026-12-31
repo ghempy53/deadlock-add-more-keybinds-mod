@@ -59,7 +59,7 @@ test("J67 control rejects F1 but still displays H", () => {
     cancel();
 });
 
-for (const via of ["primary", "secondary"]) {
+for (const via of ["primary", "secondary", "plus"]) {
     test(via + " entry shows a red F1 keycap until corrected, even after switching fields", () => {
         for (const slot of [3, 4]) {
             const {d, select, rejected, cancel} = launch(via);
@@ -117,8 +117,8 @@ test("clearing a rejected empty field permits only the other valid edit to save"
     assert.equal(u.root.GetAttributeString("amk_jump_keys", ""), "y|");
 });
 
-test("the + editor previews one rejected character and never renders pasted text", () => {
-    const {d, select, rejected, cancel} = launch("plus");
+test("J68 text editor previews one rejected character and never renders pasted text", () => {
+    const {d, select, rejected, cancel} = launch("plus", editor(68));
     select(3);
     d.type(";");
     rejected(3);

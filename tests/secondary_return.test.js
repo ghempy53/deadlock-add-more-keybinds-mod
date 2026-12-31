@@ -146,8 +146,8 @@ test("return intent cannot survive another selection or cancellation", () => {
     }
 });
 
-test("clicking J in the + editor only stops input", () => {
-    const u = ui("h|", "J", {}, current);
+test("J68 control: clicking J in the + editor only stops input", () => {
+    const u = ui("h|", "J", {}, source(68));
     u.settings.AddClass("SettingsPopupVisible");
     u.tick(3);
     const d = u.clickPlus();

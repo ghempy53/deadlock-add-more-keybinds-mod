@@ -151,9 +151,16 @@ test("a single fixed-size plus follows the extra keys and leaves Reset in its na
     assert.ok(u.reset.BHasClass("SettingsRowResetButton"));
     assert.equal(u.body.FindChildrenWithClassTraverse("BindingRow").length, 1);
     assert.equal(u.rowEditor.dialog.GetParent(), u.settings);
-    const build = read("../tools/build.py");
-    assert.doesNotMatch(build, /AMKOpen/);
-    assert.match(build, /<Button id="AMKAdd" hittestchildren="false">/);
+    // Inspect both generated layouts. Only archived releases use a Button
+    // that consumes activation to open the separate Settings editor.
+    const layout = unified => require("node:child_process").execFileSync("python3", ["-B", "-c",
+        "import build; print(build.patch('popup_settings', memory=True, unified=" + unified + "))"
+    ], {cwd: __dirname + "/../tools", encoding: "utf8"});
+    const legacy = layout("False"), current = layout("True");
+    assert.doesNotMatch(legacy + current, /AMKOpen/);
+    assert.match(legacy, /<Button id="AMKAdd" hittestchildren="false">/);
+    assert.match(current, /<Panel id="AMKAdd" hittestchildren="false">/);
+    assert.doesNotMatch(current, /AMKRowEditor/);
     const css = read("extra_jump.css");
     assert.match(css, /#AMKAdd \{\s*width: 34px;/);
     assert.match(css, /SettingsRow:hover #MantleBinder.hasPrimaryBinding.hasSecondaryBinding:enabled #AMKAdd.AMKAvailable/);

@@ -19,9 +19,9 @@ function launch(keys) {
 for (const slot of [3, 4]) {
     test("slot " + slot + " keeps mouse and red keyboard feedback distinct from a waiting letter", () => {
         const u = launch("mouse3|mwheelup");
-        u.row.FindChildTraverse("AMKKey" + slot).handlers.onactivate();
+        const d = u.clickExtra(slot);
         u.tick(0.2);
-        const d = u.rowEditor;
+        assert.ok(d.native);
         const cap = d.find("AMKDisplay" + slot);
         const field = d.find("AMKField" + slot);
         assert.ok(field.BHasClass("ShowCursor"));
@@ -40,7 +40,7 @@ for (const slot of [3, 4]) {
         d.select(slot);
         assert.ok(field.BHasClass("ShowCursor"));
         assert.ok(!cap.BHasClass("AMKMouseKey") && !cap.BHasClass("AMKConflictKey"));
-        d.click("AMKCancel");
+        d.click("CancelBinding");
         assert.deepEqual([...u.nativeSaves, ...u.commands], []);
     });
 
@@ -84,7 +84,7 @@ for (const via of ["primary", "secondary", "row"]) {
             assert.equal(d.face(3), "H");
             assert.equal(d.face(4), undefined);
         }
-        d.click(via === "row" ? "AMKCancel" : "CancelBinding");
+        d.click("CancelBinding");
         assert.deepEqual([...u.nativeSaves, ...u.commands], []);
     });
 }
