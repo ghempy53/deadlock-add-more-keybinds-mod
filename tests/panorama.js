@@ -39,7 +39,13 @@ class Panel {
         this.enabled = this.visible = true;
         if (parent) parent.children.push(this);
     }
-    SetFocus() { this.focused = true; return true; }
+    SetFocus() {
+        if (this.id === "AMKEntry") {
+            for (let p = this.parent; p; p = p.parent) p.releaseListener?.();
+        }
+        this.focused = true;
+        return true;
+    }
     SetAcceptsFocus(value) { this.acceptsFocus = value; }
     BHasKeyFocus() { return !!this.focused; }
     IsValid() { return !this.closed; }
@@ -112,6 +118,10 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
         glyph(secondary, "keyboardSecondaryGlyph", second);
         primary.SetPanelEvent("onactivate", () => open("Jump / mantle", false, "Primary"));
         secondary.SetPanelEvent("onactivate", () => open("Jump / mantle", false, "Secondary"));
+        // Model delivery to the stock LabelFXContainer enclosing each glyph.
+        // Windows must verify that the client actually accepts this event.
+        first.SetPanelEvent("onactivate", () => open("Jump / mantle", false, "Primary", true));
+        last.SetPanelEvent("onactivate", () => open("Jump / mantle", false, "Secondary", true));
         const add = new Panel("AddSecondaryBindingContainer", container);
         const plus = new Panel("PlusSign", add);
         add.SetPanelEvent("onactivate", open);
@@ -150,7 +160,10 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
         warning.AddClass("AMKConflict");
         warning.text = "Binding conflict:";
     }
-    const layer = new Panel("AMKRowEditor", settings);
+    // Keep the old four-field layer off the Settings tree when the script
+    // no longer expects one. Its duplicate field ids can mask a missing popup.
+    const legacy = source.includes('"AMKRowEditor"');
+    const layer = new Panel("AMKRowEditor", legacy ? settings : null);
     new Panel("AMKBackdrop", layer);
     const card = new Panel("AMKCard", layer);
     const popupContent = new Panel("AMKContent", card);
@@ -204,9 +217,20 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
         const fields = popup.FindChildTraverse("BindingsContainer");
         return popup.BHasClass("AMKRecording") || !!fields?.GetParent().BHasClass("AMKRecording");
     }
+    function activate(panel, target) {
+        if (panel.ignoreActivation) return;
+        // Stock activation can precede delivery of the new popup layout.
+        target.Activated?.(target, "mouse");
+        const deliver = () => target.handlers.onactivate();
+        if (panel.activationDelay) {
+            queue.push({when: now + panel.activationDelay, fn: deliver});
+            queue.sort((a, b) => a.when - b.when);
+        } else deliver();
+    }
     function load(panel) {
         vm.runInNewContext(source, { ...globals, $: {
             GetContextPanel: () => panel,
+            RegisterEventHandler(event, target, fn) { target[event] = fn; },
             Msg: msg => messages.push(msg),
             Schedule(delay, fn) {
                 queue.push({when: now + delay, fn});
@@ -216,8 +240,10 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
                 token === "#UI_Backspace" ? "BACKSPACE" : token === "#UI_Spacebar" ? "SPACE" : "Saut",
             CreatePanel: (type, parent, id) => new Panel(id || type, parent),
             DispatchEvent(event, target, index) {
-                if (event === "CitadelConCommand") commands.push(target);
-                else if (event === "UIPopupButtonClicked") panel.close();
+                if (event === "CitadelConCommand") {
+                    if (globals.onCommand) globals.onCommand(target);
+                    else commands.push(target);
+                } else if (event === "UIPopupButtonClicked") panel.close();
                 else if (event === "CitadelCaptureBinding") {
                     assert.equal(target.id, ["PrimaryBinding", "SecondaryBinding"][index]);
                     requests.push([event, index]);
@@ -236,26 +262,34 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
                 } else if (event === "Activated") {
                     assert.equal(index, "mouse");
                     requests.push([event, target.id]);
-                    if (!panel.ignoreActivation) target.handlers.onactivate();
+                    activate(panel, target);
                 } else assert.fail("Unexpected event " + event);
             },
             ...globals.$
         } });
         tick();
     }
-    function open(name = "Jump / mantle", delayed = false, listening = "") {
+    function open(name = "Jump / mantle", delayed = false, listening = "", fromRow = false) {
         const dialog = new Panel("PopupKeybind", root);
         const find = id => dialog.FindChildTraverse(id);
         dialog.close = () => { dialog.closed = true; dialog.DeleteAsync(); };
         new Panel("BindingCommandName", dialog).text = name;
+        function keyAt(glyph) {
+            const mouse = glyph.FindChildTraverse("MouseButtonImage");
+            return mouse ? [...mouse.classes][0] : glyph.FindChildTraverse("KeyboardLetter")?.text || "";
+        }
+        // A new popup reflects any native edit acknowledged by Settings
+        // since the fixture was created.
+        const primaryKey = fromRow ? keyAt(row.FindChildTraverse("keyboardMainGlyph")) : "SPACE";
+        const secondaryKey = fromRow ? keyAt(row.FindChildTraverse("keyboardSecondaryGlyph")) : second;
         const primary = new Panel("PrimaryBindingContainer", dialog);
         const field = new Panel("PrimaryBinding", primary);
-        const setPrimary = glyph(field, "PrimaryDisplayGlyph", delayed ? "" : "SPACE");
+        const setPrimary = glyph(field, "PrimaryDisplayGlyph", delayed ? "" : primaryKey);
         new Panel("AMKPrimary", field);
         const secondary = new Panel("SecondaryBindingContainer", dialog);
-        secondary.SetHasClass("Hide", !second);
+        secondary.SetHasClass("Hide", !secondaryKey);
         const secondField = new Panel("SecondaryBinding", secondary);
-        const setSecondary = glyph(secondField, "SecondaryDisplayGlyph", second);
+        const setSecondary = glyph(secondField, "SecondaryDisplayGlyph", secondaryKey);
         new Panel("AMKSecondary", secondField);
         if (listening) {
             find(listening + "BindingContainer").AddClass("Active");
@@ -265,11 +299,8 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
         for (const f of fields) new Panel("", f).AddClass("KeybinderCursor");
         const groups = [primary, secondary];
         for (const id of ["ResetBinding", "AddSecondaryBindingPanel", "AMKConfirm", "ClearBinding1", "ClearBinding2"]) new Panel(id, dialog);
-        const values = () => ["Primary", "Secondary"].map(prefix => {
-            const glyph = find(prefix + "DisplayGlyph");
-            const mouse = glyph.FindChildTraverse("MouseButtonImage");
-            return mouse ? [...mouse.classes][0] : glyph.FindChildTraverse("KeyboardLetter")?.text || "";
-        });
+        if (!legacy) new Panel("AMKReset", dialog);
+        const values = () => ["Primary", "Secondary"].map(prefix => keyAt(find(prefix + "DisplayGlyph")));
         dialog.clearDraft = index => {
             if (dialog.ignoreClear) return;
             const clear = () => {
@@ -299,7 +330,14 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
             fields[index].AddClass("ShowCursor");
         };
         fields.forEach((f, i) => f.SetPanelEvent("onactivate", () => dialog.record(i)));
+        // A real native listener may release on text focus or keep listening.
+        // Other fixtures control the exact blur order with d.blur().
+        if (fromRow) dialog.releaseListener = () => {
+            if (!settings.retainListener && groups.some(g => g.BHasClass("Active"))) blur();
+        };
         globals.setupDialog?.(dialog);
+        // Even the flat popup fixture needs the field anchor for slot notices.
+        if (!legacy && !find("BindingsContainer")) new Panel("BindingsContainer", dialog);
         load(dialog);
         const click = id => {
             const field = find(id);
@@ -368,15 +406,39 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
             return text?.visible ? text.FindChild("KeyboardLetter").text : undefined;
         }
     };
+    function clickRowControl(control) {
+        const count = dialogs.length;
+        if (legacy) {
+            control.handlers.onactivate();
+            tick();
+            assert.ok(layer.BHasClass("AMKEditing"));
+            return rowEditor;
+        }
+        assert.ok(control.enabled && control.visible && control.hittest !== false);
+        control.handlers.onmousedown?.();
+        control.handlers.onmouseup?.();
+        if (!settings.ignorePhysical) {
+            // Follow the actual parent chain. A detached control or a child
+            // consuming activation cannot trigger the stock handler.
+            let target = control;
+            while (target && !target.handlers.onactivate) target = target.GetParent();
+            if (target && target.enabled && target.visible) activate(settings, target);
+        }
+        tick();
+        // No implicit open. An ignored or delayed activation has no view yet.
+        return dialogs[count];
+    }
     function clickPlus() {
         if (!row.BHasClass("hasSecondaryBinding")) return add.handlers.onactivate();
         assert.ok(extra.BHasClass("AMKAvailable"));
-        extra.handlers.onactivate();
-        tick();
-        assert.ok(layer.BHasClass("AMKEditing"));
-        return rowEditor;
+        return clickRowControl(extra);
     }
-    return {root, settings, ...stock, extra, reset, wrapper, body, open, dialogs, rowEditor, clickPlus,
+    function clickExtra(slot) {
+        const group = row.FindChildTraverse("AMKSlot" + slot);
+        assert.ok(group.BHasClass("AMKBound"));
+        return clickRowControl(group.FindChild("AMKKey" + slot));
+    }
+    return {root, settings, ...stock, extra, reset, wrapper, body, open, dialogs, rowEditor, clickPlus, clickExtra,
         commands, messages, requests, nativeSaves, clearedDrafts, tick};
 }
 

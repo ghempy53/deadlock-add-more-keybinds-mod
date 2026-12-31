@@ -1,0 +1,4 @@
+
+/* Use one reset position. Scratch bindings must never reach stock Reset. */
+.AMKExtraReset, .AMKJump.AMKRecording #ResetBinding { visibility: collapse; }
+.AMKJump.AMKRecording #AMKReset { visibility: visible; }

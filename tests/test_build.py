@@ -28,8 +28,8 @@ def assembly():
         (stage / build.POPUPS).mkdir(parents=True)
         build.add_hideout_check(stage, None, build.DISCOVERY_SCRIPT, protected=True, live=True)
         return {
-            "popup_settings.xml": build.patch("popup_settings", memory=True).encode(),
-            "citadel_popup_keybind.xml": build.patch("citadel_popup_keybind").encode(),
+            "popup_settings.xml": build.patch("popup_settings", memory=True, unified=True).encode(),
+            "citadel_popup_keybind.xml": build.patch("citadel_popup_keybind", unified=True).encode(),
             "hud_hideout.xml": (stage / (build.HIDEOUT + ".xml")).read_bytes(),
             "amk_discovery.js": (stage / (build.DISCOVERY_SCRIPT + ".js")).read_bytes(),
             "extra_jump.js": build.script_source(protected=True, live=True),
@@ -105,30 +105,59 @@ class BuildTests(unittest.TestCase):
     def test_popup_patches(self):
         settings = ET.fromstring(self.files["popup_settings.xml"])
         native = ET.fromstring(self.files["citadel_popup_keybind.xml"])
-        build.verify_editor(settings, native)
+        build.verify_editor(settings, native, unified=True)
         for layout in (settings, native):
             self.assertEqual([node.get("src") for node in layout.findall(".//scripts/include")],
                              ["s2r://panorama/scripts/extra_jump.vjs"])
             styles = [node.get("src") for node in layout.findall(".//styles/include")]
             self.assertEqual(styles.count("s2r://panorama/styles/extra_jump.vcss"), 1)
-            for name in ("AMKConfirm", "AMKField3", "AMKField4"):
-                self.assertEqual(len(layout.findall(f".//*[@id='{name}']")), 1, name)
+        for name in ("AMKConfirm", "AMKField3", "AMKField4"):
+            self.assertIsNone(settings.find(f".//*[@id='{name}']"), name)
+            self.assertEqual(len(native.findall(f".//*[@id='{name}']")), 1, name)
         row = settings.find(".//CitadelSettingsKeyBinder[@id='MantleBinder']/..")
         self.assertEqual([node.get("id") for node in row],
                          ["MantleBinder", "AMKSlot3", "AMKSlot4", "AMKAdd"])
-        editor = settings.find(".//*[@id='AMKRowEditor']//*[@id='AMKRowBindings']")
-        self.assertEqual([node.get("id") for node in editor if node.get("id")],
-                         ["AMKBinding1", "AMKBinding2", "AMKBinding3", "AMKBinding4"])
         bindings = native.find(".//*[@id='BindingsContainer']")
         for name in ("PrimaryBinding", "SecondaryBinding", "AMKField3", "AMKField4"):
             self.assertIsNotNone(bindings.find(f".//*[@id='{name}']"), name)
+
+    def test_settings_replaces_row_editor_with_native_activation(self):
+        settings = ET.fromstring(self.files["popup_settings.xml"])
+        native = ET.fromstring(self.files["citadel_popup_keybind.xml"])
+        archived = ET.fromstring(build.patch("popup_settings", memory=True))
+        build.verify_editor(archived, native)
+        with self.assertRaisesRegex(ValueError, "second editor"):
+            build.verify_editor(archived, native, unified=True)
+        owner = archived.find("PopupSettings")
+        editor = owner.find("Panel[@id='AMKRowEditor']")
+        fields = editor.find(".//*[@id='AMKRowBindings']")
+        self.assertEqual([node.get("id") for node in fields if node.get("id")],
+                         ["AMKBinding1", "AMKBinding2", "AMKBinding3", "AMKBinding4"])
+        owner.remove(editor)
+        archived.find(".//Button[@id='AMKAdd']").tag = "Panel"
+        self.assertEqual(build.structure(settings), build.structure(archived))
+        self.assertNotIn(b"AMKRowEditor", self.files["extra_jump.js"])
+
+    def test_native_popup_only_adds_an_extra_reset(self):
+        popup = ET.fromstring(self.files["citadel_popup_keybind.xml"])
+        footer = popup.find(".//Panel[@class='Buttons']")
+        extra, stock = footer[:2]
+        self.assertEqual([extra.get("id"), stock.get("id")], ["AMKReset", "ResetBinding"])
+        self.assertEqual(extra.get("class"), "Medium Fill AMKExtraReset")
+        self.assertIsNone(extra.get("onactivate"))
+        self.assertEqual(stock.get("onactivate"), "CitadelResetKeybinding()")
+        for attr in ("imagesrc", "onmouseover", "onmouseout"):
+            self.assertEqual(extra.get(attr), stock.get(attr))
+        footer.remove(extra)
+        archived = ET.fromstring(build.patch("citadel_popup_keybind"))
+        self.assertEqual(build.structure(popup), build.structure(archived))
 
     def test_native_capture_scope_includes_fields_and_buttons(self):
         popup = ET.fromstring(self.files["citadel_popup_keybind.xml"])
         self.assertEqual(len(popup.findall(".//*[@id='BindingsContainer']")), 1)
         content = popup.find(".//*[@id='BindingsContainer']/..")
         self.assertIn("PopupContent", content.get("class", "").split())
-        for name in ("CancelBinding", "ConfirmBinding", "AMKConfirm"):
+        for name in ("AMKReset", "ResetBinding", "CancelBinding", "ConfirmBinding", "AMKConfirm"):
             buttons = popup.findall(f".//*[@id='{name}']")
             self.assertEqual(len(buttons), 1, name)
             self.assertEqual(content.findall(f".//CitadelButton[@id='{name}']"), buttons, name)
@@ -176,9 +205,9 @@ class BuildTests(unittest.TestCase):
                 build.replace_count("marker" * count, "marker", "new", 2)
         for name in ("amk_discovery.js", "extra_jump.js"):
             script = self.files[name]
-            self.assertIn(b"[Jump] J68 ", script, name)
+            self.assertIn(b"[Jump] J69 ", script, name)
             self.assertNotIn(b"// @", script, name)
-            for version in (46, *range(48, 68)):
+            for version in (46, *range(48, 69)):
                 self.assertNotIn(f"J{version} ".encode(), script, name)
                 self.assertNotIn(f"amk{version}_".encode(), script, name)
 
@@ -340,6 +369,17 @@ class BuildTests(unittest.TestCase):
         for path, data in before.items():
             if stylesheet and path == "panorama/styles/extra_jump.vcss_c":
                 continue
+            if feature == "unified" and path == "panorama/layout/popups/citadel_popup_keybind.vxml_c":
+                self.assertNotIn(b"AMKExtraReset", data)
+                self.assertIn(b"AMKExtraReset", after[path])
+                self.assertIn(b"CitadelResetKeybinding()", after[path])
+                continue
+            if feature == "unified" and path == "panorama/layout/popups/popup_settings.vxml_c":
+                self.assertIn(b"AMKRowEditor", data)
+                self.assertNotIn(b"AMKRowEditor", after[path])
+                for entry in (b"MantleBinder", b"AMKSlot3", b"AMKSlot4", b"AMKAdd"):
+                    self.assertIn(entry, after[path])
+                continue
             if not path.endswith(".vjs_c"):
                 self.assertTrue(data == after[path], f"Changed J{prior_version} resource {path}")
 
@@ -420,8 +460,8 @@ class BuildTests(unittest.TestCase):
         self.assert_editor_only_change(previous, current, 65, "promotion", stylesheet="caret.css")
 
     def test_shared_cursor_markup_and_archived_j65_offset(self):
-        for layout in ("popup_settings.xml", "citadel_popup_keybind.xml"):
-            tree = ET.fromstring(self.files[layout])
+        for layout in (build.patch("popup_settings", memory=True), self.files["citadel_popup_keybind.xml"]):
+            tree = ET.fromstring(layout)
             for slot in (3, 4):
                 field = tree.find(f".//*[@id='AMKField{slot}']")
                 value = field.find("Panel[@class='AMKInputValue']")
@@ -482,7 +522,12 @@ class BuildTests(unittest.TestCase):
 
     def test_warning_rollback_and_input_fix(self):
         previous = build.ARCHIVE / "add-more-keybinds-jump-warning.vpk"
-        self.assert_editor_only_change(previous, build.DEST, 68, "input_fix")
+        current = build.ARCHIVE / "add-more-keybinds-jump-input.vpk"
+        self.assert_editor_only_change(previous, current, 68, "input_fix")
+
+    def test_input_rollback_and_unified_editor(self):
+        previous = build.ARCHIVE / "add-more-keybinds-jump-input.vpk"
+        self.assert_editor_only_change(previous, build.DEST, 69, "unified", stylesheet="unified.css")
 
     def test_local_labels_rollback_and_unchanged_resources(self):
         archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-labels.vpk").read_bytes())
@@ -536,7 +581,8 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(anchor.get(attr), "false")
         self.assertIn("visibility: collapse", anchor.get("style"))
         owner.remove(anchor)
-        self.assertEqual(build.structure(settings), build.structure(ET.fromstring(build.patch("popup_settings"))))
+        without_memory = ET.fromstring(build.patch("popup_settings", unified=True))
+        self.assertEqual(build.structure(settings), build.structure(without_memory))
 
     def test_archived_slot_probe_is_confined_to_settings(self):
         archived = unpack((build.ARCHIVE / "add-more-keybinds-jump-slot-memory.vpk").read_bytes())

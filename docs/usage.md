@@ -1,11 +1,15 @@
 # Jump with four keys
 
+## J69 Windows check
+
+1. In **Settings → Keybinds → Movement**, find **Jump / mantle**. Start with **Space, J, H, empty**. Stop if the saved keys differ.
+2. Hover over the Jump row and click **+** once. Wait for **Bind Hotkey** and a blinking cursor in slot 4. If either is missing, stop and cancel any open dialog.
+3. Without typing in slot 4, click **J** in slot 2 once. Wait two seconds, then press **Y**.
+4. Expect the cursor to move to slot 2 and Y to replace J. H should stay in slot 3 and slot 4 should stay empty. Click **Cancel** without saving and stop.
+
 ## J68 Windows check
 
-1. Open **Settings → Keybinds → Movement**. Start with **Space, J, H, empty** on **Jump / mantle**. Stop if the order differs.
-2. Click **Space** on the row to open **Bind Hotkey**. Click **H** in slot 3 and wait for the cursor to blink.
-3. Without entering a key for slot 3, click **J** in slot 2 **once**. Wait two seconds, then press **Y**.
-4. Y should replace J in slot 2. H should stay in slot 3. Click **Cancel** without saving and stop.
+[Completed on J68](history.md#j68-on-windows). The native popup accepted a single click back to J. The separate **+** editor kept J read-only.
 
 ## J67 Windows check
 
@@ -63,7 +67,7 @@ The [J57 color check passed on Windows](history.md#j57-on-windows). Opening Jump
 
 ## Open the editor
 
-Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J68 uses the same browser storage as J54 through J67 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
+Open **Settings → Keybinds → Movement** and hover over **Jump / mantle**. The first two keys use Deadlock’s regular settings. The extra keys use console bindings shared across heroes. J69 uses the same browser storage as J54 through J68 to remember newly confirmed extra labels on this device. This requires the local account and [access to GitHub Pages](confirmed-slots.md#storage-and-privacy).
 
 Earlier console assignments without a saved slot order won’t appear automatically. **A blank field can still have a working console binding.** In the [Windows test](history.md#j51-on-windows), all six Jump keys worked after relaunch, even though the row showed only Space and J. Leave working keys as they are.
 
@@ -80,7 +84,7 @@ Only Jump has four slots. You can click **Confirm** without making changes to cl
 
 ## Remembered keys
 
-Both dialogs use the same remembered order. Restore alone sends no commands. Confirm can unbind a removed extra even after a restart.
+All entry points use the same remembered order. Restore alone sends no commands. Confirm can unbind a removed extra even after a restart.
 
 ## Detected keys in the test build
 
@@ -90,11 +94,11 @@ Detected keys are a preview. You can select a field, try edits and cancel. Confi
 
 ## Set extra keys
 
-1. Click **+** and wait for the green outline in **Bind Hotkey**.
+1. Click **+** and wait for the blinking cursor in the first empty extra slot in **Bind Hotkey**.
 2. Press a key you have independently verified is unused. Its label should appear in the selected field.
 3. Choose **Confirm** to apply the change or **Cancel** to discard it.
 
-The **+** opens a four-field editor that accepts letters, digits, Space and Backspace. The first two fields are read-only here. Clicking one stops keyboard capture and preserves the draft. To save a change to slot 1 or 2, open Jump through an original key. Empty extra fields stay blank when you move between them.
+Clicking a filled key on the row opens the same dialog with that key selected. You can move between all four fields. Empty fields stay blank when you move away.
 
 Select a filled field to edit it. The selected key or mouse icon fades behind the centered blinking cursor. Moving to another field restores the previous key. Press a new key to replace it. **Backspace** assigns Backspace. Use the trash button to clear the field.
 
@@ -102,13 +106,13 @@ If any of the four fields share a key, the duplicates turn red and **Confirm** s
 
 When another action conflicts, its name appears below the red key if available. A key used only for a Shop, spectator or replay shortcut can also be used for Jump. For example, Backspace can still search for items while the Shop is open. A separate gameplay binding on the same key can still conflict.
 
-If the editor receives a key it can't use, **Unsupported key** appears under that field. A red keycap shows the rejected key when the editor can identify it. If the game supplies no usable name, the previous field value stays visible. **Confirm** stays disabled until you replace or clear every rejected selection. The **+** editor only sees typed characters. Keys that produce no text may give no feedback there.
+If the editor receives a key it can't use, **Unsupported key** appears under that field. A red keycap shows the rejected key when the editor can identify it. If the game supplies no usable name, the previous field value stays visible. **Confirm** stays disabled until you replace or clear every rejected selection.
 
-In this editor, **Reset** clears the visible extra fields for review. **Cancel** or a click on the dimmed background discards the draft. **Confirm** requests removal of the displayed extras and leaves the first two keys alone. The editor skips removal for known conflicts.
+While recording an extra key, **Reset** clears the extra fields for review. **Cancel** discards the draft. **Confirm** requests removal of the displayed extras and leaves the first two keys alone. The editor skips removal for known conflicts.
 
-Click either original key to open Deadlock’s binding dialog. With the original pair unchanged, click an extra field once and press a key, mouse button 3–5 or scroll the wheel one step. If you already changed an original key in this popup, the extra fields accept keyboard input only to preserve that edit.
+With the original pair unchanged, select an extra field and press a letter, digit, Space, Backspace or mouse button 3–5, or scroll the wheel one step. If you already changed an original key in this popup, the extra fields accept keyboard input only to preserve that edit.
 
-While the game is using an original field to capture an extra key, some edits to the original pair can only be previewed. If Confirm remains gray after resolving a conflict, cancel and reopen through the original key.
+If you want to change slot 1, open its key on the row and edit it first. After recording an extra key, some changes to the original keys can only be previewed. If **Confirm** stays disabled after you resolve a conflict, cancel and reopen through the original key.
 
 **Editing extra keys may overwrite or remove existing console bindings.** Enter a custom Jump key only if you intend to replace its entire command. Removing it later can erase a newer hidden command. Reordering the two extra keys sends no gameplay commands. Native bindings can take priority and assignments can vary by hero.
 

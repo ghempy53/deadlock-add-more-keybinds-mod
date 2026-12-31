@@ -5,14 +5,17 @@ const assert = require("node:assert/strict");
 const {execFileSync} = require("node:child_process");
 const {ui} = require("./panorama");
 
-const current = execFileSync("python3", ["-B", "-c",
-    "import build,sys;sys.stdout.buffer.write(build.script_source(live=True))"
-], {cwd: __dirname + "/../tools", encoding: "utf8"});
+function editor(revision) {
+    return execFileSync("python3", ["-B", "-c",
+        "import build,sys;sys.stdout.buffer.write(build.script_source(live=" + revision + "))"
+    ], {cwd: __dirname + "/../tools", encoding: "utf8"});
+}
+const current = editor("True"), legacy = editor(68);
 
-function launch(keys = "y|h", enabled = false) {
+function launch(keys = "y|h", enabled = false, source = current) {
     const u = ui(keys, "J", {setupDialog(dialog) {
         dialog.FindChild("ConfirmBinding").enabled = enabled;
-    }}, current);
+    }}, source);
     u.settings.AddClass("SettingsPopupVisible");
     return u;
 }
@@ -68,9 +71,9 @@ for (const via of ["primary", "secondary"]) {
     });
 }
 
-test("the extra editor keeps Confirm enabled while selecting unchanged fields", () => {
+test("J68 extra editor keeps Confirm enabled while selecting unchanged fields", () => {
     for (const keys of ["", "y|h"]) {
-        const u = launch(keys);
+        const u = launch(keys, false, legacy);
         if (keys) {
             u.row.FindChildTraverse("AMKKey3").handlers.onactivate();
             u.tick();
@@ -174,8 +177,8 @@ test("real native changes require engine approval and unrelated popups stay stoc
     assert.equal(other.native.enabled, false);
 });
 
-test("original fields stop text capture without stranding the extra draft", () => {
-    const u = launch("");
+test("J68 original fields stop text capture without stranding the extra draft", () => {
+    const u = launch("", false, legacy);
     const d = u.clickPlus();
     d.type("!");
     custom(d, false);

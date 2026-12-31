@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src"
 BUILD = ROOT / "build"
-DEST = ROOT / "add-more-keybinds-jump-input.vpk"
+DEST = ROOT / "add-more-keybinds-jump-native-editor.vpk"
 SLOT_PAGE = "panorama/amk-v1.html"
 PROBE_PAGE = "panorama/amk-j52.html"
 ARCHIVE = ROOT / "archive"
@@ -80,7 +80,7 @@ def insert_after(xml, marker, text):
     return xml.replace(marker, marker + "\n" + text)
 
 
-def patch(name, binding_check=False, *, memory=False):
+def patch(name, binding_check=False, *, memory=False, unified=False):
     xml = reference(name)
     field = string.Template((SOURCE / "editor.xml").read_text(encoding="utf-8"))
     gap = '<Panel class="ColGap AMKExtra" />'
@@ -93,12 +93,12 @@ def patch(name, binding_check=False, *, memory=False):
             xml = insert_after(xml, "<snippets>", probe)
         marker = '<CitadelSettingsKeyBinder id="MantleBinder" bind="Mantle" />'
         row = string.Template((SOURCE / "jump-row.xml").read_text(encoding="utf-8"))
+        # A plain panel lets the existing native parent handle activation.
+        add = "Panel" if unified else "Button"
         xml = insert_after(xml, marker, "".join(row.substitute(slot=n) for n in (3, 4)) +
-                           '<Button id="AMKAdd" hittestchildren="false">'
+                           f'<{add} id="AMKAdd" hittestchildren="false">'
                            '<Panel id="AMKAddFace" hittest="false">'
-                           '<Label class="ExpandSecondary" text="+" /></Panel></Button>')
-        # Share the same field markup, but keep this dialog out of the row.
-        editor = string.Template((SOURCE / "row-editor.xml").read_text(encoding="utf-8"))
+                           f'<Label class="ExpandSecondary" text="+" /></Panel></{add}>')
         # Ask the same action display used by gameplay prompts for its keyboard
         # glyphs. It must never participate in the row's layout or take input.
         source = ('<CitadelBinding id="AMKMantleKeys" action="Mantle" hittest="false" '
@@ -113,13 +113,27 @@ def patch(name, binding_check=False, *, memory=False):
             source += ('<CitadelUserName id="AMKLocalAccount" accountid="local" hittest="false" '
                        'hittestchildren="false" acceptsfocus="false" '
                        'style="visibility: collapse; ignore-parent-flow: true;" />')
-        xml = replace_once(xml, "</PopupSettings>", source + editor.substitute(fields=gap.join(fields)) + "</PopupSettings>")
+        if not unified:
+            # Only archived builds use a second editor inside Settings.
+            editor = string.Template((SOURCE / "row-editor.xml").read_text(encoding="utf-8"))
+            source += editor.substitute(fields=gap.join(fields))
+        xml = replace_once(xml, "</PopupSettings>", source + "</PopupSettings>")
     else:
         # Append two fields to BindingsContainer, before the existing footer.
         marker = '\n\t\t\t</Panel>\n\t\t\t<Panel class="HR1px"'
         if xml.count(marker) != 1:
             raise ValueError("Cannot locate the end of BindingsContainer")
         xml = xml.replace(marker, "\n" + gap + gap.join(fields[2:]) + marker)
+        if unified:
+            # Use the stock artwork and localized tooltip without firing a native reset.
+            matches = re.findall(r'<CitadelButton id="ResetBinding" [^>]+/>', xml)
+            if len(matches) != 1:
+                raise ValueError("Expected one native Reset button")
+            stock = matches[0]
+            extra = replace_once(stock, 'id="ResetBinding"', 'id="AMKReset"')
+            extra = replace_once(extra, 'class="Medium Fill"', 'class="Medium Fill AMKExtraReset"')
+            extra = replace_once(extra, ' onactivate="CitadelResetKeybinding()"', "")
+            xml = replace_once(xml, stock, extra + "\n" + stock)
         # The original keys stay visible while the native draft records
         # an extra key. Only the separate Confirm can save an extra edit.
         for field_name in ("Primary", "Secondary"):
@@ -140,8 +154,26 @@ def structure(element):
     return (element.tag, element.attrib, [structure(child) for child in element])
 
 
-def verify_editor(settings, native):
-    # The editor opens inside Settings, so the native popup's activation
+def verify_editor(settings, native, *, unified=False):
+    if unified:
+        if len(settings.findall(".//CitadelSettingsKeyBinder[@bind='Mantle']")) != 1:
+            raise ValueError("Jump must use the original Mantle binder")
+        for name in ("AMKRowEditor", "AMKField3", "AMKField4", "AMKConfirm", "AMKReset"):
+            if settings.find(f".//*[@id='{name}']") is not None:
+                raise ValueError(f"Unexpected second editor control in Settings: {name}")
+        for name in ("PrimaryBinding", "SecondaryBinding", "AMKField3", "AMKField4"):
+            if len(native.findall(f".//*[@id='BindingsContainer']//*[@id='{name}']")) != 1:
+                raise ValueError(f"Expected one {name} inside Bind Hotkey")
+        buttons = native.findall(".//Panel[@class='Buttons']/CitadelButton")
+        if [b.get("id") for b in buttons] != ["AMKReset", "ResetBinding", "CancelBinding",
+                                              "ConfirmBinding", "AMKConfirm"]:
+            raise ValueError("Unexpected Bind Hotkey button order")
+        extra, stock = buttons[:2]
+        expected = dict(stock.attrib, id="AMKReset", **{"class": stock.get("class") + " AMKExtraReset"})
+        if expected.pop("onactivate", None) != "CitadelResetKeybinding()" or extra.attrib != expected:
+            raise ValueError("Unexpected Jump Reset button attributes")
+        return
+    # The archived editor opens inside Settings, so the native popup's activation
     # handlers must stay in PopupKeybind even when the controls look alike.
     card = settings.find(".//Panel[@id='AMKRowEditor']/Panel[@id='AMKCard'][@class='PopupPanel']")
     if card is None or [p.get("id") for p in card] != ["AMKShadow", "AMKPaper", "AMKContent"]:
@@ -201,7 +233,7 @@ def shared(name, protected=False):
 def module_source(filename, protected=False, *, persistence=False, memory=False,
                   tint=False, idle=False, focus=False, confirm=False, reset=False, capture=False,
                   steady=False, oneclick=False, plan=False, removal=False, promotion=False, warning=False,
-                  input_fix=False):
+                  input_fix=False, unified=False):
     text = select_variant((SOURCE / filename).read_text(encoding="utf-8"), protected)
     if "// @plan" in text:
         text = select_variant(text, plan, "plan", "// @legacyPlan")
@@ -235,6 +267,8 @@ def module_source(filename, protected=False, *, persistence=False, memory=False,
         text = select_variant(text, warning, "warning", "// @legacyWarning")
     if "// @inputFix" in text or "// @legacyInputFix" in text or "// @endinputFix" in text:
         text = select_variant(text, input_fix, "inputFix", "// @legacyInputFix")
+    if "// @unified" in text or "// @legacyUnified" in text or "// @endunified" in text:
+        text = select_variant(text, unified, "unified", "// @legacyUnified")
     if "// @shared" in text:
         raise ValueError(f"Unresolved shared module in {filename}")
     return text
@@ -298,8 +332,8 @@ def discovery_hud(native=False, *, protected=False, live=False):
 def live_revision(live):
     """Keep live=True for the current experiment and pin archived checks by number."""
     if live is True:
-        return 68
-    if live in range(49, 69):
+        return 69
+    if live in range(49, 70):
         return live
     raise ValueError(f"Unsupported live revision {live!r}")
 
@@ -322,6 +356,8 @@ def style_source(*, live=False):
         css += (SOURCE / "capture_feedback.css").read_bytes()
     if revision == 65:
         css += (SOURCE / "caret.css").read_bytes()
+    if revision >= 69:
+        css += (SOURCE / "unified.css").read_bytes()
     return css
 
 
@@ -338,11 +374,13 @@ def current_version(script, *, live=False):
     return text
 
 
-def discovery_editor(code, native=False, *, protected=False, memory=False, confirm=False, capture=False):
+def discovery_editor(code, native=False, *, protected=False, memory=False, confirm=False, capture=False,
+                     unified=False):
     if native:
         preview = replace_once(shared("preview", protected), "J45 ", "J46 ")
         preview = replace_count(preview, "amk45_", "amk46_", 3)
-        editor = preview + module_source("native_editor.js", protected, memory=memory, capture=capture)
+        editor = preview + module_source("native_editor.js", protected, memory=memory, capture=capture,
+                                         unified=unified)
     else:
         editor = module_source("discovery_editor.js")
     modules = discovery_reader(native, protected=protected) + editor
@@ -377,17 +415,20 @@ def script_source(binding_check=False, *, replay_32=False, discovery=False, nati
     memory = revision >= 53
     confirm = revision >= 58
     capture = revision >= 60
+    unified = revision >= 69
     code = module_source("extra_jump.js", protected, memory=memory, tint=revision >= 55,
                          idle=revision >= 56, focus=revision >= 57, confirm=confirm,
                          reset=revision >= 59, capture=capture, steady=revision >= 61,
                          oneclick=revision >= 62, plan=revision >= 63, removal=revision >= 64,
-                         promotion=revision >= 65, warning=revision >= 67, input_fix=revision >= 68)
+                         promotion=revision >= 65, warning=revision >= 67, input_fix=revision >= 68,
+                         unified=unified)
     if protected:
         save = module_source("guarded_save.js", persistence=live == 51, memory=memory,
                              plan=revision >= 63, removal=revision >= 64, promotion=revision >= 65)
         code = replace_once(code, "    // @save", save.rstrip())
         code = replace_once(code, "    // @guard", textwrap.indent(module_source("owner_guard.js").rstrip(), "    "))
-        code = discovery_editor(code, native=True, protected=True, memory=memory, confirm=confirm, capture=capture)
+        code = discovery_editor(code, native=True, protected=True, memory=memory, confirm=confirm,
+                                capture=capture, unified=unified)
         if memory:
             account = (SOURCE / "slot_account.js").read_text(encoding="utf-8")
             storage = (SOURCE / "slot_memory.js").read_text(encoding="utf-8")
@@ -680,6 +721,7 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
         raise ValueError(f"Unexpected package contents: {entries}")
     if (b"[Jump] J33 " in code) != binding_check or b"amk_jump_read_v" in code:
         raise ValueError("Unexpected diagnostic version")
+    revision = live_revision(live) if live else 0
     for name, xml in expected.items():
         layout = ET.fromstring(decompile(f"{POPUPS}/{name}.vxml_c"))
         includes = [f"s2r://{SCRIPT}.vjs"]
@@ -712,7 +754,7 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
                 layout.find("scripts").remove(layout.find("scripts/include"))
                 if structure(layout) != structure(ET.fromstring(patch(name))):
                     raise ValueError("Native control check changed the Settings UI")
-            verify_editor(layout, ET.fromstring(expected["citadel_popup_keybind"]))
+            verify_editor(layout, ET.fromstring(expected["citadel_popup_keybind"]), unified=revision >= 69)
             for n in (3, 4):
                 group = layout.find(f".//Panel[@id='AMKSlot{n}'][@hittest='false'][@hittestchildren='true']")
                 if group is None or group.find("Label[@class='AMKOr'][@hittest='false']") is None:
@@ -723,7 +765,8 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
                 mouse = cap.find("Panel[@id='AMKMouse'][@class='MouseButtonGlyphContainer']")
                 if mouse is None or [p.get("id") for p in mouse] != ["MouseButtonBG", "MouseButtonImage"]:
                     raise ValueError(f"Missing Settings mouse snippet for slot {n}")
-            labels = layout.findall(".//Button[@id='AMKAdd'][@hittestchildren='false']/"
+            add = "Panel" if revision >= 69 else "Button"
+            labels = layout.findall(f".//{add}[@id='AMKAdd'][@hittestchildren='false']/"
                                     "Panel[@id='AMKAddFace'][@hittest='false']/Label")
             if len(labels) != 1 or labels[0].get("class") != "ExpandSecondary" or labels[0].get("text") != "+":
                 raise ValueError("Expected one stock plus label on the Jump add button")
@@ -733,13 +776,14 @@ def verify(archive, expected, code, binding_check=False, *, file_check=False, co
     if any(rule not in css for rule in (b".AMKSlot", b".AMKJump", b"#AMKCard .PopupTitle",
                                         b"#AMKPaper", b"AMKFieldPulse", b"AMKCursorBlink")):
         raise ValueError("Style rules missing from VPK")
-    revision = live_revision(live) if live else 0
     if (b".AMKIdleKey" in css) != (revision >= 56):
         raise ValueError("Unexpected idle keycap style variant")
     if (b".AMKFocusKey" in css) != (revision >= 57):
         raise ValueError("Unexpected focused keycap style variant")
     if (b".AMKConfirmReady" in css) != (revision >= 58):
         raise ValueError("Unexpected Confirm style variant")
+    if (b".AMKExtraReset" in css) != (revision >= 69):
+        raise ValueError("Unexpected Jump Reset style variant")
     if (b".AMKMouseKey" in css) != (62 <= revision <= 65):
         raise ValueError("Unexpected mouse capture style variant")
 
@@ -778,6 +822,7 @@ def main():
     variants.add_argument("--promotion", action="store_true", help="Rebuild J65 with the offset caret")
     variants.add_argument("--native-fields", action="store_true", help="Rebuild J66 with native field styling")
     variants.add_argument("--warning", action="store_true", help="Rebuild J67 with navigation warning handling")
+    variants.add_argument("--input", action="store_true", help="Rebuild J68 with the separate extra editor")
     args = parser.parse_args()
     # Only the current test belongs at the root. Rebuilding an older variant
     # must never overwrite it or populate the root with competing downloads.
@@ -790,13 +835,13 @@ def main():
                 "tint": "-tint", "idle": "-idle", "focus": "-focus", "confirm": "-confirm", "reset": "-reset",
                 "capture": "-capture", "steady": "-steady", "one_click": "-one-click", "edits": "-edits",
                 "removal": "-removal", "promotion": "-promotion", "native_fields": "-native-fields",
-                "warning": "-warning"}
+                "warning": "-warning", "input": "-input"}
     suffix = next((suffixes[k] for k, enabled in vars(args).items() if enabled), None)
     live = {"-map": 49, "-map-controls": 50, "-persistence": 51, "-slot-memory": 52,
             "-labels": 53, "-https": 54, "-tint": 55, "-idle": 56, "-focus": 57,
             "-confirm": 58, "-reset": 59, "-capture": 60, "-steady": 61, "-one-click": 62,
             "-edits": 63, "-removal": 64, "-promotion": 65, "-native-fields": 66,
-            "-warning": 67}.get(suffix, suffix is None)
+            "-warning": 67, "-input": 68}.get(suffix, suffix is None)
     protected = bool(live) or args.guarded_check
     native = protected or args.native_check
     discovery = native or args.discovery_check
@@ -807,8 +852,9 @@ def main():
         raise ValueError("Use Modlock v0.1.150 to reproduce this build")
     code = script_source(args.binding_check, discovery=discovery, native=native, protected=protected, live=live)
     subprocess.run(["node", "--check"], input=code, check=True)
-    memory = bool(live) and live_revision(live) >= 53
-    layouts = {name: patch(name, args.binding_check, memory=memory) for name in LAYOUTS}
+    revision = live_revision(live) if live else 0
+    layouts = {name: patch(name, args.binding_check, memory=revision >= 53, unified=revision >= 69)
+               for name in LAYOUTS}
     with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
         stage = Path(tmp) / "extra_jump"
         (stage / POPUPS).mkdir(parents=True)
