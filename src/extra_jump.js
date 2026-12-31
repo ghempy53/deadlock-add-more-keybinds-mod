@@ -676,6 +676,34 @@
         // physical listener can differ. Keep all four visible values separate.
         var pairDraft = original.slice();
         var blocked = ["", "", "", ""];
+// @inputFix
+        // Only paint an identifiable rejected key. Keep these faces out of
+        // the drafts, duplicate checks, ownership checks and save plan.
+        var rejectedFaces = ["", "", "", ""];
+        function rejectedFace(key, typed) {
+            if (!key || (typed && key.length !== 1)) return "";
+            if (!typed && (key === "?" || key === "mouse1" || allowed(key))) return "";
+            return /^(?:[!-~]|[a-z][a-z0-9 ]{1,11})$/.test(key) ? key : "";
+        }
+
+        function unsupportedKey(i, key, recorder) {
+            blocked[i] = "unsupported";
+            rejectedFaces[i] = rejectedFace(key, !recorder);
+            if (!recorder || key) return;
+            // InvalidBinding can precede its label. Block immediately and
+            // allow a late label to affect only this unchanged preview.
+            var edit = draft;
+            function checkLabel(left) {
+                if (!canConfirm() || capture || !recording || draft !== edit || blocked[i] !== "unsupported") return;
+                var label = read(recorder.glyph);
+                if (!label && left) return $.Schedule(1 / 30, function () { checkLabel(left - 1); });
+                rejectedFaces[i] = rejectedFace(label, false);
+                if (rejectedFaces[i]) draw();
+            }
+            $.Schedule(1 / 30, function () { checkLabel(3); });
+        }
+
+// @endinputFix
         // A native conflict can identify an occupied key outside the visible
         // Settings rows. Retyping that key must not bypass the rejection.
         var denied = Object.create(null);
@@ -823,7 +851,13 @@
                 var conflict = !!(duplicates[n] || stock || supplement);
                 if (recorder) paintOriginal(recorder, !recording && conflict);
                 if (recording) {
+// @inputFix
+                    var preview = blocked[n] === "unsupported" && rejectedFaces[n];
+                    show(cap, preview || keys[n], n ? secondary : primary);
+                    if (preview) conflict = true;
+// @legacyInputFix
                     show(cap, keys[n], n ? secondary : primary);
+// @endinputFix
                     cap.SetHasClass("AlreadyBound", conflict);
                 }
                 cap.SetHasClass("AMKConflictKey", conflict);
@@ -852,9 +886,16 @@
                 group.SetHasClass("AlreadyBound", conflict || blocked[i + 2] === "conflict");
                 group.SetHasClass("AMKUnsupported", unsupported);
                 var cap = find("AMKDisplay" + slot);
+// @inputFix
+                var preview = unsupported && rejectedFaces[i + 2];
+                cap.SetHasClass("AMKConflictKey", conflict || !!preview);
+                find("AMKClear" + slot).enabled = !!key || !!blocked[i + 2];
+                show(cap, preview || key);
+// @legacyInputFix
                 cap.SetHasClass("AMKConflictKey", conflict);
                 find("AMKClear" + slot).enabled = !!key || !!blocked[i + 2];
                 show(cap, key);
+// @endinputFix
             });
             if (resetExtras) resetExtras.enabled = draft.some(Boolean) || blocked.slice(2).some(Boolean);
 // @confirm
@@ -947,14 +988,41 @@
                 // Leave the XML capture action on the underlying field for
                 // delayed native activation. Only physical clicks hit this cover.
 // @oneclick
+// @inputFix
+                // The borrowed secondary can swallow a click on its own
+                // children. Put its target beside it in the same BindingRow.
+                // InputField supplies the field dimensions, AMKReturn keeps
+                // the transparent button out of flow and off the trash icon.
+                var host = n === 1 ? r.field.GetParent() : r.field;
+                var hit = host.FindChild("AMKReturn" + (n + 1)) ||
+                    $.CreatePanel("Button", host, "AMKReturn" + (n + 1));
+                r.hit = hit;
+                if (n === 1) hit.AddClass("InputField");
+// @legacyInputFix
                 var hit = r.field.FindChild("AMKReturn" + (n + 1)) ||
                     $.CreatePanel("Button", r.field, "AMKReturn" + (n + 1));
+// @endinputFix
                 hit.visible = true;
 // @legacyOneclick
                 var hit = $.CreatePanel("Button", r.field, "AMKReturn" + (n + 1));
 // @endoneclick
                 hit.AddClass("AMKReturn");
 // @warning
+// @inputFix
+                if (n === 1) {
+                    hit.SetPanelEvent("onmouseover", function () { r.over = true; });
+                    hit.SetPanelEvent("onmouseout", function () {
+                        r.over = false;
+                        if (capture) capture.pressedSecond = false;
+                    });
+                    hit.SetPanelEvent("onmousedown", function () {
+                        noteNavigationPress();
+                        if (capture && capture.index >= 2 && !capture.input) capture.pressedSecond = true;
+                    });
+                    hit.SetPanelEvent("onactivate", selectSecond);
+                    return;
+                }
+// @endinputFix
                 hit.SetPanelEvent("onmousedown", noteNavigationPress);
 // @endwarning
                 hit.SetPanelEvent("onactivate", function () { start(n); });
@@ -1002,6 +1070,9 @@
         }
 
         function hasConflict(i) {
+// @inputFix
+            if (blocked[i] === "unsupported" && rejectedFaces[i]) return false;
+// @endinputFix
             return (copies[i] || find("AMKDisplay" + (i + 1))).BHasClass("AMKConflictKey");
         }
 
@@ -1031,7 +1102,12 @@
             dialog.RemoveClass("AMKRecording");
             dialog.RemoveClass("AMKKeepSecondary");
             recorders.forEach(function (r, n) {
+// @inputFix
+                r.hit.visible = false;
+                r.over = false;
+// @legacyInputFix
                 r.field.FindChild("AMKReturn" + (n + 1)).visible = false;
+// @endinputFix
                 copies[n].RemoveClass("AlreadyBound");
                 copies[n].RemoveClass("AMKConflictKey");
                 copies[n].RemoveClass("customBinding");
@@ -1101,7 +1177,11 @@
             } else {
                 // Keep focus for a retry. Switching fields must not silently
                 // accept the old draft after a rejected replacement.
+// @inputFix
+                unsupportedKey(capture.index, text);
+// @legacyInputFix
                 blocked[capture.index] = "unsupported";
+// @endinputFix
                 draw();
             }
         }
@@ -1442,9 +1522,33 @@
         }
 
 // @endwarning
+// @inputFix
+        // A native mouse response and the actual button activation can
+        // arrive in either order. Keep just one listener for this gesture.
+        function selectSecond() {
+            if (!recording || !canConfirm() || (capture && capture.returning)) return;
+            if (capture && capture.index >= 2 && !capture.input && active(recorders[1])) {
+                // Use the same focus transfer as the first click into an
+                // extra slot. The old recorder cannot authorize a new edit.
+                releaseListener();
+            }
+            start(1);
+        }
+
+        function releaseListener() {
+            ensureEntry();
+            entry.visible = true;
+            if (entry.SetAcceptsFocus) entry.SetAcceptsFocus(true);
+            entry.SetFocus();
+        }
+
+// @endinputFix
         function start(i) {
 // @capture
             if (!canConfirm() || !editExtras()) return;
+// @inputFix
+            var returning = i === 1 && capture && !capture.input && capture.index >= 2;
+// @endinputFix
             var previousRecorder = capture && capture.recorder;
             // Invalidate the old listener, but keep an already selected extra
             // lit while the native drafts clear. A new field waits for readiness.
@@ -1474,6 +1578,20 @@
             var lastActive = -1;
             var stale = ["", ""];
             var request = capture = { index: i };
+// @inputFix
+            request.returning = returning;
+
+            // If the old listener releases just after activation, re-arm
+            // once. Only a fresh, empty secondary may authorize native save.
+            function rearm() {
+                request.rearmed = true;
+                request.recorder = undefined;
+                request.armedSecondary = request.requestedSecondary = false;
+                lastActive = -1;
+                pendingKey = "";
+                prepareRecorder(request, listen);
+            }
+// @endinputFix
 // @confirm
             // Focus alone leaves the last validation result intact.
 // @unconfirmed
@@ -1520,9 +1638,22 @@
 // @oneclick
                 // A late glyph seen while the listener still waits cannot
                 // authorize a mixed save when focus subsequently disappears.
+// @inputFix
+                var returningClick = request.returning && !request.rearmed && attempt <= 6;
+                if (request.requestedSecondary && listener >= 0 && current[1] &&
+                        !(returningClick && current[1] === "mouse1")) request.earlyGlyph = true;
+// @legacyInputFix
                 if (request.requestedSecondary && listener >= 0 && current[1]) request.earlyGlyph = true;
+// @endinputFix
 // @endoneclick
                 var changed = current.findIndex(Boolean);
+// @inputFix
+                // Hover alone cannot change selection. Snapshot the target
+                // when the recorder first supplies the navigation click.
+                if (i >= 2 && current[changed] === "mouse1" && pendingKey !== "mouse1") {
+                    request.clickedSecond = recorders[1].over || (request.pressedSecond && request.pressFrames);
+                }
+// @endinputFix
                 // A late rejection on the old recorder must not blacklist
                 // whatever the currently selected field happens to capture.
                 var index = changed >= 0 ? changed : request.recorder;
@@ -1551,6 +1682,15 @@
                     // The popup may consume a left click before a control sees
                     // it. It can never be a binding here. Keep existing vetoes.
                     if (key === "mouse1") {
+// @inputFix
+                        if (returningClick) {
+                            if (listener < 0) return rearm();
+                            // A click glyph can arrive before the listener lets go.
+                            $.Schedule(1 / 30, function () { sample(attempt + 1); });
+                            return;
+                        }
+                        if (request.clickedSecond) return selectSecond();
+// @endinputFix
                         stop();
                         draw();
                         return;
@@ -1571,7 +1711,11 @@
                         }
                     }
                     if (failed || (r && (invalid(r) || !allowed(key)))) {
+// @inputFix
+                        unsupportedKey(i, key, r || fieldState);
+// @legacyInputFix
                         blocked[i] = "unsupported";
+// @endinputFix
                         $.Msg("[Jump] Deadlock rejected an unsupported key for slot " + slot + ".");
                     } else if (conflict || (r && occupied(r))) {
                         $.Msg("[Jump] Deadlock found a conflict for slot " + slot + ".");
@@ -1594,6 +1738,16 @@
                     if (blocked[i] === "conflict") focusEntry(i);
                     return;
                 }
+// @inputFix
+                // A targeted press may release capture without a glyph or
+                // activation. A plain blur anywhere else keeps J untouched.
+                if (listener < 0 && lastActive >= 0) {
+                    // Wait the usual five samples for a late mouse button
+                    // or wheel event before treating a press as a silent click.
+                    if (request.pressedSecond && request.pressFrames && attempt - lastActive >= 5) return selectSecond();
+                    if (returningClick && !request.requestedSecondary) return rearm();
+                }
+// @endinputFix
                 if (lastActive < 0 && (attempt === 0 || attempt === 6) && !recorders.some(active)) {
 // @oneclick
                     var index = secondaryOnly ? 1 : 0;
@@ -1639,12 +1793,25 @@
                 }
                 $.Schedule(1 / 30, function () { sample(attempt + 1); });
             }
+// @inputFix
+            function listen() {
+                rejected = recorders.map(invalid);
+                bound = recorders.map(occupied);
+                previousDupe = recorders.map(dupeKey);
+                $.Schedule(0, function () { sample(0); });
+            }
+            // Include a final mouse glyph delivered in the activation frame
+            // in the scratch clear, before asking for a fresh slot 2 edit.
+            if (returning) $.Schedule(0, function () { prepareRecorder(request, listen); });
+            else prepareRecorder(request, listen);
+// @legacyInputFix
             prepareRecorder(request, function () {
                 rejected = recorders.map(invalid);
                 bound = recorders.map(occupied);
                 previousDupe = recorders.map(dupeKey);
                 $.Schedule(0, function () { sample(0); });
             });
+// @endinputFix
         }
 
 // @oneclick
@@ -1656,10 +1823,14 @@
 // @endwarning
                 if (recording || !activeDialog() || capture || !recorders.some(active)) return;
                 // Allow the original listener to release before activation.
+// @inputFix
+                releaseListener();
+// @legacyInputFix
                 ensureEntry();
                 entry.visible = true;
                 if (entry.SetAcceptsFocus) entry.SetAcceptsFocus(true);
                 entry.SetFocus();
+// @endinputFix
                 $.Schedule(0.5, function () {
                     if (activeDialog() && !capture) entry.visible = false;
                 });

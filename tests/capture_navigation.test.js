@@ -105,7 +105,7 @@ test("a left click outside the fields cannot become a replacement or erase a vet
         }
         d.type("MouseButton1");
         u.tick(0.6);
-        assert.equal(d.face(3), "H");
+        assert.equal(d.face(3), rejected ? "F1" : "H");
         assert.equal(d.find("AMKBinding3").BHasClass("AMKUnsupported"), rejected);
         assert.equal(d.confirm.enabled, !rejected);
         cancel();

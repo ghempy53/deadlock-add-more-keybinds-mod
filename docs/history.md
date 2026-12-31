@@ -1,6 +1,6 @@
 # Four keys for Jump
 
-[Latest Windows result](#j66-on-windows) · [Current scope and open questions](README.md)
+[Latest Windows result](#j67-on-windows) · [Current scope and open questions](README.md)
 
 Earlier “next check” notes describe the investigation at that point. The results below cover one setup. Screenshots document what the player saw and may include other mods.
 
@@ -578,3 +578,13 @@ After merging PR #70, the player installed J66 and reported that “Unsupported 
 ## J67 on Mac
 
 Based on main `5aaffb3`. The [navigation tests](../tests/capture_navigation.test.js) reproduce the J66 warning by delivering a left click to the temporary recorder before slot 4 activates. J67 treats that click as navigation and waits for a pending field switch before acting on an unidentified rejection. Tests also cover an interrupted click, genuine rejections, conflicts and Cancel. The [Windows check](usage.md#j67-windows-check) is pending.
+
+## J67 on Windows
+
+The warning no longer stuck when leaving slot 3. From either opening key, clicking J once while slot 4 was listening gave no cursor or Y input. The same happened directly from slot 3. The single-click console trace ended at slot 4 without a slot 2 start. The two-click trace reached slot 2. Returning to Space worked. After entering Y in slot 4, one click on J accepted H and both Hs turned red.
+
+Both extra letters matched the native cursor position, blink speed, color and opacity. Mouse 4 registered immediately, its red icon faded and recovered, the Dash warning stayed readable and Confirm remained disabled. F1 showed “Unsupported key” with no identifying keycap. A valid Y replacement cleared the warning and enabled Confirm. The **+** editor captured Y immediately when opened, matched the visuals and ignored Y after clicking read-only J. The player cancelled the previews.
+
+## J68 on Mac
+
+Based on main `4c757a0`. The [slot 2 simulations](../tests/secondary_return.test.js) reproduce the missed activation when the recorder consumes a click. The exact Windows event order is unknown. J68 puts the slot 2 click target beside the native recorder, keeps the original activation action and handles a missing or late activation. The [rejection tests](../tests/rejected_key.test.js) cover a visible F1, delayed and missing labels, correction, cancellation and clearing. A missing label cannot identify a key. The [Windows check](usage.md#j68-windows-check) is pending.

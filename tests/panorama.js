@@ -303,9 +303,11 @@ function ui(keys = "", second = "J", globals = {}, source = script) {
         load(dialog);
         const click = id => {
             const field = find(id);
-            // A real pointer hits a visible full-field button before its
-            // parent. Programmatic Activated events still target the parent.
-            const p = field.children.find(child => child.visible && child.BHasClass("AMKReturn")) || field;
+            // Pointer clicks reach the field cover even when it is a
+            // sibling. Programmatic Activated events still hit the field.
+            const sibling = id === "SecondaryBinding" && field.GetParent().FindChild("AMKReturn2");
+            const p = sibling?.visible ? sibling :
+                field.children.find(child => child.visible && child.BHasClass("AMKReturn")) || field;
             assert.ok(p.enabled && p.visible, id + " must be available");
             assert.notEqual(p.hittest, false, id + " must receive clicks");
             for (let parent = p.GetParent(); parent; parent = parent.GetParent()) {
